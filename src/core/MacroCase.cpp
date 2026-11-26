@@ -224,8 +224,34 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
     }
 
     std::wstring compWithTrigger;
+    std::wstring displayBuffer;
+    std::wstring displayWithTrigger;
     // Priority 3/4: use the same key rules for composed text as for raw input.
-    if (it == in.macroTable.end() && !in.previousComposition.empty()) {
+    // When macroCrossCommit carries committed prefix text (e.g. after UndoMacro
+    // or a multi-word commit), match against the combined visible text
+    // `committedMacroText + previousComposition` so split words like "k" + "ê"
+    // still match macro key "kê" without letting orphan tails match inside it.
+    if (it == in.macroTable.end() && in.macroCrossCommit && !in.committedMacroText.empty()) {
+        displayBuffer.reserve(in.committedMacroText.size() + in.previousComposition.size());
+        displayBuffer.append(in.committedMacroText);
+        displayBuffer.append(in.previousComposition);
+        if (in.triggerChar > L' ') {
+            displayWithTrigger = displayBuffer + in.triggerChar;
+            it = lookup(displayWithTrigger);
+            if (it != in.macroTable.end()) {
+                plan.isPartOfMacro = true;
+                matchedViaComposition = true;
+                typed = displayWithTrigger;
+            }
+        }
+        if (it == in.macroTable.end()) {
+            it = lookup(displayBuffer);
+            if (it != in.macroTable.end()) {
+                matchedViaComposition = true;
+                if (!plan.isPartOfMacro) typed = displayBuffer;
+            }
+        }
+    } else if (it == in.macroTable.end() && !in.previousComposition.empty()) {
         if (in.triggerChar > L' ') {
             compWithTrigger = in.previousComposition + in.triggerChar;
             it = lookup(compWithTrigger);
@@ -246,23 +272,26 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
     plan.shortcut = std::wstring(typed);
 
     // Backspace count = on-screen characters that need erasing.
-    if (matchedViaComposition) {
+    const auto compBsCount = [&]() -> std::size_t {
         if (in.currentCodeTable != CodeTable::Unicode) {
-            plan.bsCount = 0;
-            for (auto w : in.previousEncodedWidths) plan.bsCount += w;
-        } else {
-            plan.bsCount = in.previousComposition.size();
+            std::size_t sum = 0;
+            for (auto w : in.previousEncodedWidths) sum += w;
+            return sum;
         }
+        return in.previousComposition.size();
+    };
+    const std::size_t committedBs =
+        (in.committedMacroBsCount > 0) ? in.committedMacroBsCount : in.committedMacroText.size();
+
+    if (in.macroCrossCommit && !in.committedMacroText.empty()) {
+        plan.bsCount = committedBs + compBsCount();
+    } else if (matchedViaComposition) {
+        plan.bsCount = compBsCount();
     } else if (in.macroCrossCommit) {
         plan.bsCount = in.rawMacroBuffer.size();
         if (in.triggerChar > L' ' && plan.bsCount > 0) --plan.bsCount;
     } else if (!in.previousComposition.empty()) {
-        if (in.currentCodeTable != CodeTable::Unicode) {
-            plan.bsCount = 0;
-            for (auto w : in.previousEncodedWidths) plan.bsCount += w;
-        } else {
-            plan.bsCount = in.previousComposition.size();
-        }
+        plan.bsCount = compBsCount();
     } else {
         plan.bsCount = in.rawMacroBuffer.size();
         if (in.triggerChar > L' ' && plan.bsCount > 0) --plan.bsCount;
@@ -286,18 +315,26 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
     return plan;
 }
 
-std::wstring_view ReplacementDocumentText(
+std::wstring ReplacementDocumentText(
     const MacroPlan& plan, std::wstring_view previousComposition,
-    bool macroCrossCommit, wchar_t triggerChar) noexcept {
+    bool macroCrossCommit, wchar_t triggerChar,
+    std::wstring_view committedMacroText) {
     if (!macroCrossCommit && !previousComposition.empty()) {
-        return previousComposition;
+        return std::wstring(previousComposition);
+    }
+    if (macroCrossCommit && !committedMacroText.empty()) {
+        std::wstring doc;
+        doc.reserve(committedMacroText.size() + previousComposition.size());
+        doc.append(committedMacroText);
+        doc.append(previousComposition);
+        return doc;
     }
     std::wstring_view text = plan.shortcut;
     if (plan.isPartOfMacro && triggerChar > L' ' &&
         !text.empty() && text.back() == triggerChar) {
         text.remove_suffix(1);
     }
-    return text;
+    return std::wstring(text);
 }
 
 std::wstring ExpandEscapesForClipboard(std::wstring_view expansion) {

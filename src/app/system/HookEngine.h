@@ -396,7 +396,9 @@ private:
     // - Normal: auto-restore + lexicon correction both active.
     // - NoLexicon: drops lexicon correction (token-glued trigger), auto-restore still applies.
     // - Verbatim: commits on-screen text verbatim without modification (toggle, switch code table, temp-off).
-    bool CommitComposition(CommitMode mode = CommitMode::Normal);
+    bool CommitComposition(CommitMode mode = CommitMode::Normal,
+                           std::wstring* outCommittedText = nullptr,
+                           std::size_t* outCommittedBs = nullptr);
     void ResetComposition();
     // Commit-undo mutators (HookEngineCommitUndo.cpp)
     void CancelCommitUndo();   // commitState_.Cancel()
@@ -776,6 +778,8 @@ private:
     // configSnapshot_->macroTable / ->spaceMacroKeys now.)
     static constexpr size_t kMaxRawMacroBuffer = 128;
     std::wstring rawMacroBuffer_;
+    std::wstring committedMacroText_;
+    std::size_t  committedMacroBsCount_ = 0;
 
     // Macro undo on Backspace (issue #264)
     struct MacroUndoState {

@@ -501,6 +501,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
         // composition covering the cached range, then apply backspace.
         if (HasPendingRevive()) {
             if (IsMacroTrackingEnabled()) {
+                ConsumeRevivedMacroPrefix(pendingReviveWord_);
                 const std::wstring raw = MatchingRawForCommittedWord(pendingReviveWord_);
                 const std::wstring_view word = !raw.empty() ? raw : pendingReviveWord_;
                 rawMacroBuffer_ = Macro::RawBufferForRevive(rawMacroBuffer_, word);
@@ -596,6 +597,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
                     pRevive->Release();
                     if (revived) {
                         if (IsMacroTrackingEnabled()) {
+                            ConsumeRevivedMacroPrefix(word);
                             std::wstring seeded = Macro::RawBufferForRevive(rawMacroBuffer_, word);
                             if (seeded != rawMacroBuffer_) {
                                 rawMacroBuffer_ = std::move(seeded);
@@ -736,6 +738,9 @@ void EngineController::CommitWithChar(ITfContext* pContext, wchar_t appendChar) 
         engine_->SetPrecedingBoundary(L'\0');
     }
     digitLedWord_ = false;
+    if (macroCrossCommit_) {
+        committedMacroText_ += committed;
+    }
     ClearMacroTrackingAfterCommit();
 
     TSF_LOG(L"CommitWithChar called, text='%ls'", committed.c_str());
@@ -854,6 +859,7 @@ void EngineController::ClearMacroTracking() noexcept {
     ResetMacroUndo();
     macroUndoSuppressed_ = false;
     rawMacroBuffer_.clear();
+    committedMacroText_.clear();
     wasFirstCharAutoCapped_ = false;
     macroCrossCommit_ = false;
 }
@@ -862,11 +868,25 @@ void EngineController::ClearMacroTrackingAfterCommit() noexcept {
     if (!macroCrossCommit_) ClearMacroTracking();
 }
 
+void EngineController::ConsumeRevivedMacroPrefix(std::wstring_view word) noexcept {
+    if (!macroCrossCommit_) return;
+    if (!word.empty() && committedMacroText_.ends_with(word)) {
+        committedMacroText_.erase(committedMacroText_.size() - word.size());
+        if (committedMacroText_.empty()) macroCrossCommit_ = false;
+    } else {
+        committedMacroText_.clear();
+        macroCrossCommit_ = false;
+    }
+}
+
 void EngineController::TrackMacroCharacter(wchar_t ch) {
     if (!IsMacroTrackingEnabled() || ch == 0) return;
 
     macroUndoSuppressed_ = false;
     rawMacroBuffer_ += ch;
+    if (!vietnameseMode_ && macroCrossCommit_) {
+        committedMacroText_ += ch;
+    }
     if (rawMacroBuffer_.size() > kMaxRawMacroBuffer) ClearMacroTracking();
 }
 
@@ -875,6 +895,14 @@ void EngineController::TrackMacroBackspace() noexcept {
 
     macroUndoSuppressed_ = false;
     rawMacroBuffer_.pop_back();
+    if (macroCrossCommit_ && (!engine_ || engine_->Count() == 0)) {
+        if (!committedMacroText_.empty()) {
+            committedMacroText_.pop_back();
+        } else {
+            ClearMacroTracking();
+            return;
+        }
+    }
     if (rawMacroBuffer_.empty()) ClearMacroTracking();
 }
 
@@ -959,6 +987,7 @@ Macro::MacroPlan EngineController::EvaluateMacroPlan(const std::wstring& rawBuff
         .wasFirstCharAutoCapped = wasFirstCharAutoCapped_,
         .triggerChar = triggerChar,
         .clipboardThreshold = kMacroClipboardThreshold,
+        .committedMacroText = committedMacroText_,
     };
     return Macro::Plan(inputs, caseMapper);
 }
@@ -1004,6 +1033,9 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
             if (keep) {
                 rawMacroBuffer_ += L' ';
                 macroCrossCommit_ = true;
+                if (!engine_ || engine_->Count() == 0) {
+                    committedMacroText_ += L' ';
+                }
                 return MacroResult::NoMatch;
             }
         }
@@ -1036,6 +1068,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
     if (!plan.matched) {
         if (auto match = LookupMacroInContext(pContext, triggerChar)) {
             plan = match->plan;
+            committedMacroText_.clear();
             macroCrossCommit_ = true;
         }
     }
@@ -1048,12 +1081,18 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
             if (keep) {
                 rawMacroBuffer_ += L' ';
                 macroCrossCommit_ = true;
+                if (!engine_ || engine_->Count() == 0) {
+                    committedMacroText_ += L' ';
+                }
                 return MacroResult::NoMatch;
             }
         } else if (triggerChar > L' '
                    && !(IsEngineDigitKey(vkCode) && engine_ && engine_->Count() > 0)) {
             // A later boundary can still match a punctuation-containing key.
             macroCrossCommit_ = true;
+            if (!engine_ || engine_->Count() == 0) {
+                committedMacroText_ += triggerChar;
+            }
             return MacroResult::NoMatch;
         }
 
@@ -1063,7 +1102,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
 
     const std::wstring previousComposition = engine_ ? engine_->Peek() : std::wstring{};
     const auto expected = Macro::ReplacementDocumentText(
-        plan, previousComposition, macroCrossCommit_, triggerChar);
+        plan, previousComposition, macroCrossCommit_, triggerChar, committedMacroText_);
     std::wstring replacement = Macro::ExpandEscapesForClipboard(plan.expansion);
     bool eatTrigger = plan.isPartOfMacro;
     if (!eatTrigger && (vkCode == VK_SPACE || triggerChar > L' ')) {
@@ -1127,6 +1166,7 @@ bool EngineController::UndoMacro(ITfContext* pContext) {
         return false;
     }
     rawMacroBuffer_ = shortcut;
+    committedMacroText_ = shortcut;
     macroCrossCommit_ = true;
     macroUndoSuppressed_ = true;
     TSF_LOG(L"UndoMacro: restored shortcut '%ls'", shortcut.c_str());

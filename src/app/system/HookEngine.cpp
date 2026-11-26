@@ -1050,7 +1050,10 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                         if (self->rawMacroBuffer_.empty()) self->ClearMacroBuffer();
                     }
                     if (self->engine_->Count() == 0) {
+                        self->commitState_.ClearHistory();
                         self->digitLedWord_ = false;
+                    } else {
+                        self->commitState_.AppendBackspaceMarker();
                     }
                 } else if (action == InjectedDeletionAction::Reset) {
                     HOOK_LOG(L"  EXTERNAL INJECTED DELETION (vk=0x%02X flags=0x%08X) -> ResetComposition",
@@ -1165,6 +1168,9 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                     return 1;  // Suppress so the failed key does NOT race or interleave into synth stream!
                 }
 
+                if (isBareModifier && (isDown || isUp)) {
+                    self->TrackModifier(pKey->vkCode, isDown);
+                }
                 HOOK_LOG(L"  PASSTHRU (sending_ %ls): vk=0x%02X scan=0x%04X flags=0x%08X",
                          isBareModifier ? L"modifier" : L"game",
                          pKey->vkCode, pKey->scanCode, pKey->flags);
@@ -1951,6 +1957,9 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
         // Also preserve across SPACE when the accumulated prefix matches a stored space-
         // containing key — enables multi-word macros like "oc om bok" = "Óoc Om Bok".
         std::wstring savedMacroBuffer;
+        std::wstring savedCommittedMacroText;
+        std::size_t  savedCommittedMacroBs = 0;
+        wchar_t      savedMacroSep = L' ';
         // ClearWordState() inside CommitComposition() resets the auto-cap flag, so it
         // has to ride along with the buffer — otherwise a space/punctuation macro typed
         // at sentence start expands lowercase in the hook while TSF (which gates the
@@ -1959,21 +1968,31 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
         // Phase 3c: macro presence + spaceMacroKeys come from the RCU
         // snapshot. Local shared_ptr keeps both alive through the branch.
         auto cfgSnap = configSnapshot_.load(std::memory_order_acquire);
+        const wchar_t triggerMacroCh = VkToMacroChar(vkCode);
         if (macroOn && cfgSnap && !cfgSnap->macroTable.empty()
             && !tempMacroOff_ && !macroUndoSuppressed_ && !rawMacroBuffer_.empty()) {
-            wchar_t ch = VkToMacroChar(vkCode);
-            if (ch > L' ') {
+            if (triggerMacroCh > L' ') {
                 savedMacroBuffer = rawMacroBuffer_;
-            } else if (ch == L' '
+                savedMacroSep = triggerMacroCh;
+            } else if (triggerMacroCh == L' '
                        && IsSpaceMacroPrefix(rawMacroBuffer_ + L' ',
                                              cfgSnap->macroPrefixIndex)) {
                 savedMacroBuffer = rawMacroBuffer_ + L' ';
+                savedMacroSep = L' ';
+            }
+            if (!savedMacroBuffer.empty()) {
+                savedCommittedMacroText = std::move(committedMacroText_);
+                savedCommittedMacroBs = committedMacroBsCount_;
             }
         }
 
-        const bool dropLexicon = Macro::IsVerbatimCommitTrigger(VkToMacroChar(vkCode));
+        const bool dropLexicon = Macro::IsVerbatimCommitTrigger(triggerMacroCh);
+        std::wstring committedWordText;
+        std::size_t  committedWordBs = 0;
         bool restored = CommitComposition(
-            dropLexicon ? CommitMode::NoLexicon : CommitMode::Normal);
+            dropLexicon ? CommitMode::NoLexicon : CommitMode::Normal,
+            !savedMacroBuffer.empty() ? &committedWordText : nullptr,
+            !savedMacroBuffer.empty() ? &committedWordBs : nullptr);
 
         if (engine_) {
             const wchar_t boundaryChar =
@@ -1988,6 +2007,10 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
 
         if (!savedMacroBuffer.empty()) {
             rawMacroBuffer_ = std::move(savedMacroBuffer);
+            committedMacroText_ = std::move(savedCommittedMacroText);
+            committedMacroText_ += committedWordText;
+            committedMacroText_ += savedMacroSep;
+            committedMacroBsCount_ = savedCommittedMacroBs + committedWordBs + 1;
             macroCrossCommit_ = true;
             wasFirstCharAutoCapped_ = savedAutoCapped;
         }
@@ -2504,7 +2527,9 @@ void HookEngine::HandleBackspace() {
     }
 }
 
-bool HookEngine::CommitComposition(CommitMode mode) {
+bool HookEngine::CommitComposition(CommitMode mode,
+                                   std::wstring* outCommittedText,
+                                   std::size_t* outCommittedBs) {
     VKEY_ASSERT_HOOK_THREAD();
     HOOK_LOG(L"  CommitComposition (count=%zu, prev='%s', mode=%d)",
              engine_->Count(), previousComposition_.c_str(), static_cast<int>(mode));
@@ -2574,6 +2599,19 @@ bool HookEngine::CommitComposition(CommitMode mode) {
                  commitState_.StackSize(), commitState_.StackTop().extraLeadingTriggers, restored ? 1 : 0);
     }
 
+    if (outCommittedText) {
+        *outCommittedText = previousComposition_;
+    }
+    if (outCommittedBs) {
+        if (currentCodeTable_.load(std::memory_order_acquire) != CodeTable::Unicode) {
+            std::size_t sum = 0;
+            for (auto w : previousEncodedWidths_) sum += w;
+            *outCommittedBs = sum;
+        } else {
+            *outCommittedBs = previousComposition_.size();
+        }
+    }
+
     ClearWordState();
     return restored;
 }
@@ -2588,6 +2626,7 @@ void HookEngine::ResetComposition() {
     // heap forensics from recovering typed content (including passwords).
     SecureZeroMemory(commitState_.History().data(), commitState_.History().size() * sizeof(wchar_t));
     SecureZeroMemory(rawMacroBuffer_.data(), rawMacroBuffer_.size() * sizeof(wchar_t));
+    SecureZeroMemory(committedMacroText_.data(), committedMacroText_.size() * sizeof(wchar_t));
     ClearWordState();
     CancelCommitUndo();
     ClearMacroUndo();
@@ -2614,6 +2653,8 @@ void HookEngine::ClearWordState() {
 
 void HookEngine::ClearMacroBuffer() noexcept {
     rawMacroBuffer_.clear();
+    committedMacroText_.clear();
+    committedMacroBsCount_ = 0;
     wasFirstCharAutoCapped_ = false;
     macroCrossCommit_ = false;
     macroUndoSuppressed_ = false;
@@ -3407,6 +3448,8 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
             }
 
             rawMacroBuffer_ = shortcut;
+            committedMacroText_ = shortcut;
+            committedMacroBsCount_ = shortcut.size();
             macroCrossCommit_ = true;
             macroUndoSuppressed_ = true;
             tempMacroOff_ = false;
@@ -3429,8 +3472,13 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
         if (vk >= 0x41 && vk <= 0x5A) {
             macroUndoSuppressed_ = false;
             const bool upper = shift != capsLock;  // XOR
-            rawMacroBuffer_ += upper ? static_cast<wchar_t>(vk)
-                                      : towlower(static_cast<wchar_t>(vk));
+            const wchar_t ch = upper ? static_cast<wchar_t>(vk)
+                                     : towlower(static_cast<wchar_t>(vk));
+            rawMacroBuffer_ += ch;
+            if (macroCrossCommit_) {
+                committedMacroText_ += ch;
+                ++committedMacroBsCount_;
+            }
             if (rawMacroBuffer_.size() > kMaxRawMacroBuffer) ClearMacroBuffer();
         } else if (hotkeysSnap
                    && hotkeysSnap->Matches(NextKey::Intent::SkipMacro, vk, currentMods,
@@ -3457,15 +3505,30 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
                         }
                         return NextKey::Pipeline::MacroOutcome::Pass;
                     }
+                    if (macroCrossCommit_ && triggerChar > L' ') {
+                        committedMacroText_ += triggerChar;
+                        ++committedMacroBsCount_;
+                    }
                 } else if (!IsMacroTrigger(vk)) {
                     // Disabled trigger still marks word boundary — clear buffer.
                     ClearMacroBuffer();
                     tempMacroOff_ = false;
+                } else if (macroCrossCommit_ && triggerChar > L' ') {
+                    committedMacroText_ += triggerChar;
+                    ++committedMacroBsCount_;
                 }
             }
         } else if (vk == VK_BACK && !rawMacroBuffer_.empty()) {
             macroUndoSuppressed_ = false;
             rawMacroBuffer_.pop_back();
+            if (macroCrossCommit_) {
+                if (!committedMacroText_.empty() && committedMacroBsCount_ > 0) {
+                    committedMacroText_.pop_back();
+                    --committedMacroBsCount_;
+                } else {
+                    ClearMacroBuffer();
+                }
+            }
             if (rawMacroBuffer_.empty()) ClearMacroBuffer();
         } else if (!(vk >= 0x41 && vk <= 0x5A) && !IsCommitTrigger(vk)) {
             ClearMacroBuffer();
@@ -3522,6 +3585,15 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
         if (vk == VK_BACK && !rawMacroBuffer_.empty()) {
             macroUndoSuppressed_ = false;
             rawMacroBuffer_.pop_back();
+            if (macroCrossCommit_ && (!engine_ || engine_->Count() == 0)) {
+                if (currentCodeTable_.load(std::memory_order_acquire) == CodeTable::Unicode
+                    && !committedMacroText_.empty() && committedMacroBsCount_ > 0) {
+                    committedMacroText_.pop_back();
+                    --committedMacroBsCount_;
+                } else {
+                    ClearMacroBuffer();
+                }
+            }
             if (rawMacroBuffer_.empty()) ClearMacroBuffer();
         } else if (IsCommitTrigger(vk)) {
             // If the trigger was disabled, or if it was enabled but did not result in expansion,
@@ -3532,6 +3604,7 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
             // (Regressed by 71b673d: this cleanup runs in HandleMacro, earlier in the pipeline
             // than step 8, so an unconditional clear here left step 8 nothing to preserve.)
             bool preserve = false;
+            wchar_t preservedPunct = L'\0';
             if (!macroUndoSuppressed_) {
                 if (vk == VK_SPACE && cfgSnap) {
                     // Reuse the member buffer's capacity instead of materializing a
@@ -3542,12 +3615,18 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
                     preserve = IsSpaceMacroPrefix(rawMacroBuffer_, cfgSnap->macroPrefixIndex);
                     rawMacroBuffer_.pop_back();
                 } else if (IsMacroTrigger(vk)) {
-                    preserve = VkToMacroChar(vk) > L' ';
+                    const wchar_t ch = VkToMacroChar(vk);
+                    preserve = ch > L' ';
+                    if (preserve) preservedPunct = ch;
                 }
             }
             if (!preserve) {
                 ClearMacroBuffer();
                 tempMacroOff_ = false;
+            } else if (macroCrossCommit_ && preservedPunct > L' '
+                       && (!engine_ || engine_->Count() == 0)) {
+                committedMacroText_ += preservedPunct;
+                ++committedMacroBsCount_;
             }
         } else if (!(vk >= 0x41 && vk <= 0x5A)) {
             // Non-alphabetic and non-commit keys (like F1-F12, modifiers alone, etc.) clear the buffer.
@@ -3862,6 +3941,8 @@ HookEngine::MacroResult HookEngine::TryExpandMacro(wchar_t triggerChar) {
         .wasFirstCharAutoCapped = wasFirstCharAutoCapped_,
         .triggerChar           = triggerChar,
         .clipboardThreshold    = kMacroClipboardThreshold,
+        .committedMacroText    = committedMacroText_,
+        .committedMacroBsCount = committedMacroBsCount_,
     };
     auto plan = Macro::Plan(inputs, mapper);
     if (!plan.matched) return MacroResult::NoMatch;

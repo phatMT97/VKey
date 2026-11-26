@@ -289,6 +289,7 @@ private:
     [[nodiscard]] bool TryAttachUserDictionary();
 #endif
     void ClearMacroTrackingAfterCommit() noexcept;
+    void ConsumeRevivedMacroPrefix(std::wstring_view word) noexcept;
     [[nodiscard]] bool IsMacroTrackingEnabled() const noexcept;
     [[nodiscard]] bool ReplacePrecedingText(ITfContext* pContext,
                                             std::size_t characterCount,
@@ -351,6 +352,7 @@ private:
     // Bounds the backward scan of document text in LookupMacroInContext.
     std::size_t maxMacroKeyLen_ = 0;
     std::wstring rawMacroBuffer_;
+    std::wstring committedMacroText_;
     bool wasFirstCharAutoCapped_ = false;
     uint8_t macroGeneration_ = 0;
     bool macroConfigLoaded_ = false;

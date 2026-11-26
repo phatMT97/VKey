@@ -35,6 +35,8 @@ struct PlanFixture {
     bool wasFirstCharAutoCapped = false;
     wchar_t trigger = L' ';
     std::size_t threshold = 200;
+    std::wstring committedMacroText;
+    std::size_t committedMacroBsCount = 0;
 
     [[nodiscard]] MacroPlan Run() const {
         PlanInputs in{
@@ -49,6 +51,8 @@ struct PlanFixture {
             .wasFirstCharAutoCapped = wasFirstCharAutoCapped,
             .triggerChar           = trigger,
             .clipboardThreshold    = threshold,
+            .committedMacroText    = committedMacroText,
+            .committedMacroBsCount = committedMacroBsCount,
         };
         return Plan(in, mapper);
     }
@@ -1157,6 +1161,118 @@ TEST(MacroTailInsideWordTest, CombinedQuickStartAndEndExpansionsAllowed) {
     f.crossCommit = false;
     f.trigger = L' ';
     EXPECT_TRUE(f.Run().matched);
+}
+
+TEST(MacroCrossCommitDisplayTest, UndoMacroFollowedByComposedKeyMatchesComposedShortcut) {
+    // Undo macro restored "k" (committedMacroText = "k", macroCrossCommit = true),
+    // then user typed "ee" -> engine composes "ê". Combined screen text is "kê".
+    PlanFixture f;
+    f.table[L"kê"] = L"kê khai";
+    f.raw = L"kee";
+    f.prevComp = L"ê";
+    f.crossCommit = true;
+    f.committedMacroText = L"k";
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.shortcut, L"kê");
+    EXPECT_EQ(plan.expansion, L"kê khai");
+    EXPECT_EQ(plan.bsCount, 2u);
+    EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"kê");
+}
+
+TEST(MacroCrossCommitDisplayTest, UndoMacroFollowedByComposedKeyMatchesRawShortcutWithDisplayBs) {
+    // Key stored as raw Telex "kee" while screen renders "kê" ("k" + "ê").
+    PlanFixture f;
+    f.table[L"kee"] = L"kê vui";
+    f.raw = L"kee";
+    f.prevComp = L"ê";
+    f.crossCommit = true;
+    f.committedMacroText = L"k";
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.shortcut, L"kee");
+    EXPECT_EQ(plan.expansion, L"kê vui");
+    EXPECT_EQ(plan.bsCount, 2u);  // Not 3!
+    EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"kê");
+}
+
+TEST(MacroCrossCommitDisplayTest, UndoMacroOrphanTailDoesNotExpandInsideSplitWord) {
+    // Undo macro restored "k", user typed "ee" -> "kê". Macro on "ê" must NOT
+    // fire inside "kê" even though previousComposition alone is "ê".
+    PlanFixture f;
+    f.table[L"ê"] = L"ếch";
+    f.raw = L"kee";
+    f.prevComp = L"ê";
+    f.crossCommit = true;
+    f.committedMacroText = L"k";
+    f.trigger = L' ';
+
+    EXPECT_FALSE(f.Run().matched);
+}
+
+TEST(MacroCrossCommitDisplayTest, MultiWordCrossCommitWithComposedTailUsesDisplayCountsAndDocText) {
+    // Multi-word macro "đây chào" / "ddaay chaof": both first word and tail underwent Telex compression.
+    PlanFixture f;
+    f.table[L"đây chào"] = L"xin kính chào";
+    f.raw = L"ddaay chaof";
+    f.prevComp = L"chào";
+    f.crossCommit = true;
+    f.committedMacroText = L"đây ";
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.shortcut, L"đây chào");
+    EXPECT_EQ(plan.bsCount, 8u);
+    EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"đây chào");
+
+    // Also verify raw-key table entry yields exact display bsCount & TSF doc text.
+    PlanFixture fRaw = f;
+    fRaw.table.clear();
+    fRaw.table[L"ddaay chaof"] = L"xin kính chào";
+    const auto rawPlan = fRaw.Run();
+    ASSERT_TRUE(rawPlan.matched);
+    EXPECT_EQ(rawPlan.bsCount, 8u);
+    EXPECT_EQ(ReplacementDocumentText(rawPlan, fRaw.prevComp, true, fRaw.trigger, fRaw.committedMacroText),
+              L"đây chào");
+}
+
+TEST(MacroCrossCommitDisplayTest, NonUnicodeCrossCommitUsesCommittedBsPlusEncodedCompWidths) {
+    PlanFixture f;
+    f.table[L"đây chào"] = L"expanded";
+    f.raw = L"ddaay chaof";
+    f.prevComp = L"chào";
+    f.widths = {1, 1, 2, 1};  // simulated multi-byte encoding widths summing to 5
+    f.codeTable = CodeTable::VNIWindows;
+    f.crossCommit = true;
+    f.committedMacroText = L"đây ";
+    f.committedMacroBsCount = 6;  // e.g. encoded "đây " = 6 keystrokes/bytes
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.bsCount, 11u);  // 6 + 5
+}
+
+TEST(MacroCrossCommitDisplayTest, CrossCommitDisplayWithPendingPunctuationTrigger) {
+    PlanFixture f;
+    f.table[L"kê."] = L"kê khai.";
+    f.raw = L"kee.";
+    f.prevComp = L"ê";
+    f.crossCommit = true;
+    f.committedMacroText = L"k";
+    f.trigger = L'.';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_TRUE(plan.isPartOfMacro);
+    EXPECT_EQ(plan.shortcut, L"kê.");
+    EXPECT_EQ(plan.bsCount, 2u);
+    EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"kê");
 }
 
 }  // namespace

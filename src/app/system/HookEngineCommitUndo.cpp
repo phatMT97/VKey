@@ -513,6 +513,8 @@ bool HookEngine::ReplayCommittedChars(bool preferVisibleText) {
         rawMacroBuffer_ = Macro::RawBufferForRevive(rawMacroBuffer_, word);
         wasFirstCharAutoCapped_ = false;
         macroCrossCommit_ = false;
+        committedMacroText_.clear();
+        committedMacroBsCount_ = 0;
         macroUndoSuppressed_ = false;
     }
 

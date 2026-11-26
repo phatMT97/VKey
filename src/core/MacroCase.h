@@ -40,6 +40,12 @@ struct PlanInputs {
     bool wasFirstCharAutoCapped{false};    // First raw character was raised by sentence auto-caps
     wchar_t triggerChar;
     std::size_t clipboardThreshold;     // = HookEngine kMacroClipboardThreshold (200)
+    /// Visible host prefix already committed before `previousComposition` when
+    /// `macroCrossCommit` is true (e.g., `UndoMacro` shortcut or multi-word prefix).
+    std::wstring_view committedMacroText{};
+    /// Exact backspace count for `committedMacroText` (differs from size() only on
+    /// non-Unicode tables). When 0, defaults to `committedMacroText.size()`.
+    std::size_t committedMacroBsCount{0};
 };
 
 struct MacroPlan {
@@ -56,9 +62,10 @@ struct MacroPlan {
 
 /// Unicode text already at the caret, excluding a not-yet-inserted trigger.
 /// Keep plan.shortcut intact: undo needs the complete matched spelling.
-[[nodiscard]] std::wstring_view ReplacementDocumentText(
+[[nodiscard]] std::wstring ReplacementDocumentText(
     const MacroPlan& plan, std::wstring_view previousComposition,
-    bool macroCrossCommit, wchar_t triggerChar) noexcept;
+    bool macroCrossCommit, wchar_t triggerChar,
+    std::wstring_view committedMacroText = {});
 
 /// Convert \n escapes into \r\n for clipboard paste. No other escapes processed.
 [[nodiscard]] std::wstring ExpandEscapesForClipboard(std::wstring_view expansion);
