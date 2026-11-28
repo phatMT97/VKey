@@ -590,6 +590,8 @@ typedef SBOOL SC_CALLBACK SciterBehaviorFactory( LPCSTR, HELEMENT, LPElementEven
     GET_VALUE     = 0xFD,       // p - VALUE_PARAMS
     SET_VALUE     = 0xFE,       // p - VALUE_PARAMS
 
+    GET_CANVAS_GRAPHICS = 0x100,
+
     FIRST_APPLICATION_METHOD_ID = 0x100
   } BEHAVIOR_METHOD_IDENTIFIERS;
 
@@ -620,6 +622,17 @@ typedef SBOOL SC_CALLBACK SciterBehaviorFactory( LPCSTR, HELEMENT, LPElementEven
     IS_EMPTY_PARAMS():is_empty(0) { methodID = IS_EMPTY; }
 #endif
   } IS_EMPTY_PARAMS;
+
+  // IS_EMPTY method params
+  typedef struct GET_CANVAS_GRAPHICS_PARAMS
+  {
+    UINT methodID;
+    HGFX hgfx;
+#ifdef __cplusplus
+    GET_CANVAS_GRAPHICS_PARAMS() :hgfx(0) { methodID = GET_CANVAS_GRAPHICS; }
+#endif
+  } GET_CANVAS_GRAPHICS_PARAMS;
+
 
   // see SciterRequestElementData
 

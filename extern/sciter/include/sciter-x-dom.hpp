@@ -974,6 +974,14 @@ namespace dom
       return SciterCallBehaviorMethod(he,p) == SCDOM_OK;
     }
 
+    // get graphics of <canvas> element
+    HGFX get_canvas_graphics() {
+      GET_CANVAS_GRAPHICS_PARAMS gcgp;
+      if (call_behavior_method((METHOD_PARAMS*)&gcgp))
+        return gcgp.hgfx;
+      return NULL;
+    }
+
     void load_html(const WCHAR* url, HELEMENT initiator = 0)
     {
       load_data(url,RT_DATA_HTML, initiator);
