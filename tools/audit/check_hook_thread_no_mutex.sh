@@ -416,7 +416,7 @@ audit_field_group() {
     fi
 
     local matches
-    matches=$(grep -nE "\b($pattern)\b" "${CPP_FILES[@]}" | grep -vE "$exclude" || true)
+    matches=$(grep -HnE "\b($pattern)\b" "${CPP_FILES[@]}" | grep -vE "$exclude" || true)
     local count
     count=$(echo -n "$matches" | grep -c '^' || true)
     if [ "$count" -gt 0 ]; then
@@ -444,7 +444,7 @@ audit_field_group "atomic<shared_ptr<TypingConfig>>" "$ATOMIC_RCU" "configEvent_
 # trap intent as Check 3 for config_.
 echo
 echo "Check 4: injector_ accessed only via std::atomic_load / std::atomic_store"
-inj_violations=$(grep -nE "\binjector_\b" "${CPP_FILES[@]}" | \
+inj_violations=$(grep -HnE "\binjector_\b" "${CPP_FILES[@]}" | \
     grep -vE "\\.(load|store)\\s*\\(|^[^:]+:[0-9]+:\\s*//|std::atomic|//\\s*audit-allow:" || true)
 inj_count=$(echo -n "$inj_violations" | grep -c '^' || true)
 if [ "$inj_count" -gt 0 ]; then
