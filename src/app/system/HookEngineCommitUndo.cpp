@@ -21,12 +21,21 @@
 
 namespace NextKey {
 
-// H1a: commit-undo state machine extracted from ProcessKeyDown step 2d.
-// Supports multi-word backward — stack holds up to CommitState::kMaxStack committed words.
-// Ready:  set after commit with space/enter, or when engine empties after BS with stack non-empty.
-// Primed: BS in Ready deletes the space; next alpha/BS triggers replay.
+// Commit-undo state machine (Idle / Ready / Primed) extracted from ProcessKeyDown
+// step 2d and extended for multi-word replay, autorepeat BS cancel, VNI/Combined
+// digits, and Primed macro replay/expansion.
 //
-// Behavior is byte-identical to the pre-extraction inline block. Returns:
+// States & transitions:
+//   Idle   -> Ready  : on commit with Space/punctuation/VNI digit, or when engine
+//                      empties via BS while commitStack_ is non-empty.
+//   Ready  -> Primed : on non-autorepeat BS (after any extra trailing triggers);
+//                      re-injects BS if synthetic events are pending.
+//   Primed -> Idle   : on non-autorepeat alpha/digit/BS replay (via ReplayCommittedChars),
+//                      or on autorepeat BS (cancels undo and passes through).
+//   Primed -> Ready  : on Space (re-enters Ready, or replays+expands macro if matched).
+//   *      -> Idle   : on modifier chord (Ctrl/Alt/Win), Enter, navigation keys, or expiry.
+//
+// Returns:
 //   Eat         → ProcessKeyDown returns true (key consumed by undo machinery).
 //   Pass        → ProcessKeyDown returns false (key passes through to app).
 //   Fallthrough → no decision; ProcessKeyDown continues with subsequent steps.

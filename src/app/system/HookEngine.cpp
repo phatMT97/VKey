@@ -1627,8 +1627,8 @@ HookEngine::KeyOutcome HookEngine::RunTopGuards(DWORD vkCode) {
     return KeyOutcome::Fallthrough;
 }
 
-// H1a: commit-undo state machine (HandleCommitUndoFsm) extracted to
-// HookEngineCommitUndo.cpp — preserves byte-identical FSM logic.
+// Commit-undo state machine (HandleCommitUndoFsm) lives in
+// HookEngineCommitUndo.cpp. See that file's header for states and transitions.
 
 // H1c: English-mode short-circuit + Vietnamese pre-dispatch tracking
 // (extracted from ProcessKeyDown steps 3 / 3a-3d).
