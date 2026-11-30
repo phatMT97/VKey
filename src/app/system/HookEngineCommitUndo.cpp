@@ -360,7 +360,7 @@ HookEngine::KeyOutcome HookEngine::HandleCommitUndoFsm(DWORD vkCode, bool vnMode
                                 auto res = TryExpandMacro(triggerChar);
                                 if (res == MacroResult::ExpandedEatTrigger) return KeyOutcome::Eat;
                                 if (res == MacroResult::ExpandedPassTrigger) {
-                                    if (dispatcher_.SynthEventsPending() > 0) {
+                                    if (dispatcher_.SynthEventsPending() > 0 || !inputQueue_.Empty()) {
                                         InjectKey(vkCode);
                                         return KeyOutcome::Eat;
                                     }

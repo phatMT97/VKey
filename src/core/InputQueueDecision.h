@@ -52,4 +52,37 @@ enum class InputQueueAction {
     return InputQueueAction::Enqueue;
 }
 
+enum class PostKeyDrainAction {
+    Pass,               // Nothing to drain ahead of CallNextHookEx (or still sending)
+    DrainAfter,         // Current key was eaten -> drain queue, then return 1
+    DrainOnly,          // Reset/drain without replaying current key, then CallNextHookEx
+    EatAndReplayFirst,  // Uneaten HC_ACTION DOWN/UP with non-empty queue -> replay current first, drain, return 1
+};
+
+/// Pure: prevents DrainInputQueue() from replaying later queued keys via
+/// SendInput ahead of an uneaten current physical key before CallNextHookEx.
+[[nodiscard]] inline PostKeyDrainAction DecidePostKeyDrain(
+    bool isActionableKeyEvent,
+    bool eaten,
+    bool isSending,
+    bool queueNonEmpty,
+    bool hasLostEvents) noexcept {
+    if (isSending) {
+        return PostKeyDrainAction::Pass;
+    }
+    if (eaten) {
+        return (queueNonEmpty || hasLostEvents)
+            ? PostKeyDrainAction::DrainAfter
+            : PostKeyDrainAction::Pass;
+    }
+    if (queueNonEmpty) {
+        return isActionableKeyEvent
+            ? PostKeyDrainAction::EatAndReplayFirst
+            : PostKeyDrainAction::DrainOnly;
+    }
+    return hasLostEvents
+        ? PostKeyDrainAction::DrainOnly
+        : PostKeyDrainAction::Pass;
+}
+
 }  // namespace NextKey

@@ -1217,6 +1217,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
             // up" the dangling reference, read the audit script first.
             // std::lock_guard<std::recursive_mutex> _lock(self->stateMutex_);
 
+            bool eaten = false;
             if (isDown) {
                 // Stamp the in-flight vk BEFORE ProcessKeyDown so the re-entrant
                 // `sending_` branch (above) can recognise this key's own leaked
@@ -1226,24 +1227,58 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 const bool ctrl  = preDrainLCtrl  || preDrainRCtrl;
                 const bool alt   = preDrainLAlt   || preDrainRAlt;
                 const bool win   = preDrainLWin   || preDrainRWin;
-                const bool eaten = self->ProcessKeyDown(pKey->vkCode, pKey->scanCode, pKey->flags,
-                                                        shift, preDrainCapsLock, ctrl,
-                                                        alt, win);
+                eaten = self->ProcessKeyDown(pKey->vkCode, pKey->scanCode, pKey->flags,
+                                             shift, preDrainCapsLock, ctrl,
+                                             alt, win);
                 // Clear sendingForVk_ immediately: transform injection is complete if eaten,
                 // or key was not consumed by IME (passthrough) so key-up must not be swallowed (Issue 3).
                 self->sendingForVk_.store(0, std::memory_order_relaxed);
                 if (eaten) {
                     HOOK_LOG(L"  → EATEN (key-down vk=0x%02X)", pKey->vkCode);
-                    if (self->NeedsDrain()) {
-                        self->DrainInputQueue();
-                    }
-                    return 1;  // Eat the keystroke
                 }
             } else if (isUp) {
                 self->sendingForVk_.store(0, std::memory_order_relaxed);
-                if (self->ProcessKeyUp(pKey->vkCode, pKey->flags)) {
-                    return 1;  // Eat the keystroke
+                eaten = self->ProcessKeyUp(pKey->vkCode, pKey->flags);
+            }
+
+            switch (DecidePostKeyDrain(isDown || isUp,
+                                       eaten,
+                                       self->dispatcher_.IsSending(),
+                                       !self->inputQueue_.Empty(),
+                                       self->inputQueue_.HasLostEvents())) {
+                case PostKeyDrainAction::DrainAfter:
+                    self->DrainInputQueue();
+                    return 1;
+                case PostKeyDrainAction::EatAndReplayFirst: {
+                    // Current physical key passed through, but later keys queued during
+                    // a send inside ProcessKey* — replay current ahead of them to preserve FIFO.
+                    const QueuedPhysicalKey currentKey{
+                        .vkCode = pKey->vkCode,
+                        .scanCode = pKey->scanCode,
+                        .flags = pKey->flags,
+                        .isDown = isDown,
+                        .lshift = preDrainLShift,
+                        .rshift = preDrainRShift,
+                        .capsLock = preDrainCapsLock,
+                        .lctrl = preDrainLCtrl,
+                        .rctrl = preDrainRCtrl,
+                        .lalt = preDrainLAlt,
+                        .ralt = preDrainRAlt,
+                        .lwin = preDrainLWin,
+                        .rwin = preDrainRWin,
+                    };
+                    self->ReplayPhysicalKeyEvent(currentKey);
+                    self->DrainInputQueue();
+                    return 1;
                 }
+                case PostKeyDrainAction::DrainOnly:
+                    self->DrainInputQueue();
+                    break;
+                case PostKeyDrainAction::Pass:
+                    if (eaten) {
+                        return 1;
+                    }
+                    break;
             }
         }
         if (self && self->NeedsDrain()) {
@@ -3489,7 +3524,7 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
                         return NextKey::Pipeline::MacroOutcome::Eat;
                     }
                     if (result == MacroResult::ExpandedPassTrigger) {
-                        if (dispatcher_.SynthEventsPending() > 0) {
+                        if (dispatcher_.SynthEventsPending() > 0 || !inputQueue_.Empty()) {
                             InjectKey(vk);
                             return NextKey::Pipeline::MacroOutcome::Eat;
                         }
@@ -3562,7 +3597,7 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
             return NextKey::Pipeline::MacroOutcome::Eat;
         }
         if (result == MacroResult::ExpandedPassTrigger) {
-            if (dispatcher_.SynthEventsPending() > 0) {
+            if (dispatcher_.SynthEventsPending() > 0 || !inputQueue_.Empty()) {
                 InjectKey(vk);
                 return NextKey::Pipeline::MacroOutcome::Eat;
             }
