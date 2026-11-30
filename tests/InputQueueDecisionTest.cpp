@@ -9,6 +9,7 @@ using NextKey::DecideInputQueueActionDuringSend;
 using NextKey::DecidePostKeyDrain;
 using NextKey::InputQueueAction;
 using NextKey::PostKeyDrainAction;
+using NextKey::PostKeyDrainInputs;
 using NextKey::ShouldReinjectPendingBackspace;
 using NextKey::kAutorepeatOrderGuardMs;
 
@@ -93,90 +94,106 @@ TEST(InputQueueDecisionTest, Sending_GameMovementKey_PassesThrough) {
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_UneatenWithQueuedKeys_ReplaysCurrentFirst) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::EatAndReplayFirst);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_QueueNonEmptyAtEntry_NeverOvertakes) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/false,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = false,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::DrainOnly);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_AlreadyDraining_Defers) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/true,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = true,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::Pass);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_EatenWithQueuedKeys_DrainsAfter) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/true,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = true,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::DrainAfter);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_EmptyQueueWithoutLoss_Passes) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/false,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = false,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::Pass);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_EmptyQueueWithLoss_DrainsWithoutReplayingCurrent) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/false,
-                                 /*hasLostEvents=*/true),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = false,
+                  .hasLostEvents = true,
+              }),
               PostKeyDrainAction::DrainOnly);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_NonActionableWithQueuedKeys_NeverEats) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/false,
-                                 /*eaten=*/false,
-                                 /*isSending=*/false,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/false),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = false,
+                  .eaten = false,
+                  .isSending = false,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = false,
+              }),
               PostKeyDrainAction::DrainOnly);
 }
 
 TEST(InputQueueDecisionTest, PostKeyDrain_StillSending_DefersDrain) {
-    EXPECT_EQ(DecidePostKeyDrain(/*isActionableKeyEvent=*/true,
-                                 /*eaten=*/false,
-                                 /*isSending=*/true,
-                                 /*isDrainingQueue=*/false,
-                                 /*queueEmptyAtEntry=*/true,
-                                 /*queueNonEmpty=*/true,
-                                 /*hasLostEvents=*/true),
+    EXPECT_EQ(DecidePostKeyDrain(PostKeyDrainInputs{
+                  .isActionableKeyEvent = true,
+                  .eaten = false,
+                  .isSending = true,
+                  .isDrainingQueue = false,
+                  .queueEmptyAtEntry = true,
+                  .queueNonEmpty = true,
+                  .hasLostEvents = true,
+              }),
               PostKeyDrainAction::Pass);
 }
 

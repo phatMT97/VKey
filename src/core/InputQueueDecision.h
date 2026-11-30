@@ -61,33 +61,37 @@ enum class PostKeyDrainAction {
     EatAndReplayFirst,  // Uneaten HC_ACTION DOWN/UP with non-empty queue -> replay current first, drain, return 1
 };
 
+struct PostKeyDrainInputs {
+    bool isActionableKeyEvent = false;
+    bool eaten = false;
+    bool isSending = false;
+    bool isDrainingQueue = false;
+    bool queueEmptyAtEntry = true;
+    bool queueNonEmpty = false;
+    bool hasLostEvents = false;
+};
+
 /// Pure: prevents DrainInputQueue() from replaying later queued keys via
 /// SendInput ahead of an uneaten current physical key before CallNextHookEx.
 /// EatAndReplayFirst is allowed only when the queue was empty at entry and
 /// we are not already inside DrainInputQueue() — otherwise queued keys are
 /// older than the current key and must not be overtaken.
 [[nodiscard]] inline PostKeyDrainAction DecidePostKeyDrain(
-    bool isActionableKeyEvent,
-    bool eaten,
-    bool isSending,
-    bool isDrainingQueue,
-    bool queueEmptyAtEntry,
-    bool queueNonEmpty,
-    bool hasLostEvents) noexcept {
-    if (isSending || isDrainingQueue) {
+    const PostKeyDrainInputs& in) noexcept {
+    if (in.isSending || in.isDrainingQueue) {
         return PostKeyDrainAction::Pass;
     }
-    if (eaten) {
-        return (queueNonEmpty || hasLostEvents)
+    if (in.eaten) {
+        return (in.queueNonEmpty || in.hasLostEvents)
             ? PostKeyDrainAction::DrainAfter
             : PostKeyDrainAction::Pass;
     }
-    if (queueNonEmpty) {
-        return (isActionableKeyEvent && queueEmptyAtEntry)
+    if (in.queueNonEmpty) {
+        return (in.isActionableKeyEvent && in.queueEmptyAtEntry)
             ? PostKeyDrainAction::EatAndReplayFirst
             : PostKeyDrainAction::DrainOnly;
     }
-    return hasLostEvents
+    return in.hasLostEvents
         ? PostKeyDrainAction::DrainOnly
         : PostKeyDrainAction::Pass;
 }

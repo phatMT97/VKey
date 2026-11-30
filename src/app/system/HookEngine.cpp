@@ -1250,13 +1250,15 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 eaten = self->ProcessKeyUp(pKey->vkCode, pKey->flags);
             }
 
-            switch (DecidePostKeyDrain(isDown || isUp,
-                                       eaten,
-                                       self->dispatcher_.IsSending(),
-                                       self->isDrainingQueue_,
-                                       queueEmptyAtEntry,
-                                       !self->inputQueue_.Empty(),
-                                       self->inputQueue_.HasLostEvents())) {
+            switch (DecidePostKeyDrain({
+                .isActionableKeyEvent = isDown || isUp,
+                .eaten = eaten,
+                .isSending = self->dispatcher_.IsSending(),
+                .isDrainingQueue = self->isDrainingQueue_,
+                .queueEmptyAtEntry = queueEmptyAtEntry,
+                .queueNonEmpty = !self->inputQueue_.Empty(),
+                .hasLostEvents = self->inputQueue_.HasLostEvents(),
+            })) {
                 case PostKeyDrainAction::DrainAfter:
                     self->DrainInputQueue();
                     return 1;
