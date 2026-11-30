@@ -479,6 +479,17 @@ TEST_F(Win32SendInputInjectorTest, ActiveEchoDoesNotConsumeALaterKeyOutOfOrder) 
     EXPECT_TRUE(Internal::TrackedSendInput(events, 2));
 }
 
+TEST_F(Win32SendInputInjectorTest, ActiveEchoRequiresExactScanCodeMatch) {
+    INPUT events[] = {Internal::MakeKeyEvent(VK_BACK, false)};
+    Internal::g_sendInput = [](UINT size, LPINPUT batch, int) -> UINT {
+        EXPECT_NE(batch[0].ki.wScan, 0u);
+        EXPECT_FALSE(Internal::ConsumeActiveSynthEvent(VK_BACK, 0, false));
+        EXPECT_TRUE(Internal::ConsumeActiveSynthEvent(VK_BACK, batch[0].ki.wScan, false));
+        return size;
+    };
+    EXPECT_TRUE(Internal::TrackedSendInput(events, 1));
+}
+
 TEST_F(Win32SendInputInjectorTest, NestedDispatchRestoresTheOuterEchoCursor) {
     static bool nested;
     nested = false;
