@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "core/LeakedKeyDuringSendDecision.h"
 
 namespace NextKey {
@@ -83,6 +85,26 @@ enum class PostKeyDrainAction {
     return hasLostEvents
         ? PostKeyDrainAction::DrainOnly
         : PostKeyDrainAction::Pass;
+}
+
+inline constexpr std::uint32_t kAutorepeatOrderGuardMs = 80;
+
+/// Pure: when engine is empty and synthetics are pending, non-autorepeat BS
+/// always re-injects; autorepeat BS also re-injects within the settle window
+/// after the last real transform so rapid held BS after HandleBackspace does
+/// not overtake in-flight replacements, while bounded past 80ms to avoid lag.
+[[nodiscard]] inline bool ShouldReinjectPendingBackspace(
+    int synthEventsPending,
+    bool isAutorepeat,
+    bool hasRealSynthTimestamp,
+    std::uint32_t elapsedSinceRealSynthMs) noexcept {
+    if (synthEventsPending <= 0) {
+        return false;
+    }
+    if (!isAutorepeat) {
+        return true;
+    }
+    return hasRealSynthTimestamp && elapsedSinceRealSynthMs <= kAutorepeatOrderGuardMs;
 }
 
 }  // namespace NextKey

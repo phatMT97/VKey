@@ -2132,13 +2132,19 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
     // Without this, the physical BS arrives at the app BEFORE those synthetics and deletes
     // the wrong character, permanently desynchronising previousComposition_.
     if (vkCode == VK_BACK && dispatcher_.SynthEventsPending() > 0) {
-        if (isAutorepeatBs_) {
-            HOOK_LOG(L"  autorepeat BS with synth pending — passthrough");
-            return KeyOutcome::Pass;
+        const DWORD lastRealTs = dispatcher_.LastRealSynthTime();
+        const DWORD elapsedSinceReal = lastRealTs != 0 ? (GetTickCount() - lastRealTs) : 0;
+        if (ShouldReinjectPendingBackspace(dispatcher_.SynthEventsPending(),
+                                           isAutorepeatBs_,
+                                           lastRealTs != 0,
+                                           elapsedSinceReal)) {
+            HOOK_LOG(L"  re-inject BS (engine empty, synthPending=%d, repeat=%d)",
+                     dispatcher_.SynthEventsPending(), isAutorepeatBs_ ? 1 : 0);
+            InjectKey(VK_BACK);
+            return KeyOutcome::Eat;
         }
-        HOOK_LOG(L"  re-inject BS (engine empty, synthPending=%d)", dispatcher_.SynthEventsPending());
-        InjectKey(VK_BACK);
-        return KeyOutcome::Eat;
+        HOOK_LOG(L"  autorepeat BS past order guard (%ums) — passthrough", elapsedSinceReal);
+        return KeyOutcome::Pass;
     }
 
     if (engine_) {

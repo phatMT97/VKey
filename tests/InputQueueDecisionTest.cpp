@@ -9,6 +9,8 @@ using NextKey::DecideInputQueueActionDuringSend;
 using NextKey::DecidePostKeyDrain;
 using NextKey::InputQueueAction;
 using NextKey::PostKeyDrainAction;
+using NextKey::ShouldReinjectPendingBackspace;
+using NextKey::kAutorepeatOrderGuardMs;
 
 namespace {
 
@@ -142,4 +144,24 @@ TEST(InputQueueDecisionTest, PostKeyDrain_StillSending_DefersDrain) {
                                  /*queueNonEmpty=*/true,
                                  /*hasLostEvents=*/true),
               PostKeyDrainAction::Pass);
+}
+
+TEST(InputQueueDecisionTest, PendingBackspace_NoSynthPending_Passes) {
+    EXPECT_FALSE(ShouldReinjectPendingBackspace(0, /*isAutorepeat=*/false, true, 0));
+    EXPECT_FALSE(ShouldReinjectPendingBackspace(0, /*isAutorepeat=*/true, true, 10));
+}
+
+TEST(InputQueueDecisionTest, PendingBackspace_FreshPress_AlwaysReinjects) {
+    EXPECT_TRUE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/false, false, 0));
+    EXPECT_TRUE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/false, true, 500));
+}
+
+TEST(InputQueueDecisionTest, PendingBackspace_AutorepeatWithinGuard_Reinjects) {
+    EXPECT_TRUE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/true, true, 30));
+    EXPECT_TRUE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/true, true, kAutorepeatOrderGuardMs));
+}
+
+TEST(InputQueueDecisionTest, PendingBackspace_AutorepeatPastGuardOrNoTimestamp_Passes) {
+    EXPECT_FALSE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/true, true, kAutorepeatOrderGuardMs + 1));
+    EXPECT_FALSE(ShouldReinjectPendingBackspace(2, /*isAutorepeat=*/true, false, 0));
 }
