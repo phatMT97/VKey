@@ -63,13 +63,18 @@ enum class PostKeyDrainAction {
 
 /// Pure: prevents DrainInputQueue() from replaying later queued keys via
 /// SendInput ahead of an uneaten current physical key before CallNextHookEx.
+/// EatAndReplayFirst is allowed only when the queue was empty at entry and
+/// we are not already inside DrainInputQueue() — otherwise queued keys are
+/// older than the current key and must not be overtaken.
 [[nodiscard]] inline PostKeyDrainAction DecidePostKeyDrain(
     bool isActionableKeyEvent,
     bool eaten,
     bool isSending,
+    bool isDrainingQueue,
+    bool queueEmptyAtEntry,
     bool queueNonEmpty,
     bool hasLostEvents) noexcept {
-    if (isSending) {
+    if (isSending || isDrainingQueue) {
         return PostKeyDrainAction::Pass;
     }
     if (eaten) {
@@ -78,7 +83,7 @@ enum class PostKeyDrainAction {
             : PostKeyDrainAction::Pass;
     }
     if (queueNonEmpty) {
-        return isActionableKeyEvent
+        return (isActionableKeyEvent && queueEmptyAtEntry)
             ? PostKeyDrainAction::EatAndReplayFirst
             : PostKeyDrainAction::DrainOnly;
     }

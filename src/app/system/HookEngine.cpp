@@ -1111,8 +1111,9 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
             const bool preDrainLWin     = isDown && (GetKeyState(VK_LWIN) & 0x8000) != 0;
             const bool preDrainRWin     = isDown && (GetKeyState(VK_RWIN) & 0x8000) != 0;
 
-            // Skip events while we're sending (safety backup + defer-and-replay queue).
-            if (self->dispatcher_.IsSending()) {
+            // Defer physical keys arriving while sending OR while already draining
+            // older queued keys (re-entrant hook callback during DrainInputQueue).
+            if (self->dispatcher_.IsSending() || self->isDrainingQueue_) {
                 auto inj = self->dispatcher_.GetInjector();
                 const bool hasMultiProcess = inj && inj->HasMultiProcessRenderer();
                 const bool isBareModifier = (pKey->vkCode == VK_LCONTROL || pKey->vkCode == VK_RCONTROL ||
@@ -1144,24 +1145,25 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                                                  preDrainLCtrl, preDrainRCtrl,
                                                  preDrainLAlt, preDrainRAlt,
                                                  preDrainLWin, preDrainRWin)) {
-                        HOOK_LOG(L"  QUEUED (sending_ in-flight): vk=0x%02X isDown=%d (qlen=%zu)",
+                        HOOK_LOG(L"  QUEUED (defer in-flight): vk=0x%02X isDown=%d (qlen=%zu)",
                                  pKey->vkCode, isDown ? 1 : 0, self->inputQueue_.Size());
-                        return 1;  // EAT so the physical key does NOT race into the app ahead of synthetics!
+                        return 1;  // EAT so the physical key does NOT race ahead of synthetics/older queued keys!
                     }
 
-                    // Enqueue failed (severe memory pressure). NEVER pass through to host while sending_ is true!
-                    // PhysicalInputQueue guarantees key-up (release) events are always accepted into its
-                    // zero-allocation emergency FIFO (256-slot masked-VK table), so only key-down events
-                    // can reach this path under catastrophic OOM.
-                    HOOK_LOG(L"  EAT (enqueue failed during sending): vk=0x%02X isDown=%d",
-                             pKey->vkCode, isDown ? 1 : 0);
-                    return 1;  // Suppress so the failed key does NOT race or interleave into synth stream!
+                    // Enqueue failed (severe memory pressure).
+                    // Never drop a key-up release in Release builds (stuck key is worse than ordering).
+                    if (!isDown) {
+                        HOOK_LOG(L"  PASSTHRU (key-up enqueue failed): vk=0x%02X", pKey->vkCode);
+                        return CallNextHookEx(nullptr, nCode, wParam, lParam);
+                    }
+                    HOOK_LOG(L"  EAT (enqueue failed): vk=0x%02X isDown=1", pKey->vkCode);
+                    return 1;  // Suppress failed DOWN so it does NOT race or interleave into synth stream
                 }
 
                 if (isBareModifier && (isDown || isUp)) {
                     self->TrackModifier(pKey->vkCode, isDown);
                 }
-                HOOK_LOG(L"  PASSTHRU (sending_ %ls): vk=0x%02X scan=0x%04X flags=0x%08X",
+                HOOK_LOG(L"  PASSTHRU (defer %ls): vk=0x%02X scan=0x%04X flags=0x%08X",
                          isBareModifier ? L"modifier" : L"game",
                          pKey->vkCode, pKey->scanCode, pKey->flags);
                 return CallNextHookEx(nullptr, nCode, wParam, lParam);
@@ -1217,6 +1219,13 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
             // up" the dangling reference, read the audit script first.
             // std::lock_guard<std::recursive_mutex> _lock(self->stateMutex_);
 
+            // Drain any leftover queued events from prior hook calls before processing
+            // the incoming key so older events cannot end up behind it.
+            if (self->NeedsDrain()) {
+                self->DrainInputQueue();
+            }
+
+            const bool queueEmptyAtEntry = self->inputQueue_.Empty();
             bool eaten = false;
             if (isDown) {
                 // Stamp the in-flight vk BEFORE ProcessKeyDown so the re-entrant
@@ -1244,6 +1253,8 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
             switch (DecidePostKeyDrain(isDown || isUp,
                                        eaten,
                                        self->dispatcher_.IsSending(),
+                                       self->isDrainingQueue_,
+                                       queueEmptyAtEntry,
                                        !self->inputQueue_.Empty(),
                                        self->inputQueue_.HasLostEvents())) {
                 case PostKeyDrainAction::DrainAfter:
