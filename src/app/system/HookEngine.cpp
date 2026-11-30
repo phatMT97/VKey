@@ -1252,7 +1252,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 case PostKeyDrainAction::EatAndReplayFirst: {
                     // Current physical key passed through, but later keys queued during
                     // a send inside ProcessKey* — replay current ahead of them to preserve FIFO.
-                    const QueuedPhysicalKey currentKey{
+                    const QueuedPhysicalKey replayCurrentKey{
                         .vkCode = pKey->vkCode,
                         .scanCode = pKey->scanCode,
                         .flags = pKey->flags,
@@ -1267,7 +1267,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                         .lwin = preDrainLWin,
                         .rwin = preDrainRWin,
                     };
-                    self->ReplayPhysicalKeyEvent(currentKey);
+                    self->ReplayPhysicalKeyEvent(replayCurrentKey);
                     self->DrainInputQueue();
                     return 1;
                 }
