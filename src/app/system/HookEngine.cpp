@@ -2630,7 +2630,7 @@ void HookEngine::ResetComposition() {
     // Mouse click, Ctrl/Alt shortcut (step 5), exception handler — all funnel here.
     // Each is a "sentence-context broke" event, so drop any pending sentence arm.
     autoCapState_ = AutoCapState::Idle;
-    inputQueue_.ClearOverflow();
+    inputQueue_.ClearLostEvents();
     dispatcher_.ResetSynthEvents();  // Pending synthetics from old context are irrelevant after reset
     dispatcher_.ResetLastRealSynthTime();
 }
@@ -4560,7 +4560,7 @@ void HookEngine::ProcessQueuedKey(const QueuedPhysicalKey& key) {
 
 bool HookEngine::NeedsDrain() const noexcept {
     return !dispatcher_.IsSending()
-        && (!inputQueue_.Empty() || inputQueue_.HasOverflowed() || emergencyCount_ > 0);
+        && (!inputQueue_.Empty() || inputQueue_.HasLostEvents() || emergencyCount_ > 0);
 }
 
 void HookEngine::DrainInputQueue() {
@@ -4576,9 +4576,9 @@ void HookEngine::DrainInputQueue() {
         ~DrainScope() noexcept { flag = false; }
     } drainScope(isDrainingQueue_);
 
-    // Recover from overflow before processing entries (Issue 2)
-    if (inputQueue_.HasOverflowed()) {
-        inputQueue_.ClearOverflow();
+    // Recover only when queued events were actually lost (eviction or OOM rejection).
+    if (inputQueue_.HasLostEvents()) {
+        inputQueue_.ClearLostEvents();
         ResetComposition();
     }
 
@@ -4586,9 +4586,9 @@ void HookEngine::DrainInputQueue() {
     while (!dispatcher_.IsSending() && inputQueue_.Pop(key)) {
         ProcessQueuedKey(key);
 
-        // Check and handle overflow after each transaction, before next entry (Issue 2)
-        if (inputQueue_.HasOverflowed()) {
-            inputQueue_.ClearOverflow();
+        // Check and handle real event loss after each transaction, before next entry.
+        if (inputQueue_.HasLostEvents()) {
+            inputQueue_.ClearLostEvents();
             ResetComposition();
         }
     }

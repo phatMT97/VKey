@@ -34,7 +34,7 @@ TEST(PhysicalInputQueueTest, EmptyQueueInitialState) {
     PhysicalInputQueue queue;
     EXPECT_TRUE(queue.Empty());
     EXPECT_EQ(queue.Size(), 0u);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
     EXPECT_EQ(queue.Peek(), nullptr);
 
     QueuedPhysicalKey key{};
@@ -55,7 +55,7 @@ TEST(PhysicalInputQueueTest, FIFOOrderPreservation) {
     EXPECT_TRUE(queue.Enqueue(k4));
 
     EXPECT_EQ(queue.Size(), 4u);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     QueuedPhysicalKey popped{};
     ASSERT_TRUE(queue.Pop(popped));
@@ -82,7 +82,7 @@ TEST(PhysicalInputQueueTest, NormalCapacityUnderThreshold) {
     }
 
     EXPECT_EQ(queue.Size(), PhysicalInputQueue::kNormalCapacity);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     for (uint32_t i = 0; i < PhysicalInputQueue::kNormalCapacity; ++i) {
         QueuedPhysicalKey key{};
@@ -92,7 +92,7 @@ TEST(PhysicalInputQueueTest, NormalCapacityUnderThreshold) {
     EXPECT_TRUE(queue.Empty());
 }
 
-TEST(PhysicalInputQueueTest, OverflowSetsFlagAndPreservesAllEvents) {
+TEST(PhysicalInputQueueTest, GrowthPastNormalCapacityPreservesAllEventsWithoutLoss) {
     PhysicalInputQueue queue;
 
     constexpr size_t kBurstCount = 80;  // > 64 normal capacity
@@ -100,8 +100,9 @@ TEST(PhysicalInputQueueTest, OverflowSetsFlagAndPreservesAllEvents) {
         EXPECT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/(i % 2 == 0))));
     }
 
-    // Flag must be set to inform HookEngine/Drain that an abnormal flood occurred
-    EXPECT_TRUE(queue.HasOverflowed());
+    // Harmless capacity growth preserved every event -> no loss flag!
+    EXPECT_FALSE(queue.HasLostEvents());
+    EXPECT_GE(queue.Capacity(), 128u);
 
     // ALL events must be preserved (zero dropped keystrokes!)
     EXPECT_EQ(queue.Size(), kBurstCount);
@@ -115,6 +116,19 @@ TEST(PhysicalInputQueueTest, OverflowSetsFlagAndPreservesAllEvents) {
     EXPECT_TRUE(queue.Empty());
 }
 
+TEST(PhysicalInputQueueTest, GrowthFrom64To256WithoutEvictionReportsNoLoss) {
+    PhysicalInputQueue queue;
+
+    constexpr size_t kBurstCount = 200;
+    for (uint32_t i = 0; i < kBurstCount; ++i) {
+        ASSERT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/(i % 2 == 0))));
+    }
+
+    EXPECT_EQ(queue.Capacity(), 256u);
+    EXPECT_EQ(queue.Size(), kBurstCount);
+    EXPECT_FALSE(queue.HasLostEvents());
+}
+
 TEST(PhysicalInputQueueTest, DownUpBalanceUnderCeilingPressure) {
     PhysicalInputQueue queue;
 
@@ -126,7 +140,7 @@ TEST(PhysicalInputQueueTest, DownUpBalanceUnderCeilingPressure) {
         EXPECT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/false)));
     }
 
-    EXPECT_TRUE(queue.HasOverflowed());
+    EXPECT_TRUE(queue.HasLostEvents());
     EXPECT_EQ(queue.Size(), PhysicalInputQueue::kHardCeiling);
     EXPECT_EQ(queue.Capacity(), PhysicalInputQueue::kHardCeiling);
 
@@ -189,7 +203,7 @@ TEST(PhysicalInputQueueTest, ReleaseNeverEvictedEvenBeyondCeiling) {
     EXPECT_EQ(queue.Size(), 1025u);
     EXPECT_EQ(queue.Capacity(), 2048u);
 
-    EXPECT_TRUE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     // Release 0 must still be at the head and every single release must survive in order
     for (uint32_t i = 0; i < 1025; ++i) {
@@ -220,7 +234,7 @@ TEST(PhysicalInputQueueTest, AlternatingEnqueuePopZeroMemoryGrowth) {
     EXPECT_EQ(queue.Size(), 2u);
     // Circular ring buffer reuses slots without growing capacity!
     EXPECT_EQ(queue.Capacity(), PhysicalInputQueue::kNormalCapacity);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 }
 
 TEST(PhysicalInputQueueTest, ClearAndReuse) {
@@ -229,20 +243,34 @@ TEST(PhysicalInputQueueTest, ClearAndReuse) {
     for (uint32_t i = 0; i < 70; ++i) {
         queue.Enqueue(MakeKey(i, /*isDown=*/true));
     }
-    EXPECT_TRUE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     queue.Clear();
     EXPECT_TRUE(queue.Empty());
     EXPECT_EQ(queue.Size(), 0u);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     EXPECT_TRUE(queue.Enqueue(MakeKey('Z', /*isDown=*/true)));
     EXPECT_EQ(queue.Size(), 1u);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     QueuedPhysicalKey key{};
     ASSERT_TRUE(queue.Pop(key));
     EXPECT_EQ(key.vkCode, static_cast<uint32_t>('Z'));
+    EXPECT_TRUE(queue.Empty());
+}
+
+TEST(PhysicalInputQueueTest, CeilingPressureSetsLostEventsAndClearResetsIt) {
+    PhysicalInputQueue queue;
+
+    for (uint32_t i = 0; i < PhysicalInputQueue::kHardCeiling + 10; ++i) {
+        ASSERT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/true)));
+    }
+    EXPECT_TRUE(queue.HasLostEvents());
+    EXPECT_EQ(queue.Size(), PhysicalInputQueue::kHardCeiling);
+
+    queue.Clear();
+    EXPECT_FALSE(queue.HasLostEvents());
     EXPECT_TRUE(queue.Empty());
 }
 
@@ -257,7 +285,7 @@ TEST(PhysicalInputQueueTest, AllocationFailurePreservesReleasesWithoutAllocation
         EXPECT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/false)));
     }
     EXPECT_EQ(queue.Size(), 64u);
-    EXPECT_FALSE(queue.HasOverflowed());
+    EXPECT_FALSE(queue.HasLostEvents());
 
     // Force allocation failure for testing
     queue.SetSimulateAllocationFailureForTesting(true);
@@ -267,11 +295,12 @@ TEST(PhysicalInputQueueTest, AllocationFailurePreservesReleasesWithoutAllocation
     for (uint32_t i = 64; i < 74; ++i) {
         EXPECT_TRUE(queue.Enqueue(MakeKey(i, /*isDown=*/false)));
     }
+    EXPECT_FALSE(queue.HasLostEvents());
 
     // Key-down under total allocation failure with no key-downs to evict returns false
     EXPECT_FALSE(queue.Enqueue(MakeKey('A', /*isDown=*/true)));
 
-    EXPECT_TRUE(queue.HasOverflowed());
+    EXPECT_TRUE(queue.HasLostEvents());
     EXPECT_EQ(queue.Size(), 74u);
 
     // Pop all 74 events:
