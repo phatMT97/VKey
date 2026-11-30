@@ -1034,6 +1034,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/LeakedKeyDuringSendDecisionTest.cpp
     tests/InputQueueDecisionTest.cpp
     tests/PhysicalInputQueueTest.cpp
+    tests/EchoBufferTest.cpp
     tests/PerAppModeDecisionTest.cpp
     tests/WebView2CacheDecisionTest.cpp
     tests/CommitUndoExemptionTest.cpp

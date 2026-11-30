@@ -29,6 +29,7 @@
 #include "core/pipeline/IMacroExecutor.h"
 #include "core/pipeline/Coordinator.h"
 #include "core/pipeline/OutputChannel.h"
+#include "core/EchoBuffer.h"
 #include "core/InputQueueDecision.h"
 #include "core/PhysicalInputQueue.h"
 #include <Windows.h>
@@ -922,15 +923,7 @@ private:
     // Echo-Matching Buffer (Task 3.3 & Issues 4, 5):
     // Tracks recently dispatched synthetic keys to match and consume echo events
     // when third-party software (RDP, anticheat) strips dwExtraInfo.
-    struct EchoEntry {
-        DWORD vkCode = 0;
-        DWORD scanCode = 0;
-        bool isUp = false;
-        DWORD timestamp = 0;
-    };
-    static constexpr size_t kMaxEchoEntries = 64;
-    std::array<EchoEntry, kMaxEchoEntries> echoBuffer_{};
-    size_t echoCount_ = 0;
+    EchoBuffer echoBuffer_{};
 
     void RecordEchoEvent(DWORD vkCode, DWORD scanCode, bool isUp) noexcept;
     void RecordDispatchedEvents(const INPUT* events, UINT count) noexcept;

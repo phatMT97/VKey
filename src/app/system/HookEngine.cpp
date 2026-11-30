@@ -4629,19 +4629,12 @@ void HookEngine::DrainInputQueue() {
 }
 
 void HookEngine::RecordEchoEvent(DWORD vkCode, DWORD scanCode, bool isUp) noexcept {
-    const DWORD now = GetTickCount();
-    if (echoCount_ < kMaxEchoEntries) {
-        echoBuffer_[echoCount_++] = {vkCode, scanCode, isUp, now};
-    } else {
-        for (size_t i = 1; i < kMaxEchoEntries; ++i) {
-            echoBuffer_[i - 1] = echoBuffer_[i];
-        }
-        echoBuffer_[kMaxEchoEntries - 1] = {vkCode, scanCode, isUp, now};
-    }
+    echoBuffer_.Record(vkCode, scanCode, isUp, GetTickCount());
 }
 
 void HookEngine::RecordDispatchedEvents(const INPUT* events, UINT count) noexcept {
     if (!events || count == 0) return;
+    const DWORD now = GetTickCount();
     for (UINT k = 0; k < count; ++k) {
         if (events[k].type != INPUT_KEYBOARD) continue;
         const auto& ki = events[k].ki;
@@ -4651,14 +4644,14 @@ void HookEngine::RecordDispatchedEvents(const INPUT* events, UINT count) noexcep
         if ((ki.dwFlags & KEYEVENTF_UNICODE) != 0) {
             vk = 0xE7; // VK_PACKET
         }
-        RecordEchoEvent(vk, scan, isUp);
+        echoBuffer_.Record(vk, scan, isUp, now);
     }
 }
 
 void HookEngine::RollbackDispatchedEvents(const INPUT* unsentEvents, UINT unsentCount) noexcept {
     // Issue 4: When SendInput partially fails, remove the unsent entries from the tail
     // of echoBuffer_ so they do not falsely match external injected events.
-    if (!unsentEvents || unsentCount == 0 || echoCount_ == 0) return;
+    if (!unsentEvents || unsentCount == 0 || echoBuffer_.Empty()) return;
     for (UINT k = 0; k < unsentCount; ++k) {
         if (unsentEvents[k].type != INPUT_KEYBOARD) continue;
         const auto& ki = unsentEvents[k].ki;
@@ -4668,36 +4661,15 @@ void HookEngine::RollbackDispatchedEvents(const INPUT* unsentEvents, UINT unsent
         if ((ki.dwFlags & KEYEVENTF_UNICODE) != 0) {
             vk = 0xE7; // VK_PACKET
         }
-        for (size_t i = echoCount_; i > 0; --i) {
-            size_t idx = i - 1;
-            if (echoBuffer_[idx].vkCode == vk &&
-                echoBuffer_[idx].isUp == isUp &&
-                (echoBuffer_[idx].scanCode == 0 || scan == 0 || echoBuffer_[idx].scanCode == scan)) {
-                for (size_t j = idx + 1; j < echoCount_; ++j) {
-                    echoBuffer_[j - 1] = echoBuffer_[j];
-                }
-                echoCount_--;
-                break;
-            }
-        }
+        (void)echoBuffer_.Rollback(vk, scan, isUp);
     }
 }
 
 bool HookEngine::ConsumeEchoEvent(DWORD vkCode, DWORD scanCode, bool isUp) noexcept {
     const bool activeMatch = Output::Internal::ConsumeActiveSynthEvent(vkCode, scanCode, isUp);
-    if (echoCount_ == 0) return activeMatch;
-    const DWORD now = GetTickCount();
-    for (size_t i = 0; i < echoCount_; ++i) {
-        if (echoBuffer_[i].vkCode == vkCode &&
-            echoBuffer_[i].isUp == isUp &&
-            (echoBuffer_[i].scanCode == 0 || scanCode == 0 || echoBuffer_[i].scanCode == scanCode) &&
-            (now - echoBuffer_[i].timestamp) < 500) {
-            for (size_t j = i + 1; j < echoCount_; ++j) {
-                echoBuffer_[j - 1] = echoBuffer_[j];
-            }
-            echoCount_--;
-            return true;
-        }
+    if (echoBuffer_.Empty()) return activeMatch;
+    if (echoBuffer_.Consume(vkCode, scanCode, isUp, GetTickCount())) {
+        return true;
     }
     return activeMatch;
 }
