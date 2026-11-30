@@ -2084,6 +2084,29 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
                 case CommitUndoArm::Skip:                        break;
             }
         }
+        // Sprint 1 Fix C/2026-05-05: in async-render hosts (Win11 New Notepad
+        // RichEditD2DPT) every alpha key is routed through EM_REPLACESEL (sent
+        // message). If AutoRestore ran above on the sync channel (SynthEventsPending() == 0),
+        // InjectKey(vkCode) would post WM_KEYDOWN via SendInput — which loses
+        // the race against the next key's synchronous EM_REPLACESEL ("google x" ->
+        // "googlex "). Route printable triggers through EM_REPLACESEL FIRST when
+        // no async synthetics are pending.
+        if (dispatcher_.IsSyncReplaceChannel() && dispatcher_.SynthEventsPending() == 0) {
+            const wchar_t triggerChar = VkToMacroChar(vkCode);
+            if (triggerChar >= L' ') {
+                auto inj = dispatcher_.GetInjector();
+                bool injOk;
+                { PERF_SCOPE(::NextKey::Perf::Stage::Injector);
+                  injOk = inj->Replace(/*bs=*/0, std::wstring_view(&triggerChar, 1)); }
+                if (injOk) {
+                    HOOK_LOG(L"  commit trigger via injector: '%c' (restored=%d)",
+                             triggerChar, restored ? 1 : 0);
+                    return KeyOutcome::Eat;  // Eat original — we inserted it ourselves
+                }
+                // Synth failed → fall through to InjectKey / passthrough
+                HOOK_LOG(L"  commit trigger injector failed, passthrough vk=0x%02X", vkCode);
+            }
+        }
         if (restored || dispatcher_.SynthEventsPending() > 0) {
             // Re-inject trigger AFTER all pending synthetic events so that:
             //   (a) auto-restore replacement arrives before the trigger, and
@@ -2094,35 +2117,6 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
                      vkCode, restored ? 1 : 0, dispatcher_.SynthEventsPending());
             InjectKey(vkCode);
             return KeyOutcome::Eat;  // Eat original trigger
-        }
-        // Sprint 1 Fix C/2026-05-05: in async-render hosts (Win11 New Notepad
-        // RichEditD2DPT) every alpha key is now routed through EM_REPLACESEL
-        // (sent message). A passthrough trigger char arrives via posted
-        // WM_KEYDOWN, and sent messages pre-empt posted ones — so the next
-        // eaten alpha's EM_REPLACESEL can be processed before the previous
-        // word's space/punctuation makes it to WM_CHAR. The chaos 2.x cases
-        // (`việtnam`, `xinchàobạn`, `helloviệt`) are exactly that race
-        // re-rendered with the trigger char dropped. Route the printable
-        // trigger char through the same EM_REPLACESEL channel so order is
-        // strict. Skips non-printable triggers (Enter/Tab/Escape/arrows) —
-        // those keep the original passthrough so the host's native handling
-        // (newline, focus, cancel, cursor move) still fires.
-        // Only the synchronous-channel injector (RichEdit) needs the trigger char
-        // routed through the same EM_REPLACESEL channel for strict ordering.
-        if (dispatcher_.IsSyncReplaceChannel()) {
-            const wchar_t triggerChar = VkToMacroChar(vkCode);
-            if (triggerChar >= L' ') {
-                auto inj = dispatcher_.GetInjector();
-                bool injOk;
-                { PERF_SCOPE(::NextKey::Perf::Stage::Injector);
-                  injOk = inj->Replace(/*bs=*/0, std::wstring_view(&triggerChar, 1)); }
-                if (injOk) {
-                    HOOK_LOG(L"  commit trigger via injector: '%c'", triggerChar);
-                    return KeyOutcome::Eat;  // Eat original — we inserted it ourselves
-                }
-                // Synth failed → fall through to original passthrough
-                HOOK_LOG(L"  commit trigger injector failed, passthrough vk=0x%02X", vkCode);
-            }
         }
         return KeyOutcome::Pass;  // No pending synthetics, safe to pass through
     }
