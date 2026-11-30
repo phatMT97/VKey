@@ -915,6 +915,7 @@ private:
                             bool lctrl, bool rctrl,
                             bool lalt, bool ralt,
                             bool lwin, bool rwin);
+    [[nodiscard]] bool NeedsDrain() const noexcept;
     void DrainInputQueue();
     void ProcessQueuedKey(const QueuedPhysicalKey& key);
     void ReplayPhysicalKeyEvent(const QueuedPhysicalKey& key) noexcept;

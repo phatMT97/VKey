@@ -971,7 +971,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                      pKey->vkCode, pKey->scanCode, pKey->flags, nCode, isUp ? 1 : 0);
             self->dispatcher_.DecrementSynthEvents();
             self->ConsumeEchoEvent(pKey->vkCode, pKey->scanCode, isUp);
-            if (!self->dispatcher_.IsSending() && (!self->inputQueue_.Empty() || self->inputQueue_.HasOverflowed() || self->emergencyCount_ > 0)) {
+            if (self->NeedsDrain()) {
                 self->DrainInputQueue();
             }
             return CallNextHookEx(nullptr, nCode, wParam, lParam);
@@ -983,7 +983,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 HOOK_LOG(L"  PASSTHRU (echo matched without dwExtraInfo): vk=0x%02X scan=0x%04X isUp=%d",
                          pKey->vkCode, pKey->scanCode, isUp ? 1 : 0);
                 self->dispatcher_.DecrementSynthEvents();
-                if (!self->dispatcher_.IsSending() && (!self->inputQueue_.Empty() || self->inputQueue_.HasOverflowed() || self->emergencyCount_ > 0)) {
+                if (self->NeedsDrain()) {
                     self->DrainInputQueue();
                 }
                 return CallNextHookEx(nullptr, nCode, wParam, lParam);
@@ -1244,7 +1244,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 self->sendingForVk_.store(0, std::memory_order_relaxed);
                 if (eaten) {
                     HOOK_LOG(L"  → EATEN (key-down vk=0x%02X)", pKey->vkCode);
-                    if (!self->dispatcher_.IsSending() && (!self->inputQueue_.Empty() || self->inputQueue_.HasOverflowed() || self->emergencyCount_ > 0)) {
+                    if (self->NeedsDrain()) {
                         self->DrainInputQueue();
                     }
                     return 1;  // Eat the keystroke
@@ -1256,7 +1256,7 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                 }
             }
         }
-        if (self && !self->dispatcher_.IsSending() && (!self->inputQueue_.Empty() || self->inputQueue_.HasOverflowed() || self->emergencyCount_ > 0)) {
+        if (self && self->NeedsDrain()) {
             self->DrainInputQueue();
         }
         return CallNextHookEx(nullptr, nCode, wParam, lParam);
@@ -4561,12 +4561,14 @@ void HookEngine::ProcessQueuedKey(const QueuedPhysicalKey& key) {
     }
 }
 
+bool HookEngine::NeedsDrain() const noexcept {
+    return !dispatcher_.IsSending()
+        && (!inputQueue_.Empty() || inputQueue_.HasOverflowed() || emergencyCount_ > 0);
+}
+
 void HookEngine::DrainInputQueue() {
     VKEY_ASSERT_HOOK_THREAD();
-    if (isDrainingQueue_ || dispatcher_.IsSending()) {
-        return;
-    }
-    if (inputQueue_.Empty() && !inputQueue_.HasOverflowed() && emergencyCount_ == 0) {
+    if (isDrainingQueue_ || !NeedsDrain()) {
         return;
     }
 

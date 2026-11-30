@@ -62,23 +62,8 @@ public:
             overflowed_ = true;
             if (key.isDown) {
                 // If there is an older isDown in buffer_, evict it to allow an emergency release to migrate in
-                for (size_t i = 0; i < count_; ++i) {
-                    const size_t idx = (head_ + i) % buffer_.size();
-                    if (buffer_[idx].isDown) {
-                        if (i == 0) {
-                            head_ = (head_ + 1) % buffer_.size();
-                            --count_;
-                        } else {
-                            for (size_t j = i; j + 1 < count_; ++j) {
-                                const size_t curr = (head_ + j) % buffer_.size();
-                                const size_t next = (head_ + j + 1) % buffer_.size();
-                                buffer_[curr] = buffer_[next];
-                            }
-                            --count_;
-                        }
-                        TryMigrateEmergencyToRing();
-                        break;
-                    }
+                if (EvictOldestDown()) {
+                    TryMigrateEmergencyToRing();
                 }
                 // Newer key-down is rejected: cannot overtake pending emergency releases under OOM
                 return false;
@@ -92,24 +77,7 @@ public:
             // Ceiling pressure: search for the oldest key-down to evict.
             // Key-up (release) events MUST NEVER be evicted so host applications
             // never experience stuck keys.
-            for (size_t i = 0; i < count_; ++i) {
-                const size_t idx = (head_ + i) % buffer_.size();
-                if (buffer_[idx].isDown) {
-                    if (i == 0) {
-                        head_ = (head_ + 1) % buffer_.size();
-                        --count_;
-                    } else {
-                        // Shift remaining elements forward in the circular buffer
-                        for (size_t j = i; j + 1 < count_; ++j) {
-                            const size_t curr = (head_ + j) % buffer_.size();
-                            const size_t next = (head_ + j + 1) % buffer_.size();
-                            buffer_[curr] = buffer_[next];
-                        }
-                        --count_;
-                    }
-                    break;
-                }
-            }
+            (void)EvictOldestDown();
         }
 
         // Only grow when the buffer has no free slots left.
@@ -123,25 +91,7 @@ public:
                 overflowed_ = true;
                 // Buffer cannot grow due to memory pressure.
                 // Emergency fallback: try to evict the oldest key-down to make room without allocation.
-                bool evicted = false;
-                for (size_t i = 0; i < count_; ++i) {
-                    const size_t idx = (head_ + i) % buffer_.size();
-                    if (buffer_[idx].isDown) {
-                        if (i == 0) {
-                            head_ = (head_ + 1) % buffer_.size();
-                            --count_;
-                        } else {
-                            for (size_t j = i; j + 1 < count_; ++j) {
-                                const size_t curr = (head_ + j) % buffer_.size();
-                                const size_t next = (head_ + j + 1) % buffer_.size();
-                                buffer_[curr] = buffer_[next];
-                            }
-                            --count_;
-                        }
-                        evicted = true;
-                        break;
-                    }
-                }
+                const bool evicted = EvictOldestDown();
                 if (!evicted) {
                     // All slots in the buffer are releases and memory cannot be allocated.
                     if (!key.isDown) {
@@ -226,6 +176,27 @@ public:
     }
 
 private:
+    bool EvictOldestDown() noexcept {
+        for (size_t i = 0; i < count_; ++i) {
+            const size_t idx = (head_ + i) % buffer_.size();
+            if (buffer_[idx].isDown) {
+                if (i == 0) {
+                    head_ = (head_ + 1) % buffer_.size();
+                } else {
+                    // Shift remaining elements forward in the circular buffer
+                    for (size_t j = i; j + 1 < count_; ++j) {
+                        const size_t curr = (head_ + j) % buffer_.size();
+                        const size_t next = (head_ + j + 1) % buffer_.size();
+                        buffer_[curr] = buffer_[next];
+                    }
+                }
+                --count_;
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Grow() {
         const size_t newCap = buffer_.empty() ? kNormalCapacity : buffer_.size() * 2;
         std::vector<QueuedPhysicalKey> newBuf(newCap);
