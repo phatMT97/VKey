@@ -1135,6 +1135,9 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                     isBareModifier);
 
                 if (queueAction == InputQueueAction::EatNoIntent) {
+                    if (pKey->vkCode == VK_BACK && isUp) {
+                        self->bsPhysicallyDown_ = false;
+                    }
                     HOOK_LOG(L"  EAT (sending_ leak, multi-proc): vk=0x%02X scan=0x%04X flags=0x%08X",
                              pKey->vkCode, pKey->scanCode, pKey->flags);
                     return 1;  // suppress — do not interleave into the synth stream
@@ -1467,9 +1470,13 @@ bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*
 
     // Track autorepeat for Backspace: fires when consecutive key-downs arrive without key-up (<80ms)
     const DWORD nowDown = GetTickCount();
-    isAutorepeatBs_ = (vkCode == VK_BACK && lastDownVk_ == VK_BACK && (nowDown - lastBackspaceTs_) < 80);
+    isAutorepeatBs_ = (vkCode == VK_BACK && bsPhysicallyDown_ && lastDownVk_ == VK_BACK &&
+                       (nowDown - lastBackspaceTs_) < 80);
     if (vkCode == VK_BACK) {
+        bsPhysicallyDown_ = true;
         lastBackspaceTs_ = nowDown;
+    } else {
+        bsPhysicallyDown_ = false;
     }
     lastDownVk_ = vkCode;
 
@@ -2177,6 +2184,9 @@ static bool IsIncompatibleLayout(HKL hkl) {
 }
 
 bool HookEngine::ProcessKeyUp(DWORD vkCode, DWORD /*flags*/) {
+    if (vkCode == VK_BACK) {
+        bsPhysicallyDown_ = false;
+    }
     // TSF app — let TSF DLL handle all input
     if (IsEffectiveTsf()) return false;
 
@@ -2673,6 +2683,7 @@ void HookEngine::ResetComposition() {
     // Mouse click, Ctrl/Alt shortcut (step 5), exception handler — all funnel here.
     // Each is a "sentence-context broke" event, so drop any pending sentence arm.
     autoCapState_ = AutoCapState::Idle;
+    bsPhysicallyDown_ = false;
     inputQueue_.ClearLostEvents();
     dispatcher_.ResetSynthEvents();  // Pending synthetics from old context are irrelevant after reset
     dispatcher_.ResetLastRealSynthTime();

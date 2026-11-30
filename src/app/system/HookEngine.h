@@ -893,6 +893,7 @@ private:
     bool modWinDown_ = false;
     bool otherKeyPressed_ = false;
     bool isAutorepeatBs_ = false;        // True when VK_BACK is rapidly repeating (<80ms without KeyUp)
+    bool bsPhysicallyDown_ = false;      // True while VK_BACK is held without intervening KeyUp
     DWORD lastDownVk_ = 0;               // Last key-down VK code for autorepeat detection
     DWORD lastBackspaceTs_ = 0;          // Timestamp of previous VK_BACK down
     // Latched true the moment a *second* modifier joins an existing modifier

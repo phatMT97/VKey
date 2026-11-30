@@ -180,6 +180,7 @@ void HookEngine::ReconcileModifierStateOnHookThread(bool gestureBoundary) noexce
     // Same-target focus noise (#273: capture tools firing FOREGROUND every
     // second) is not a gesture boundary; clearing here breaks double-tap.
     if (gestureBoundary) {
+        bsPhysicallyDown_ = false;
         modComboSeen_ = anyPhysicalModifier;
         otherKeyPressed_ = anyPhysicalModifier;
         for (int i = 0; i < kModCount; ++i) {
