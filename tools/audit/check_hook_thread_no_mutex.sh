@@ -259,18 +259,19 @@ repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
 
 CPP="src/app/system/HookEngine.cpp"
+CPP_FILES=(src/app/system/HookEngine*.cpp)
 LIFECYCLE_CPP="src/app/system/HookLifecycle.cpp"
 DORION_POLICY_H="src/core/DorionHookReclaimPolicy.h"
 errors=0
 
-for required_source in "$CPP" "$LIFECYCLE_CPP" "$DORION_POLICY_H"; do
+for required_source in "$CPP" "${CPP_FILES[@]}" "$LIFECYCLE_CPP" "$DORION_POLICY_H"; do
     if [ ! -f "$required_source" ]; then
         echo "ERROR: $required_source not found (run from repo root)"
         exit 2
     fi
 done
 
-echo "=== Sprint 1 D7 audit: $(basename "$CPP") ==="
+echo "=== Sprint 1 D7 audit: ${CPP_FILES[*]} ==="
 echo
 
 # ────────────────────────────────────────────────────────────────────────
@@ -338,10 +339,10 @@ for fn in "${HOOK_ENTRIES[@]}"; do
         $0 ~ ("HookEngine::" fn "[[:space:]]*\\(") { in_fn = 1 }
         in_fn { print }
         in_fn && /^\}/ { in_fn = 0 }
-    ' "$CPP")
+    ' "${CPP_FILES[@]}")
     if [ -z "$body" ]; then
         # Function not found — could be a static helper or moved. Skip with note.
-        echo "  SKIP: $fn (not found in $CPP)"
+        echo "  SKIP: $fn (not found in ${CPP_FILES[*]})"
         continue
     fi
     # Count uncommented stateMutex_ references in the body.
@@ -409,13 +410,13 @@ audit_field_group() {
     #   - field declaration ("std::atomic<...>")
     #   - inline `// audit-allow:` annotation (see header comment above)
     #   - extra exclude (e.g. configEvent_ for the config_ check)
-    local exclude="\\.(load|store)\\s*\\(|^\\s*[0-9]+:\\s*//|std::atomic|//\\s*audit-allow:"
+    local exclude="\\.(load|store)\\s*\\(|^[^:]+:[0-9]+:\\s*//|std::atomic|//\\s*audit-allow:"
     if [ -n "$extra_exclude" ]; then
         exclude="$exclude|$extra_exclude"
     fi
 
     local matches
-    matches=$(grep -nE "\b($pattern)\b" "$CPP" | grep -vE "$exclude" || true)
+    matches=$(grep -nE "\b($pattern)\b" "${CPP_FILES[@]}" | grep -vE "$exclude" || true)
     local count
     count=$(echo -n "$matches" | grep -c '^' || true)
     if [ "$count" -gt 0 ]; then
@@ -443,8 +444,8 @@ audit_field_group "atomic<shared_ptr<TypingConfig>>" "$ATOMIC_RCU" "configEvent_
 # trap intent as Check 3 for config_.
 echo
 echo "Check 4: injector_ accessed only via std::atomic_load / std::atomic_store"
-inj_violations=$(grep -nE "\binjector_\b" "$CPP" | \
-    grep -vE "\\.(load|store)\\s*\\(|^\\s*[0-9]+:\\s*//|std::atomic|//\\s*audit-allow:" || true)
+inj_violations=$(grep -nE "\binjector_\b" "${CPP_FILES[@]}" | \
+    grep -vE "\\.(load|store)\\s*\\(|^[^:]+:[0-9]+:\\s*//|std::atomic|//\\s*audit-allow:" || true)
 inj_count=$(echo -n "$inj_violations" | grep -c '^' || true)
 if [ "$inj_count" -gt 0 ]; then
     echo "  FAIL: $inj_count plain access(es) to injector_ outside .load()/.store()"
