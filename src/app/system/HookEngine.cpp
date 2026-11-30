@@ -1125,16 +1125,13 @@ LRESULT HookEngine::LowLevelKeyboardProcImpl(int nCode, WPARAM wParam, LPARAM lP
                     self->engine_->Count() == 0 &&
                     (pKey->vkCode == 'W' || pKey->vkCode == 'A' || pKey->vkCode == 'S' || pKey->vkCode == 'D' ||
                      (pKey->vkCode >= VK_LEFT && pKey->vkCode <= VK_DOWN));
-                const bool queueFull = self->inputQueue_.Size() >= PhysicalInputQueue::kNormalCapacity;
-
                 const InputQueueAction queueAction = DecideInputQueueActionDuringSend(
                     /*isSending=*/true,
                     pKey->vkCode,
                     self->sendingForVk_.load(std::memory_order_relaxed),
                     hasMultiProcess,
                     isGameMovement,
-                    isBareModifier,
-                    queueFull);
+                    isBareModifier);
 
                 if (queueAction == InputQueueAction::EatNoIntent) {
                     HOOK_LOG(L"  EAT (sending_ leak, multi-proc): vk=0x%02X scan=0x%04X flags=0x%08X",

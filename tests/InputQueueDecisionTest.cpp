@@ -25,8 +25,7 @@ TEST(InputQueueDecisionTest, NotSending_NormalProcess) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/true,
         /*isGameMovement=*/false,
-        /*isBareModifier=*/false,
-        /*queueFull=*/false);
+        /*isBareModifier=*/false);
     EXPECT_EQ(action, InputQueueAction::NormalProcess);
 }
 
@@ -37,8 +36,7 @@ TEST(InputQueueDecisionTest, Sending_SameVkRepeatOrUp_EatNoIntent) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/true,
         /*isGameMovement=*/false,
-        /*isBareModifier=*/false,
-        /*queueFull=*/false);
+        /*isBareModifier=*/false);
     EXPECT_EQ(action, InputQueueAction::EatNoIntent);
 }
 
@@ -50,8 +48,7 @@ TEST(InputQueueDecisionTest, Sending_DifferentVk_Enqueues) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/true,
         /*isGameMovement=*/false,
-        /*isBareModifier=*/false,
-        /*queueFull=*/false);
+        /*isBareModifier=*/false);
     EXPECT_EQ(action, InputQueueAction::Enqueue);
 }
 
@@ -63,8 +60,7 @@ TEST(InputQueueDecisionTest, Sending_Backspace_Enqueues) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/true,
         /*isGameMovement=*/false,
-        /*isBareModifier=*/false,
-        /*queueFull=*/false);
+        /*isBareModifier=*/false);
     EXPECT_EQ(action, InputQueueAction::Enqueue);
 }
 
@@ -76,8 +72,7 @@ TEST(InputQueueDecisionTest, Sending_BareModifier_PassesThrough) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/true,
         /*isGameMovement=*/false,
-        /*isBareModifier=*/true,
-        /*queueFull=*/false);
+        /*isBareModifier=*/true);
     EXPECT_EQ(action, InputQueueAction::PassThrough);
 }
 
@@ -89,21 +84,6 @@ TEST(InputQueueDecisionTest, Sending_GameMovementKey_PassesThrough) {
         /*sendingForVk=*/kVkS,
         /*hasMultiProcessRenderer=*/false,
         /*isGameMovement=*/true,
-        /*isBareModifier=*/false,
-        /*queueFull=*/false);
+        /*isBareModifier=*/false);
     EXPECT_EQ(action, InputQueueAction::PassThrough);
-}
-
-TEST(InputQueueDecisionTest, Sending_QueueFull_EnqueuesToPreserveOrder) {
-    // When queue is full, genuine keys must still enqueue so HookEngine
-    // drains existing keys in FIFO order rather than letting new key jump ahead (Issue 4)
-    const auto action = DecideInputQueueActionDuringSend(
-        /*isSending=*/true,
-        /*eventVk=*/kVkI,
-        /*sendingForVk=*/kVkS,
-        /*hasMultiProcessRenderer=*/true,
-        /*isGameMovement=*/false,
-        /*isBareModifier=*/false,
-        /*queueFull=*/true);
-    EXPECT_EQ(action, InputQueueAction::Enqueue);
 }

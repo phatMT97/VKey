@@ -27,8 +27,7 @@ enum class InputQueueAction {
     unsigned int sendingForVk,
     bool hasMultiProcessRenderer,
     bool isGameMovement,
-    bool isBareModifier,
-    bool /*queueFull*/ = false) noexcept {
+    bool isBareModifier) noexcept {
     if (!isSending) {
         return InputQueueAction::NormalProcess;
     }
@@ -48,8 +47,8 @@ enum class InputQueueAction {
     }
 
     // Preserve chronological FIFO ordering: genuine keys are always enqueued.
-    // If the queue is at capacity, HookEngine will drain pending keys first
-    // rather than letting the new key pass through out of order (Issue 4).
+    // Capacity pressure is handled inside PhysicalInputQueue (grow -> evict
+    // oldest DOWN at kHardCeiling -> emergency release FIFO under OOM).
     return InputQueueAction::Enqueue;
 }
 
