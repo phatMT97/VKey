@@ -6,6 +6,7 @@
 
 #include <array>
 #include <bitset>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <new>
@@ -220,6 +221,7 @@ private:
         // cannot take the full-and-unset branch below, regardless of key count.
         if (!emergencyPending_.test(vk)) {
             if (emergencyCount_ >= kEmergencyCapacity) {
+                assert(false && "PhysicalInputQueue emergency capacity invariant violated");
                 return false;
             }
             emergencyPending_.set(vk);
