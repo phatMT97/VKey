@@ -1365,6 +1365,7 @@ LRESULT HookEngine::LowLevelMouseProcImpl(int nCode, WPARAM wParam, LPARAM lPara
                 // EVENT_SYSTEM_FOREGROUND fires) — invalidate cache so the next
                 // TryEditMessagePaste re-queries the focused HWND.
                 self->focus_.InvalidateFocusCache();
+                Output::Internal::InvalidateNativePrefixFocusCache();
                 // Same reason, different consumer: suppressAutoCapForPassword-
                 // Safety_ was computed against whatever child control was
                 // focused at the LAST EVENT_SYSTEM_FOREGROUND, so a click from
@@ -1447,6 +1448,7 @@ bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*
     // otherwise need is closed durably instead by DiscardReplayContext above.
     if (vkCode == VK_TAB) {
         focus_.InvalidateFocusCache();
+        Output::Internal::InvalidateNativePrefixFocusCache();
         suppressAutoCapForPasswordSafety_ = false;
     }
 

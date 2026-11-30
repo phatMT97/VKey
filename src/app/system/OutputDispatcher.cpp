@@ -169,6 +169,7 @@ bool OutputDispatcher::ApplyFocusOutput(const FocusClassification& cls,
     wantsGameReinject_ = cls.localGameReinject;
     SetInjector(cls.outputInjector);
     focus_.InvalidateFocusCache();
+    NextKey::Output::Internal::InvalidateNativePrefixFocusCache();
     return true;
 }
 

@@ -347,6 +347,7 @@ void HookEngine::ApplyFocusOnHookThread(std::shared_ptr<const FocusClassificatio
     } else {
         focus_.InvalidateFocusCache();
     }
+    Output::Internal::InvalidateNativePrefixFocusCache();
 
     // CJK layout check — GetKeyboardLayout is kernel-cached, single µs.
     CheckLayoutChange();

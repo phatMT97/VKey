@@ -147,8 +147,12 @@ MapVirtualKeyExWFn   g_mapVirtualKeyEx     = ::MapVirtualKeyExW;
 ToUnicodeExFn        g_toUnicodeEx         = ::ToUnicodeEx;
 thread_local std::uint8_t g_inFlightPrefixKeys = 0;
 
-void ResetNativePrefixCacheForTesting() noexcept {
+void InvalidateNativePrefixFocusCache() noexcept {
     g_nativePrefixFocusCache = {};
+}
+
+void ResetNativePrefixCacheForTesting() noexcept {
+    InvalidateNativePrefixFocusCache();
     g_nativePrefixCache = {};
 }
 

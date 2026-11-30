@@ -96,6 +96,9 @@ private:
     SuggestionDismissalPolicy policy, std::size_t bsCount,
     std::wstring_view text, bool suggestKeepChars) noexcept;
 
+/// Invalidates the cached foreground/focus thread used for Excel native-prefix layout lookup.
+void InvalidateNativePrefixFocusCache() noexcept;
+
 /// Clears the thread-local native-prefix layout cache between unit tests.
 void ResetNativePrefixCacheForTesting() noexcept;
 
