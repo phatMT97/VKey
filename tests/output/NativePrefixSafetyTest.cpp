@@ -385,6 +385,33 @@ TEST_P(NativePrefixSafetyTest, PartialUnicodePairIsReleasedBeforeRestoringContro
     EXPECT_TRUE(sleepDelays.empty());
 }
 
+TEST_P(NativePrefixSafetyTest, CachedLayoutSkipsRepeatedToUnicodeExProbesUntilLayoutChanges) {
+    static HKL activeLayout = nullptr;
+    static int toUnicodeCalls = 0;
+    activeLayout = reinterpret_cast<HKL>(static_cast<ULONG_PTR>(0x04090409));
+    toUnicodeCalls = 0;
+
+    Internal::g_nativePrefixLayout = []() noexcept -> HKL { return activeLayout; };
+    Internal::g_toUnicodeEx = [](UINT vk, UINT, const BYTE* state, LPWSTR text,
+                                 int, UINT, HKL) -> int {
+        ++toUnicodeCalls;
+        text[0] = static_cast<wchar_t>((state[VK_CAPITAL] & 1) != 0
+            ? vk : vk + (L'a' - L'A'));
+        return 1;
+    };
+
+    auto injector = MakeInjector();
+    ASSERT_TRUE(injector->Replace(1, L"đ"));
+    EXPECT_EQ(toUnicodeCalls, 2);  // caps=0 and caps=1 probe for 'A'
+
+    ASSERT_TRUE(injector->Replace(1, L"đ"));
+    EXPECT_EQ(toUnicodeCalls, 2);  // cached for same HKL
+
+    activeLayout = reinterpret_cast<HKL>(static_cast<ULONG_PTR>(0x04070407));
+    ASSERT_TRUE(injector->Replace(1, L"đ"));
+    EXPECT_EQ(toUnicodeCalls, 4);  // layout changed -> re-probes once
+}
+
 INSTANTIATE_TEST_SUITE_P(Channels, NativePrefixSafetyTest, ::testing::Bool());
 
 }  // namespace NextKey::Output::Test

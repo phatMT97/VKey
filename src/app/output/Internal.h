@@ -94,6 +94,9 @@ private:
     SuggestionDismissalPolicy policy, std::size_t bsCount,
     std::wstring_view text, bool suggestKeepChars) noexcept;
 
+/// Clears the thread-local native-prefix layout cache between unit tests.
+void ResetNativePrefixCacheForTesting() noexcept;
+
 // Wrapper around g_sendInput with partial-send detection. Returns true
 // iff all events delivered; false on partial (renderer drop case —
 // detected when SendInput returns fewer events than requested). Fires

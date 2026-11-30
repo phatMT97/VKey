@@ -45,19 +45,46 @@ struct NativePrefixKey {
     WORD scan{};
 };
 
+struct NativePrefixLayoutCache {
+    HKL layout = nullptr;
+    ToUnicodeExFn toUnicodeFn = nullptr;
+    bool isCjk = false;
+    struct Candidate {
+        WORD scan = 0;
+        bool valid = false;
+    };
+    std::array<Candidate, 3> candidates{};  // 'A', 'B', 'C'
+};
+
+thread_local NativePrefixLayoutCache g_nativePrefixCache{};
+
 NativePrefixKey SelectNativePrefix() noexcept {
     HKL layout = nullptr;
-    for (const WORD vk : {kNativePrintablePrefixVk, WORD{'B'}, WORD{'C'}}) {
+    constexpr std::array<WORD, 3> kCandidates = {kNativePrintablePrefixVk, WORD{'B'}, WORD{'C'}};
+    for (std::size_t idx = 0; idx < kCandidates.size(); ++idx) {
+        const WORD vk = kCandidates[idx];
         if (IsInFlightKeyDown(vk) || (g_getAsyncKeyState(vk) & 0x8000) != 0) continue;
         if (layout == nullptr) {
             layout = g_nativePrefixLayout();
             if (layout == nullptr) return {};
-            // An IME can compose native letters even when ToUnicodeEx maps
-            // them to ASCII. Do not assume one deletable unit on CJK layouts.
-            const WORD language = PRIMARYLANGID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)));
-            if (language == LANG_JAPANESE || language == LANG_CHINESE || language == LANG_KOREAN) {
+            if (g_nativePrefixCache.layout != layout ||
+                g_nativePrefixCache.toUnicodeFn != g_toUnicodeEx) {
+                g_nativePrefixCache = {};
+                g_nativePrefixCache.layout = layout;
+                g_nativePrefixCache.toUnicodeFn = g_toUnicodeEx;
+                // An IME can compose native letters even when ToUnicodeEx maps
+                // them to ASCII. Do not assume one deletable unit on CJK layouts.
+                const WORD language = PRIMARYLANGID(LOWORD(reinterpret_cast<ULONG_PTR>(layout)));
+                g_nativePrefixCache.isCjk =
+                    (language == LANG_JAPANESE || language == LANG_CHINESE || language == LANG_KOREAN);
+            }
+            if (g_nativePrefixCache.isCjk) {
                 return {};
             }
+        }
+        auto& cached = g_nativePrefixCache.candidates[idx];
+        if (cached.valid) {
+            return {vk, cached.scan};
         }
         const auto scan = static_cast<WORD>(::MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, layout));
         if (scan == 0) continue;
@@ -73,7 +100,11 @@ NativePrefixKey SelectNativePrefix() noexcept {
                 break;
             }
         }
-        if (valid) return {vk, scan};
+        if (valid) {
+            cached.scan = scan;
+            cached.valid = true;
+            return {vk, scan};
+        }
     }
     return {};
 }
@@ -91,6 +122,10 @@ SynthEventsRollbackFn   g_synthEventsRollbackCallback   = nullptr;
 NativePrefixLayoutFn g_nativePrefixLayout  = QueryNativePrefixLayout;
 ToUnicodeExFn        g_toUnicodeEx          = ::ToUnicodeEx;
 thread_local std::uint8_t g_inFlightPrefixKeys = 0;
+
+void ResetNativePrefixCacheForTesting() noexcept {
+    g_nativePrefixCache = {};
+}
 
 SuggestionDismissalPlan PrepareSuggestionDismissal(
         SuggestionDismissalPolicy policy, std::size_t bsCount,

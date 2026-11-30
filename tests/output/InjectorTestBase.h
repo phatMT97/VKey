@@ -58,6 +58,7 @@ protected:
         originalNativePrefixLayout_ = Internal::g_nativePrefixLayout;
         originalToUnicodeEx_ = Internal::g_toUnicodeEx;
         Internal::g_inFlightPrefixKeys = 0;
+        Internal::ResetNativePrefixCacheForTesting();
         Internal::g_nativePrefixLayout = []() noexcept -> HKL {
             return reinterpret_cast<HKL>(static_cast<ULONG_PTR>(0x04090409));
         };
@@ -111,6 +112,7 @@ protected:
         Internal::g_nativePrefixLayout = originalNativePrefixLayout_;
         Internal::g_toUnicodeEx = originalToUnicodeEx_;
         Internal::g_inFlightPrefixKeys = 0;
+        Internal::ResetNativePrefixCacheForTesting();
     }
 };
 
