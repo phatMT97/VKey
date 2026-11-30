@@ -29,6 +29,7 @@ using SendMessageTimeoutWFn = LRESULT (WINAPI*)(HWND, UINT, WPARAM, LPARAM,
                                                 UINT, UINT, PDWORD_PTR);
 using SleepFn              = void (WINAPI*)(DWORD);
 using NativePrefixLayoutFn = HKL (*)() noexcept;
+using MapVirtualKeyExWFn = decltype(&::MapVirtualKeyExW);
 using ToUnicodeExFn        = decltype(&::ToUnicodeEx);
 // Sprint 2 D5: synth-counter callback. Fires from TrackedSendInput
 // pre-SendInput (positive delta = events about to dispatch) and on
@@ -55,6 +56,7 @@ extern SynthCounterFn        g_synthCounterCallback;  // null = disabled
 extern SynthEventsDispatchedFn g_synthEventsDispatchedCallback;  // null = disabled
 extern SynthEventsRollbackFn   g_synthEventsRollbackCallback;    // null = disabled
 extern NativePrefixLayoutFn  g_nativePrefixLayout;
+extern MapVirtualKeyExWFn    g_mapVirtualKeyEx;
 extern ToUnicodeExFn         g_toUnicodeEx;
 
 // GetAsyncKeyState still reports the preceding state inside an LL callback.

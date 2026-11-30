@@ -47,6 +47,7 @@ struct NativePrefixKey {
 
 struct NativePrefixLayoutCache {
     HKL layout = nullptr;
+    MapVirtualKeyExWFn mapVkFn = nullptr;
     ToUnicodeExFn toUnicodeFn = nullptr;
     bool isCjk = false;
     struct Candidate {
@@ -68,9 +69,11 @@ NativePrefixKey SelectNativePrefix() noexcept {
             layout = g_nativePrefixLayout();
             if (layout == nullptr) return {};
             if (g_nativePrefixCache.layout != layout ||
+                g_nativePrefixCache.mapVkFn != g_mapVirtualKeyEx ||
                 g_nativePrefixCache.toUnicodeFn != g_toUnicodeEx) {
                 g_nativePrefixCache = {};
                 g_nativePrefixCache.layout = layout;
+                g_nativePrefixCache.mapVkFn = g_mapVirtualKeyEx;
                 g_nativePrefixCache.toUnicodeFn = g_toUnicodeEx;
                 // An IME can compose native letters even when ToUnicodeEx maps
                 // them to ASCII. Do not assume one deletable unit on CJK layouts.
@@ -86,7 +89,7 @@ NativePrefixKey SelectNativePrefix() noexcept {
         if (cached.valid) {
             return {vk, cached.scan};
         }
-        const auto scan = static_cast<WORD>(::MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, layout));
+        const auto scan = static_cast<WORD>(g_mapVirtualKeyEx(vk, MAPVK_VK_TO_VSC, layout));
         if (scan == 0) continue;
         BYTE state[256]{};
         bool valid = true;
@@ -120,7 +123,8 @@ SynthCounterFn        g_synthCounterCallback = nullptr;
 SynthEventsDispatchedFn g_synthEventsDispatchedCallback = nullptr;
 SynthEventsRollbackFn   g_synthEventsRollbackCallback   = nullptr;
 NativePrefixLayoutFn g_nativePrefixLayout  = QueryNativePrefixLayout;
-ToUnicodeExFn        g_toUnicodeEx          = ::ToUnicodeEx;
+MapVirtualKeyExWFn   g_mapVirtualKeyEx     = ::MapVirtualKeyExW;
+ToUnicodeExFn        g_toUnicodeEx         = ::ToUnicodeEx;
 thread_local std::uint8_t g_inFlightPrefixKeys = 0;
 
 void ResetNativePrefixCacheForTesting() noexcept {

@@ -46,6 +46,7 @@ protected:
     // see for synthEventsPending_.
     static inline std::vector<int> synthCounterDeltas;
     Internal::NativePrefixLayoutFn originalNativePrefixLayout_{};
+    Internal::MapVirtualKeyExWFn originalMapVirtualKeyEx_{};
     Internal::ToUnicodeExFn originalToUnicodeEx_{};
 
     void SetUp() override {
@@ -56,6 +57,7 @@ protected:
         sendInputReturnOverride = 0;
         sendMessageReturnDefault = 1;
         originalNativePrefixLayout_ = Internal::g_nativePrefixLayout;
+        originalMapVirtualKeyEx_ = Internal::g_mapVirtualKeyEx;
         originalToUnicodeEx_ = Internal::g_toUnicodeEx;
         Internal::g_inFlightPrefixKeys = 0;
         Internal::ResetNativePrefixCacheForTesting();
@@ -110,6 +112,7 @@ protected:
         Internal::g_synthEventsDispatchedCallback = nullptr;
         Internal::g_synthEventsRollbackCallback   = nullptr;
         Internal::g_nativePrefixLayout = originalNativePrefixLayout_;
+        Internal::g_mapVirtualKeyEx = originalMapVirtualKeyEx_;
         Internal::g_toUnicodeEx = originalToUnicodeEx_;
         Internal::g_inFlightPrefixKeys = 0;
         Internal::ResetNativePrefixCacheForTesting();

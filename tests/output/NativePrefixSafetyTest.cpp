@@ -392,6 +392,9 @@ TEST_P(NativePrefixSafetyTest, CachedLayoutSkipsRepeatedToUnicodeExProbesUntilLa
     toUnicodeCalls = 0;
 
     Internal::g_nativePrefixLayout = []() noexcept -> HKL { return activeLayout; };
+    Internal::g_mapVirtualKeyEx = [](UINT vk, UINT, HKL) -> UINT {
+        return vk == 'A' ? 0x1Eu : 0x30u;
+    };
     Internal::g_toUnicodeEx = [](UINT vk, UINT, const BYTE* state, LPWSTR text,
                                  int, UINT, HKL) -> int {
         ++toUnicodeCalls;
