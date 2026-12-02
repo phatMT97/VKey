@@ -26,18 +26,18 @@ TEST(Result, ThreeVariants) {
 
 TEST(GateMask, EmptyMaskBlocksNothing) {
     GateMask m = 0u;
-    EXPECT_FALSE(GateMaskHas(m, GateId::EnglishBias));
+    EXPECT_FALSE((m & GateMaskFor(GateId::EnglishBias)) != 0u);
 }
 
 TEST(GateMask, SetSingleBitAndQuery) {
     GateMask m = GateMaskFor(GateId::EnglishBias);
-    EXPECT_TRUE(GateMaskHas(m, GateId::EnglishBias));
-    EXPECT_FALSE(GateMaskHas(m, GateId::SpellCheck));
+    EXPECT_TRUE((m & GateMaskFor(GateId::EnglishBias)) != 0u);
+    EXPECT_FALSE((m & GateMaskFor(GateId::SpellCheck)) != 0u);
 }
 
 TEST(GateMask, ComposeMultiple) {
     GateMask m = GateMaskFor(GateId::EnglishBias) | GateMaskFor(GateId::SpellCheck);
-    EXPECT_TRUE(GateMaskHas(m, GateId::EnglishBias));
-    EXPECT_TRUE(GateMaskHas(m, GateId::SpellCheck));
-    EXPECT_FALSE(GateMaskHas(m, GateId::ToneEscape));
+    EXPECT_TRUE((m & GateMaskFor(GateId::EnglishBias)) != 0u);
+    EXPECT_TRUE((m & GateMaskFor(GateId::SpellCheck)) != 0u);
+    EXPECT_FALSE((m & GateMaskFor(GateId::ToneEscape)) != 0u);
 }

@@ -24,8 +24,4 @@ using GateMask = std::uint32_t;
     return GateMask{1u} << static_cast<unsigned>(id);
 }
 
-[[nodiscard]] inline constexpr bool GateMaskHas(GateMask mask, GateId id) noexcept {
-    return (mask & GateMaskFor(id)) != 0u;
-}
-
 }  // namespace NextKey::Pipeline

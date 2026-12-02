@@ -197,12 +197,6 @@ enum class PrimedTriggerAction : uint8_t {
     return PrimedTriggerAction::Idle;
 }
 
-[[nodiscard]] constexpr bool ShouldCancelPrimedOnTrigger(
-    bool isCommitTrigger, wchar_t triggerChar) noexcept {
-    return DecidePrimedTriggerAction(isCommitTrigger, triggerChar) ==
-           PrimedTriggerAction::Cancel;
-}
-
 /// True when a word the host replaces wholesale was just committed, so it must
 /// not be armed for replay. `openGlyph` is the char typed right before the
 /// word's first letter (0 if none / not punctuation); `closeTrigger` is the

@@ -15,6 +15,7 @@
 #include "core/config/TypingConfig.h"
 #include "core/ipc/SharedState.h"
 #include "TestHelper.h"
+#include <cwchar>
 #ifdef _WIN32
 #include "core/config/ConfigManager.h"
 #include <fstream>
@@ -25,6 +26,13 @@ namespace NextKey {
 namespace {
 
 using Testing::TypeString;
+
+const SettingMeta* FindSettingById(const wchar_t* id) {
+    for (size_t i = 0; i < kSettingsCount; ++i) {
+        if (std::wcscmp(kSettings[i].id, id) == 0) return &kSettings[i];
+    }
+    return nullptr;
+}
 
 // ============================================================================
 // TypingConfig Defaults
@@ -179,7 +187,7 @@ TEST_F(FeatureFlagsTest, HidePreeditUnderlineDefaultsOffAndRoundTrips) {
 }
 
 TEST(SettingMetadata, HidePreeditUnderlineIsAChildOfTsfApps) {
-    const SettingMeta* setting = FindSetting(L"hide-preedit-underline");
+    const SettingMeta* setting = FindSettingById(L"hide-preedit-underline");
     ASSERT_NE(setting, nullptr);
     ASSERT_NE(setting->parentId, nullptr);
     EXPECT_STREQ(setting->parentId, L"tsf-apps");
@@ -200,7 +208,7 @@ TEST_F(FeatureFlagsTest, MacroUndoOnBackspaceRoundTripsIndependently) {
 }
 
 TEST(SettingMetadata, MacroUndoOnBackspaceMetadata) {
-    const SettingMeta* setting = FindSetting(L"macro-undo-backspace");
+    const SettingMeta* setting = FindSettingById(L"macro-undo-backspace");
     ASSERT_NE(setting, nullptr);
     EXPECT_EQ(setting->win32Id, 2223);
     EXPECT_EQ(setting->tab, 1);
@@ -230,14 +238,14 @@ TEST_F(FeatureFlagsTest, MacroTitleCaseRoundTripsIndependentlyOfAutoCaps) {
 }
 
 TEST(SettingMetadata, MacroTitleCaseIsAChildOfMacroAutoCaps) {
-    const SettingMeta* setting = FindSetting(L"macro-title-case");
+    const SettingMeta* setting = FindSettingById(L"macro-title-case");
     ASSERT_NE(setting, nullptr);
     ASSERT_NE(setting->parentId, nullptr);
     EXPECT_STREQ(setting->parentId, L"auto-caps-macro");
 }
 
 TEST(SettingMetadata, StartupDelayMetadata) {
-    const SettingMeta* setting = FindSetting(L"startup-delay");
+    const SettingMeta* setting = FindSettingById(L"startup-delay");
     ASSERT_NE(setting, nullptr);
     EXPECT_EQ(setting->type, SettingType::Dropdown);
     EXPECT_EQ(setting->owner, SettingOwner::System);

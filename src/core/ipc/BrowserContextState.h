@@ -121,15 +121,6 @@ static_assert(sizeof(BrowserContextState) <= 640);
     return std::strcmp(state.browserExe, foregroundExe) == 0;
 }
 
-[[nodiscard]] inline bool IsBrowserContextApplicable(
-        const BrowserContextState& state,
-        const char* foregroundExe,
-        std::uint64_t nowTickMs) noexcept {
-    return IsBrowserContextFocusedForExe(state, foregroundExe, nowTickMs)
-        && (state.route != BrowserRoute::Default
-            || state.mode != BrowserMode::Default);
-}
-
 [[nodiscard]] constexpr bool IsBrowserContextOwnedBy(
         const BrowserContextState& state,
         std::uint32_t ownerProcessId,

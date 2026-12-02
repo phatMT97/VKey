@@ -128,7 +128,6 @@ using NextKey::DecidePrimedTriggerAction;
 using NextKey::DecideReadyGapKey;
 using NextKey::PrimedTriggerAction;
 using NextKey::ReadyGapAction;
-using NextKey::ShouldCancelPrimedOnTrigger;
 
 TEST(CommitUndoArmDecisionTest, ReadyGap_ExtraSpace_IsTracked) {
     EXPECT_EQ(DecideReadyGapKey(true, L' ', 0, L' '), ReadyGapAction::TrackSpace);
@@ -223,23 +222,18 @@ TEST(CommitUndoArmDecisionTest, Primed_GluedPunctuation_Cancels) {
     // "ạ " BS (space gone) + ':' → ':' now touches "ạ".
     EXPECT_EQ(DecidePrimedTriggerAction(true, L':'), PrimedTriggerAction::Cancel);
     EXPECT_EQ(DecidePrimedTriggerAction(true, L'2'), PrimedTriggerAction::Cancel);
-    EXPECT_TRUE(ShouldCancelPrimedOnTrigger(true, L':'));
-    EXPECT_TRUE(ShouldCancelPrimedOnTrigger(true, L'2'));
 }
 
 TEST(CommitUndoArmDecisionTest, Primed_Space_ReEntersReady) {
     // "đanh " BS (space gone, Primed) + Space → caret is in gap after word again.
     // Must re-enter Ready so a subsequent BS can prime the word again.
     EXPECT_EQ(DecidePrimedTriggerAction(true, L' '), PrimedTriggerAction::ReEnterReady);
-    EXPECT_FALSE(ShouldCancelPrimedOnTrigger(true, L' '));
 }
 
 TEST(CommitUndoArmDecisionTest, Primed_NonPrintableOrNonTrigger_Idle) {
     // Non-printable triggers (Tab, Esc) or non-trigger keys transition to Idle.
     EXPECT_EQ(DecidePrimedTriggerAction(true, L'\0'), PrimedTriggerAction::Idle);
     EXPECT_EQ(DecidePrimedTriggerAction(false, L'\0'), PrimedTriggerAction::Idle);
-    EXPECT_FALSE(ShouldCancelPrimedOnTrigger(true, L'\0'));
-    EXPECT_FALSE(ShouldCancelPrimedOnTrigger(false, L'\0'));
 }
 
 // --- Host-replaced words: narrow, only shapes seen in a real host -----------

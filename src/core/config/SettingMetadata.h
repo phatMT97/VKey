@@ -303,22 +303,6 @@ inline constexpr size_t kSettingsCount = sizeof(kSettings) / sizeof(kSettings[0]
 
 // ── Lookup functions ───────────────────────────────────────────────
 
-/// Find setting by Sciter DOM id string. Returns nullptr if not found.
-[[nodiscard]] inline constexpr const SettingMeta* FindSetting(const wchar_t* id) noexcept {
-    for (size_t i = 0; i < kSettingsCount; ++i) {
-        // constexpr-friendly wchar_t comparison
-        const wchar_t* a = kSettings[i].id;
-        const wchar_t* b = id;
-        bool match = true;
-        while (*a || *b) {
-            if (*a != *b) { match = false; break; }
-            ++a; ++b;
-        }
-        if (match) return &kSettings[i];
-    }
-    return nullptr;
-}
-
 /// Find setting by Win32 control ID. Returns nullptr if not found.
 [[nodiscard]] inline constexpr const SettingMeta* FindSettingByControlId(uint16_t controlId) noexcept {
     if (controlId == 0) return nullptr;

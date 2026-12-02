@@ -8,33 +8,28 @@
 namespace NextKey {
 namespace {
 
-TEST(BrowserContextStateTest, AppliesOnlyToFreshMatchingForegroundBrowser) {
+TEST(BrowserContextStateTest, FocusedOnlyForFreshMatchingForegroundBrowser) {
     BrowserContextState state{};
     state.focused = 1;
     state.route = BrowserRoute::ForceEnglish;
     state.updatedTickMs = 1'000;
     std::memcpy(state.browserExe, "firefox.exe", sizeof("firefox.exe"));
 
-    EXPECT_TRUE(IsBrowserContextApplicable(state, "firefox.exe", 5'999));
-    EXPECT_FALSE(IsBrowserContextApplicable(state, "chrome.exe", 5'999));
-    EXPECT_FALSE(IsBrowserContextApplicable(state, "firefox.exe", 6'001));
+    EXPECT_TRUE(IsBrowserContextFocusedForExe(state, "firefox.exe", 5'999));
+    EXPECT_FALSE(IsBrowserContextFocusedForExe(state, "chrome.exe", 5'999));
+    EXPECT_FALSE(IsBrowserContextFocusedForExe(state, "firefox.exe", 6'001));
 }
 
-TEST(BrowserContextStateTest, DefaultAndBlurredContextsNeverOverrideVKey) {
+TEST(BrowserContextStateTest, BlurredContextIsNeverFocused) {
     BrowserContextState state{};
     state.updatedTickMs = 1'000;
     std::memcpy(state.browserExe, "chrome.exe", sizeof("chrome.exe"));
     state.focused = 1;
-    state.route = BrowserRoute::Default;
-    EXPECT_FALSE(IsBrowserContextApplicable(state, "chrome.exe", 1'001));
     EXPECT_TRUE(IsBrowserContextFocusedForExe(state, "chrome.exe", 1'001));
-
-    state.mode = BrowserMode::Vietnamese;
-    EXPECT_TRUE(IsBrowserContextApplicable(state, "chrome.exe", 1'001));
 
     state.route = BrowserRoute::ForceTsf;
     state.focused = 0;
-    EXPECT_FALSE(IsBrowserContextApplicable(state, "chrome.exe", 1'001));
+    EXPECT_FALSE(IsBrowserContextFocusedForExe(state, "chrome.exe", 1'001));
 }
 
 TEST(BrowserContextStateTest, HardLocksWinOverSessionMode) {
