@@ -37,11 +37,11 @@
 #include "system/WatchdogController.h"
 #include "system/BrowserExtensionController.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/LexiconWireHelpers.h"
 
 #include "classic/ClassicSettingsDialog.h"
 #include "classic/ClassicMacroTableDialog.h"
 #include "classic/ClassicConvertToolDialog.h"
-#include "core/config/LexiconTransaction.h"
 #include "core/config/LexiconValidation.h"
 #include "core/config/SpellExclusionCanonicalizer.h"
 #include "core/ipc/LexiconWireManager.h"
@@ -79,84 +79,6 @@ static MainThreadWorker g_mainThreadWorker;  // Sprint 1 D9: drain config-change
 static SharedStateManager g_sharedState;
 static Wire::LexiconWireManager g_wireManager;
 static std::unique_ptr<QuickConvert> g_quickConvert;
-
-static bool PublishCurrentLexiconToWire() {
-    if (!g_wireManager.IsWritable()) return false;
-    const std::wstring configPath = ConfigManager::GetConfigPath();
-    LexiconSyncLock snapshotLock;
-    if (!snapshotLock.IsLocked() || !LexiconRecovery::RecoverIfNeeded(configPath)) {
-        NEXTKEY_LOG(L"PublishCurrentLexiconToWire: paired snapshot lock/recovery failed");
-        return false;
-    }
-    auto diskConfig = ConfigManager::LoadFromFile(configPath);
-    if (!diskConfig) return false;
-
-    std::vector<std::wstring> dictWords;
-    if (!LexiconReader::LoadUserDictionaryWordsLocked(configPath, dictWords)) {
-        NEXTKEY_LOG(L"PublishCurrentLexiconToWire: dictionary read failed; retaining prior snapshot");
-        return false;
-    }
-
-    uint64_t wireGen = ConfigManager::LoadWireGeneration(configPath);
-    if (wireGen <= g_wireManager.GetWireGeneration()) {
-        wireGen = g_wireManager.GetWireGeneration() + 1;
-        if (!ConfigManager::SaveWireGeneration(configPath, wireGen)) {
-            NEXTKEY_LOG(L"PublishCurrentLexiconToWire: failed to persist generation");
-            return false;
-        }
-    }
-    g_wireManager.SetWireGeneration(wireGen);
-
-    std::string err;
-    if (!g_wireManager.Publish(diskConfig->spellExclusions, dictWords, wireGen, diskConfig->spellSuggestEnabled, &err)) {
-        NEXTKEY_LOG(L"PublishCurrentLexiconToWire failed: %hs", err.c_str());
-        return false;
-    } else {
-        NEXTKEY_LOG(L"PublishCurrentLexiconToWire: published gen=%llu dictWords=%zu exclusions=%zu",
-                    static_cast<unsigned long long>(wireGen), dictWords.size(), diskConfig->spellExclusions.size());
-    }
-    return true;
-}
-
-static void InitLexiconWireMapping() {
-    if (g_wireManager.Create()) {
-        LexiconWriter::SetWireManager(&g_wireManager);
-        const std::wstring configPath = ConfigManager::GetConfigPath();
-        LexiconSyncLock snapshotLock;
-        if (!snapshotLock.IsLocked() || !LexiconRecovery::RecoverIfNeeded(configPath)) {
-            NEXTKEY_LOG(L"InitLexiconWireMapping: paired snapshot lock/recovery failed");
-            return;
-        }
-        uint64_t wireGen = ConfigManager::LoadWireGeneration(configPath);
-        g_wireManager.SetWireGeneration(wireGen);
-
-        std::vector<std::wstring> initialDict;
-        if (!LexiconReader::LoadUserDictionaryWordsLocked(configPath, initialDict)) {
-            NEXTKEY_LOG(L"InitLexiconWireMapping: dictionary read failed; wire remains unpublished");
-            return;
-        }
-        std::string err;
-        const auto diskConfig = ConfigManager::LoadFromFile(configPath);
-        if (!diskConfig) {
-            NEXTKEY_LOG(L"InitLexiconWireMapping: config read failed; wire remains unpublished");
-            return;
-        }
-        if (!g_wireManager.Publish(diskConfig->spellExclusions, initialDict, wireGen, diskConfig->spellSuggestEnabled, &err)) {
-            NEXTKEY_LOG(L"InitLexiconWireMapping: failed to publish initial wire snapshot: %hs", err.c_str());
-        } else {
-            NEXTKEY_LOG(L"InitLexiconWireMapping: published wire snapshot gen=%llu dictWords=%zu exclusions=%zu",
-                        static_cast<unsigned long long>(wireGen), initialDict.size(), diskConfig->spellExclusions.size());
-        }
-    } else {
-        NEXTKEY_LOG(L"InitLexiconWireMapping: failed to create wire manager");
-    }
-}
-
-static void ShutdownLexiconWireMapping() noexcept {
-    LexiconWriter::SetWireManager(nullptr);
-    g_wireManager.Close();
-    NEXTKEY_LOG(L"LexiconWireMapping closed");
-}
 static HotkeyManager::SlotId g_toggleHotkeySlot = 0;
 static HotkeyManager::SlotId g_convertHotkeySlot = 0;
 static WatchdogController g_watchdog;  // Owns heartbeat + Task Scheduler entry + VKeyWatchdog.exe lifecycle
@@ -301,7 +223,7 @@ static void ApplyConfigChange(const TypingConfig& config) {
     }
 
     // Update lexicon shared memory wire mapping
-    PublishCurrentLexiconToWire();
+    PublishCurrentLexiconToWire(g_wireManager);
 }
 
 /// Applies a spell-check level chosen from the tray menu. Entering Advanced
@@ -451,7 +373,7 @@ static void OnMenuCommand(TrayMenuId id) {
 
         case TrayMenuId::Restart:
             if (RestartApp()) {
-                ShutdownLexiconWireMapping();
+                ShutdownLexiconWireMapping(g_wireManager);
                 g_watchdog.SignalGracefulShutdown();
                 g_running.store(false, std::memory_order_relaxed);
                 PostQuitMessage(0);
@@ -459,7 +381,7 @@ static void OnMenuCommand(TrayMenuId id) {
             break;
 
         case TrayMenuId::Exit:
-            ShutdownLexiconWireMapping();
+            ShutdownLexiconWireMapping(g_wireManager);
             // Tell watchdog this is a user-initiated quit — skip respawn.
             g_watchdog.SignalGracefulShutdown();
             g_running.store(false, std::memory_order_relaxed);
@@ -718,7 +640,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         g_sharedState.SetOrClearFlag(SharedFlags::TSF_POST_UPDATE_REBOOT,
             tsfInUse && pendingDllState == PendingDllState::SwapDoneNeedsReboot);
 
-        InitLexiconWireMapping();
+        InitLexiconWireMapping(g_wireManager);
     }
 
     // ── Tray Icon ──
@@ -789,7 +711,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         g_mainThreadWorker.Signal();
     });
     g_trayIcon.SetLexiconCommittedCallback([]() {
-        if (!PublishCurrentLexiconToWire()) return false;
+        if (!PublishCurrentLexiconToWire(g_wireManager)) return false;
         const auto committedConfig = ConfigManager::LoadFromFile(ConfigManager::GetConfigPath());
         if (!committedConfig) return false;
         SignalConfigChange(false, committedConfig->GetSpellCheckLevel());
@@ -865,7 +787,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         g_hookEngine.DrainGameModeToggleOnWorker();
         g_hookEngine.SyncConfigFromSharedState();
         g_hookEngine.DrainClassifyOnWorker();
-        PublishCurrentLexiconToWire();
+        PublishCurrentLexiconToWire(g_wireManager);
         // Adaptive-tick (plan 2026-05-27): retune cadence after Signal-driven
         // wake. Same wiring as main.cpp.
         g_hookEngine.RetuneCadenceIfNeeded();
@@ -982,7 +904,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
     CleanupFloatingIcon();
     timeEndPeriod(1);
     g_trayIcon.Destroy();
-    ShutdownLexiconWireMapping();
+    ShutdownLexiconWireMapping(g_wireManager);
 
     NEXTKEY_LOG(L"Exiting (Lite mode)");
 
