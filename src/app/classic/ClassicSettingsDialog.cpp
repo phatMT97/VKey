@@ -801,10 +801,7 @@ void ClassicSettingsDialog::SyncToSharedState() {
     if (sharedState_.IsConnected()) {
         SharedState state = sharedState_.Read();
         if (state.IsValid()) {
-            state.inputMethod = static_cast<uint8_t>(config_.inputMethod);
-            state.spellCheck = static_cast<uint8_t>(config_.GetSpellCheckLevel());
-            state.codeTable = static_cast<uint8_t>(config_.codeTable);
-            state.SetFeatureFlags(EncodeFeatureFlags(config_));
+            ApplyConfigToSharedState(state, config_);
             state.SetHotkey(hotkeyConfig_);
             state.configGeneration++;
             sharedState_.Write(state);

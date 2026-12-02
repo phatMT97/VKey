@@ -475,15 +475,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
     if (g_sharedState.Create()) {
         SharedState state;
         state.InitDefaults();
-        state.inputMethod = static_cast<uint8_t>(config.inputMethod);
-        state.spellCheck = static_cast<uint8_t>(config.GetSpellCheckLevel());
+        ApplyConfigToSharedState(state, config);
         state.optimizeLevel = config.optimizeLevel;
-        state.codeTable = static_cast<uint8_t>(config.codeTable);
-        state.SetFeatureFlags(EncodeFeatureFlags(config));
-        // Phase 1 perf histogram: surface the hidden TOML toggle through the
-        // SharedState diagFlags byte so the hook thread can react via
-        // QuickSyncFromSharedState without a TOML re-parse.
-        state.diagFlags = config.perfHistogramEnabled ? DiagFlags::PERF_HISTOGRAM : 0;
         if (!startVietnamese) {
             state.flags &= ~SharedFlags::VIETNAMESE_MODE;
         }
@@ -841,11 +834,7 @@ static void ApplyConfigChange(const TypingConfig& config) {
     if (sm.OpenReadWrite()) {
         SharedState state = sm.Read();
         if (state.IsValid()) {
-            state.inputMethod = static_cast<uint8_t>(config.inputMethod);
-            state.spellCheck = static_cast<uint8_t>(config.GetSpellCheckLevel());
-            state.codeTable = static_cast<uint8_t>(config.codeTable);
-            state.SetFeatureFlags(EncodeFeatureFlags(config));
-            state.diagFlags = config.perfHistogramEnabled ? DiagFlags::PERF_HISTOGRAM : 0;
+            ApplyConfigToSharedState(state, config);
             state.configGeneration++;  // HookEngine detects on next keystroke
             sm.Write(state);
         }

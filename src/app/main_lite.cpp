@@ -285,10 +285,7 @@ static void ApplyConfigChange(const TypingConfig& config) {
 
     SharedState state = g_sharedState.Read();
     if (state.IsValid()) {
-        state.inputMethod = static_cast<uint8_t>(config.inputMethod);
-        state.spellCheck = static_cast<uint8_t>(config.GetSpellCheckLevel());
-        state.codeTable = static_cast<uint8_t>(config.codeTable);
-        state.SetFeatureFlags(EncodeFeatureFlags(config));
+        ApplyConfigToSharedState(state, config);
         state.configGeneration++;
         g_sharedState.Write(state);
     }
@@ -703,11 +700,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         SharedState state;
         state.InitDefaults();
         state.flags |= SharedFlags::CLASSIC_MODE;
-        state.inputMethod = static_cast<uint8_t>(config.inputMethod);
-        state.spellCheck = static_cast<uint8_t>(config.GetSpellCheckLevel());
+        ApplyConfigToSharedState(state, config);
         state.optimizeLevel = config.optimizeLevel;
-        state.codeTable = static_cast<uint8_t>(config.codeTable);
-        state.SetFeatureFlags(EncodeFeatureFlags(config));
         state.SetHotkey(hotkeyConfig);
         if (!startVietnamese) {
             state.flags &= ~SharedFlags::VIETNAMESE_MODE;

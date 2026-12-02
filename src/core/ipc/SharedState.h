@@ -504,4 +504,16 @@ inline void DecodeFeatureFlags(uint32_t flags, TypingConfig& config) noexcept {
     config.macroUndoOnBackspace = (flags & FeatureFlags::MACRO_UNDO_ON_BACKSPACE) != 0;
 }
 
+/// Copy the TypingConfig-derived runtime fields into a SharedState snapshot.
+/// Leaves flags, hotkeys, optimizeLevel and configGeneration to the caller.
+/// diagFlags carries the hidden `[debug] perf_histogram` toggle so the hook
+/// thread can pick it up in QuickSyncFromSharedState without a TOML re-parse.
+inline void ApplyConfigToSharedState(SharedState& state, const TypingConfig& config) noexcept {
+    state.inputMethod = static_cast<uint8_t>(config.inputMethod);
+    state.spellCheck = static_cast<uint8_t>(config.GetSpellCheckLevel());
+    state.codeTable = static_cast<uint8_t>(config.codeTable);
+    state.SetFeatureFlags(EncodeFeatureFlags(config));
+    state.diagFlags = config.perfHistogramEnabled ? DiagFlags::PERF_HISTOGRAM : 0;
+}
+
 }  // namespace NextKey

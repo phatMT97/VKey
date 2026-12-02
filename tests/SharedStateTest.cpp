@@ -346,6 +346,37 @@ TEST_F(SharedStateTest, DiagFlags_PerfHistogramBit_Roundtrip) {
         << "DiagFlags::PERF_HISTOGRAM is the bit-0 contract";
 }
 
+TEST_F(SharedStateTest, ApplyConfigToSharedState_CopiesConfigFieldsOnly) {
+    TypingConfig cfg{};
+    cfg.inputMethod = InputMethod::VNI;
+    cfg.SetSpellCheckLevel(SpellCheckLevel::Off);
+    cfg.codeTable = CodeTable::VNIWindows;
+    cfg.macroEnabled = true;
+    cfg.perfHistogramEnabled = true;
+    cfg.optimizeLevel = 2;
+
+    SharedState state{};
+    state.InitDefaults();
+    const uint32_t flagsBefore = state.flags;
+    const uint8_t optimizeBefore = state.optimizeLevel;
+    const uint8_t genBefore = state.configGeneration;
+
+    ApplyConfigToSharedState(state, cfg);
+
+    EXPECT_EQ(state.inputMethod, static_cast<uint8_t>(InputMethod::VNI));
+    EXPECT_EQ(state.spellCheck, static_cast<uint8_t>(SpellCheckLevel::Off));
+    EXPECT_EQ(state.codeTable, static_cast<uint8_t>(CodeTable::VNIWindows));
+    EXPECT_EQ(state.GetFeatureFlags(), EncodeFeatureFlags(cfg));
+    EXPECT_EQ(state.diagFlags, DiagFlags::PERF_HISTOGRAM);
+    EXPECT_EQ(state.flags, flagsBefore);
+    EXPECT_EQ(state.optimizeLevel, optimizeBefore);
+    EXPECT_EQ(state.configGeneration, genBefore);
+
+    cfg.perfHistogramEnabled = false;
+    ApplyConfigToSharedState(state, cfg);
+    EXPECT_EQ(state.diagFlags, 0u);
+}
+
 TEST_F(SharedStateTest, FeatureFlags_AllTogglesOn_NoAliasing) {
     TypingConfig cfg{};
     cfg.beepOnSwitch       = true;
