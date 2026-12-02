@@ -674,7 +674,7 @@ target_include_directories(VKeyApp PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/app/system
     ${CMAKE_CURRENT_SOURCE_DIR}/src/app/sciter
 )
-target_compile_definitions(VKeyApp PRIVATE SKIP_MAIN VKEY_HOOK_ENGINE VKEY_PERF_HIST $<$<CONFIG:Debug>:NEXTKEY_DEBUG>)
+target_compile_definitions(VKeyApp PRIVATE SKIP_MAIN VKEY_PERF_HIST $<$<CONFIG:Debug>:NEXTKEY_DEBUG>)
 if(VKEY_USE_RUST_ENGINE)
     target_sources(VKeyApp PRIVATE
         src/app/system/AdvancedEngineDownloadPolicy.h
@@ -816,7 +816,6 @@ if(VKEY_LITE_MODE AND WIN32)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/app/system
     )
     target_compile_definitions(VKeyLite PRIVATE
-        VKEY_HOOK_ENGINE
         VKEY_LITE_MODE
         VKEY_PERF_HIST
         $<$<CONFIG:Debug>:NEXTKEY_DEBUG>
