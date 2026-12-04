@@ -131,7 +131,8 @@ size_t vkey_engine_peek_raw_utf16(const VKeyEngine *engine, uint16_t *buf, size_
  * edits it; otherwise every scalar is seeded literally (ADR-0013). Either way
  * peek_raw returns the seeded keys, not keys the user physically typed. Returns
  * true on success, false (leaving the engine reset) on invalid UTF-16 or
- * capacity overflow. */
+ * capacity overflow. Seeding starts from a reset, which also clears the
+ * preceding boundary: call vkey_engine_set_preceding_boundary() after seeding. */
 bool vkey_engine_seed_text_utf16(VKeyEngine *engine, const uint16_t *buf, size_t len);
 
 /* --- ABI v3: lexicon smart-restore -----------------------------------------
@@ -304,7 +305,8 @@ bool vkey_engine_set_user_dictionary(
  *   keys like 's' in "bans" to compose as Vietnamese ("bán") instead of staying literal.
  * - The engine automatically resets this boundary to 0 when the composition ends
  *   via vkey_engine_commit_utf16(), vkey_engine_reset(), or
- *   vkey_engine_clear_context().
+ *   vkey_engine_clear_context(), and vkey_engine_seed_text_utf16() starts from
+ *   that reset, so set the boundary after seeding a reopened token.
  * - Pass 0 to clear explicitly (e.g. when the caret moves away from the boundary
  *   before a new composition begins). */
 void vkey_engine_set_preceding_boundary(VKeyEngine *engine, uint32_t codepoint);
