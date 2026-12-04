@@ -303,11 +303,13 @@ static void OnMenuCommand(TrayMenuId id) {
             std::wstring aboutText = L"VKey Classic v" VKEY_VERSION_WSTR L"\n"
                                      L"Vietnamese Input Method Editor\n"
                                      L"Build: " + GetBuildVersion(__DATE__, __TIME__) + L"\n\n"
-                                     L"https://github.com/phatMT97/VKey\n\n";
+                                     L"https://github.com/phatMT97/VKey";
 #if defined(VKEY_USE_RUST_ENGINE)
-            aboutText += L"Bản Classic + Rust dành riêng cho kiểm thử; không phải artifact phát hành và không được SignPath ký.";
+            aboutText += L"\n\nBản Classic + Rust dành riêng cho kiểm thử; không phải artifact phát hành và không được SignPath ký.";
 #else
-            aboutText += L"VKey Classic v4.3 được ký số miễn phí bởi SignPath.io, chứng chỉ bởi SignPath Foundation.";
+            // Disabled while releases ship without Authenticode (SignPath signed v4.0–v4.2 only).
+            // Re-enable, with the correct version, once signing is back.
+            // aboutText += L"\n\nVKey Classic v4.3 được ký số miễn phí bởi SignPath.io, chứng chỉ bởi SignPath Foundation.";
 #endif
             MessageBoxW(nullptr, aboutText.c_str(), L"VKey", MB_ICONINFORMATION);
             break;
