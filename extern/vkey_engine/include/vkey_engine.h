@@ -292,17 +292,20 @@ bool vkey_engine_set_user_dictionary(
  * immediately preceding the caret mid-composition).
  *
  * For example, pass '.' when the active token immediately follows a dot boundary
- * without whitespace (e.g. "draw.io" or "schema.bans"). This disables Vietnamese
- * composition and spell correction for the entire token so identifier / domain
- * suffixes stay literal.
+ * without whitespace (e.g. "draw.io" or "TP.Hồ"). The boundary does not change
+ * composition: the token composes exactly as it would after a space
+ * ("TP.Hoof" -> "TP.Hồ"; a Telex suffix such as ".exe" is escaped by doubling
+ * the tone key, ".exxe"). A '.' boundary only disables commit-time spell
+ * correction for the token, so identifier / domain suffixes are not repaired
+ * into Vietnamese ("draw.io" is not corrected to "draw.oi").
  *
  * Host lifecycle contract:
  * - The host sets this boundary once before or when starting a new composition
  *   token based on the separator preceding the token start.
  * - The host MUST retain this boundary value throughout the entire composition
  *   of the token. Do NOT update or clear it per-caret as keystrokes are appended;
- *   clearing it mid-composition (e.g. after the first letter) causes subsequent
- *   keys like 's' in "bans" to compose as Vietnamese ("bán") instead of staying literal.
+ *   clearing it mid-composition (e.g. after the first letter) re-enables spell
+ *   correction for the token, so "draw.io" may commit as "draw.oi".
  * - The engine automatically resets this boundary to 0 when the composition ends
  *   via vkey_engine_commit_utf16(), vkey_engine_reset(), or
  *   vkey_engine_clear_context(), and vkey_engine_seed_text_utf16() starts from

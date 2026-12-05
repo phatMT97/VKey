@@ -47,8 +47,8 @@ public:
     /// composition (i.e. at the start of the current composing token/word, NOT
     /// immediately preceding the caret mid-composition).
     ///
-    /// For example, '.' protects identifier/domain suffixes like "draw.io" or "schema.bans"
-    /// by disabling Vietnamese composition and autocorrection for the entire token.
+    /// For example, '.' keeps spell correction off identifier/domain suffixes like
+    /// "draw.io" for the entire token. Composition is unaffected, so "TP.Hồ" still composes.
     /// The host must retain this boundary throughout the entire composition of the token.
     virtual void SetPrecedingBoundary(wchar_t boundary) { (void)boundary; }
 
