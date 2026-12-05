@@ -1214,6 +1214,53 @@ TEST(MacroCrossCommitDisplayTest, UndoMacroOrphanTailDoesNotExpandInsideSplitWor
     EXPECT_FALSE(f.Run().matched);
 }
 
+TEST(MacroCrossCommitDisplayTest, CompositionAfterSeparatorMatchesOnItsOwn) {
+    struct Case {
+        const wchar_t* committed;
+        const wchar_t* raw;
+        const wchar_t* comp;
+        const wchar_t* key;
+    };
+    const Case cases[] = {
+        {L"tp ", L"tp bbh", L"bbh", L"bbh"},
+        {L"Nội-", L"Nooij-tphcm", L"tphcm", L"tphcm"},
+        {L"và/", L"vaf/bbh", L"bbh", L"bbh"},
+    };
+    for (const auto& c : cases) {
+        PlanFixture f;
+        f.table[L"tp hcm"] = L"Thành phố Hồ Chí Minh";
+        f.table[c.key] = L"bún bò Huế";
+        f.raw = c.raw;
+        f.prevComp = c.comp;
+        f.crossCommit = true;
+        f.committedMacroText = c.committed;
+        f.trigger = L' ';
+
+        const auto plan = f.Run();
+        ASSERT_TRUE(plan.matched) << c.raw;
+        EXPECT_EQ(plan.shortcut, c.comp) << c.raw;
+        EXPECT_EQ(plan.bsCount, std::wstring(c.comp).size()) << c.raw;
+        EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText),
+                  c.comp) << c.raw;
+    }
+}
+
+TEST(MacroCrossCommitDisplayTest, SplitWordStillMatchesCombinedKey) {
+    PlanFixture f;
+    f.table[L"kê"] = L"kê khai";
+    f.table[L"ê"] = L"ếch";
+    f.raw = L"kee";
+    f.prevComp = L"ê";
+    f.crossCommit = true;
+    f.committedMacroText = L"k";
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.shortcut, L"kê");
+    EXPECT_EQ(plan.bsCount, 2u);
+}
+
 TEST(MacroCrossCommitDisplayTest, MultiWordCrossCommitWithComposedTailUsesDisplayCountsAndDocText) {
     // Multi-word macro "đây chào" / "ddaay chaof": both first word and tail underwent Telex compression.
     PlanFixture f;

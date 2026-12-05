@@ -167,27 +167,36 @@ TEST(FocusResetCompositionDecisionTest, DoesNotResetWhenTargetIsUnchanged) {
 
 TEST(SpuriousBackgroundFocusEventTest, IdentifiesSpuriousBackgroundTrigger) {
     // FastStone timer trigger 0x9999 fires, foreground is 0x1000, target 0x1000
-    // Previously dispatched: hwnd 0x1000, target 0x1000
+    // Last applied by the hook: hwnd 0x1000, target 0x1000
     EXPECT_TRUE(IsSpuriousBackgroundFocusEvent(
         0x9999, /*classifiedHwnd=*/0x1000, /*currentTarget=*/0x1000,
-        /*lastDispatchedHwnd=*/0x1000, /*lastDispatchedTarget=*/0x1000));
+        /*lastAppliedHwnd=*/0x1000, /*lastAppliedTarget=*/0x1000));
 
     // Stale trigger with child target unchanged
     EXPECT_TRUE(IsSpuriousBackgroundFocusEvent(
         0x9999, /*classifiedHwnd=*/0x1000, /*currentTarget=*/0xAAA,
-        /*lastDispatchedHwnd=*/0x1000, /*lastDispatchedTarget=*/0xAAA));
+        /*lastAppliedHwnd=*/0x1000, /*lastAppliedTarget=*/0xAAA));
 }
 
 TEST(SpuriousBackgroundFocusEventTest, DoesNotDropWhenTargetActuallyChanged) {
     // Trigger is different, but child control actually changed (0xAAA -> 0xBBB)
     EXPECT_FALSE(IsSpuriousBackgroundFocusEvent(
         0x9999, /*classifiedHwnd=*/0x1000, /*currentTarget=*/0xBBB,
-        /*lastDispatchedHwnd=*/0x1000, /*lastDispatchedTarget=*/0xAAA));
+        /*lastAppliedHwnd=*/0x1000, /*lastAppliedTarget=*/0xAAA));
 
     // Trigger is different, and top-level actually changed (0x1000 -> 0x2000)
     EXPECT_FALSE(IsSpuriousBackgroundFocusEvent(
         0x9999, /*classifiedHwnd=*/0x2000, /*currentTarget=*/0x2000,
-        /*lastDispatchedHwnd=*/0x1000, /*lastDispatchedTarget=*/0x1000));
+        /*lastAppliedHwnd=*/0x1000, /*lastAppliedTarget=*/0x1000));
+}
+
+TEST(SpuriousBackgroundFocusEventTest, DoesNotDropWhileNewTargetIsNotYetApplied) {
+    // A switch to 0x2000 was posted but dropped as stale (or deferred mid-word),
+    // so the hook still has 0x1000 applied. A background event that now
+    // classifies to 0x2000 is the only thing left to deliver it.
+    EXPECT_FALSE(IsSpuriousBackgroundFocusEvent(
+        0x9999, /*classifiedHwnd=*/0x2000, /*currentTarget=*/0x2000,
+        /*lastAppliedHwnd=*/0x1000, /*lastAppliedTarget=*/0x1000));
 }
 
 TEST(SpuriousBackgroundFocusEventTest, DoesNotDropDirectFocusOrNullTrigger) {

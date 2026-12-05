@@ -89,18 +89,19 @@ DecideFocusApply(const FocusApplyInputs& in) noexcept {
 
 /// Pure decision for Tier 2 (Issue #273): filters out redundant background WinEvents.
 /// When an event trigger comes from a helper/tool window (triggerHwnd != activeHwnd)
-/// but the foreground window and effective focused control have not changed,
-/// the event is a spurious background update (e.g. FastStone Capture timer UI).
+/// but the foreground window and effective focused control match what the hook
+/// last applied, the event is a spurious background update (e.g. FastStone
+/// Capture timer UI).
 [[nodiscard]] constexpr bool IsSpuriousBackgroundFocusEvent(
         std::uintptr_t triggerHwndOpaque,
         std::uintptr_t classifiedHwndOpaque,
         std::uintptr_t currentTargetOpaque,
-        std::uintptr_t lastDispatchedHwndOpaque,
-        std::uintptr_t lastDispatchedTargetOpaque) noexcept {
+        std::uintptr_t lastAppliedHwndOpaque,
+        std::uintptr_t lastAppliedTargetOpaque) noexcept {
     return (triggerHwndOpaque != 0) &&
            (triggerHwndOpaque != classifiedHwndOpaque) &&
-           (classifiedHwndOpaque == lastDispatchedHwndOpaque) &&
-           (currentTargetOpaque == lastDispatchedTargetOpaque);
+           (classifiedHwndOpaque == lastAppliedHwndOpaque) &&
+           (currentTargetOpaque == lastAppliedTargetOpaque);
 }
 
 }  // namespace NextKey

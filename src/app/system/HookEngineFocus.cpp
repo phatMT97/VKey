@@ -213,6 +213,12 @@ void HookEngine::ApplyFocusOnHookThread(std::shared_ptr<const FocusClassificatio
     VKEY_ASSERT_HOOK_THREAD();
     if (!cls || !cls->hwndOpaque) return;
 
+    // Same target formula as OnFocusChangedSyncOnWorker's spurious filter.
+    appliedFocusHwnd_.store(cls->hwndOpaque, std::memory_order_relaxed);
+    appliedFocusTarget_.store(
+        cls->focusedChildHwndOpaque != 0 ? cls->focusedChildHwndOpaque : cls->hwndOpaque,
+        std::memory_order_relaxed);
+
     const auto cfg = config_.load(std::memory_order_acquire);
 
     HWND activeHwnd = reinterpret_cast<HWND>(cls->hwndOpaque);

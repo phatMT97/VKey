@@ -43,6 +43,7 @@
 #include <Windows.h>
 #include <ole2.h>
 #include <timeapi.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <exception>
@@ -84,6 +85,23 @@ void OnMenuCommand(TrayMenuId id);
 // Settings window helpers — search by title (subprocess may or may not be open)
 static HWND GetSettingsHwnd() noexcept {
     return FindWindowW(nullptr, L"VKey Settings");
+}
+// Settings persists to TOML only on a 30 s deferred timer or in its WM_CLOSE
+// handler, so it must close itself before TerminateAllSubprocesses() kills it.
+static void CloseSettingsAndFlush() noexcept {
+    HWND h = GetSettingsHwnd();
+    if (!h) return;
+    // The lookup is by title only; never close a foreign window that happens
+    // to share it.
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    const auto& children = GetChildProcessHandles();
+    const bool ours = std::any_of(children.begin(), children.end(),
+        [pid](HANDLE child) { return child && GetProcessId(child) == pid; });
+    if (!ours) return;
+    // The handler ends in ExitProcess, so a failed return is expected.
+    (void)SendMessageTimeoutW(h, WM_CLOSE, 0, 0, SMTO_NORMAL | SMTO_ABORTIFHUNG,
+                              2000, nullptr);
 }
 static void NotifySettingsMode(bool vietnamese) noexcept {
     if (HWND h = GetSettingsHwnd()) {
@@ -717,7 +735,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         DispatchMessageW(&msg);
     }
 
-    // Cleanup
+    // Cleanup — every exit path (tray Exit/Restart, update handover,
+    // spell-check-level restart, external WM_CLOSE) converges here.
+    CloseSettingsAndFlush();
     TerminateAllSubprocesses();
     // Sprint 1 D9: stop the worker before HookEngine — handler captures
     // g_hookEngine, so the worker thread must finish any in-flight
@@ -901,6 +921,7 @@ void OnMenuCommand(TrayMenuId id) {
         case TrayMenuId::Restart:
             if (RestartApp()) {
                 ShutdownLexiconWireMapping(g_wireManager);
+                CloseSettingsAndFlush();
                 TerminateAllSubprocesses();
                 g_watchdog.SignalGracefulShutdown();
                 g_running.store(false, std::memory_order_relaxed);
@@ -910,6 +931,7 @@ void OnMenuCommand(TrayMenuId id) {
 
         case TrayMenuId::Exit:
             ShutdownLexiconWireMapping(g_wireManager);
+            CloseSettingsAndFlush();
             TerminateAllSubprocesses();
             // Tell watchdog this is a user-initiated quit — skip respawn.
             g_watchdog.SignalGracefulShutdown();

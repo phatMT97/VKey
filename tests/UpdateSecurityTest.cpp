@@ -36,6 +36,22 @@ TEST(EscapePowerShellSingleQuoteTest, ConsecutiveQuotes) {
     EXPECT_EQ(EscapePowerShellSingleQuote(L"a''b"), L"a''''b");
 }
 
+TEST(EscapePowerShellSingleQuoteTest, TypographicQuotesAreDoubled) {
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"a\u2018b"), L"a\u2018\u2018b");
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"a\u2019b"), L"a\u2019\u2019b");
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"a\u201Ab"), L"a\u201A\u201Ab");
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"a\u201Bb"), L"a\u201B\u201Bb");
+}
+
+TEST(EscapePowerShellSingleQuoteTest, InstallPathWithTypographicApostrophe) {
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"D:\\Phat\u2019s tools\\VKey.exe"),
+              L"D:\\Phat\u2019\u2019s tools\\VKey.exe");
+}
+
+TEST(EscapePowerShellSingleQuoteTest, MixedAsciiAndTypographicQuotes) {
+    EXPECT_EQ(EscapePowerShellSingleQuote(L"'x\u2019"), L"''x\u2019\u2019");
+}
+
 // ── SEC-003: URL domain validation (wide) ──────────────────────────────────
 
 TEST(IsAllowedDownloadUrlWideTest, GitHubReleasesUrl) {

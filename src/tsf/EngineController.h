@@ -289,6 +289,7 @@ private:
     [[nodiscard]] bool TryAttachUserDictionary();
 #endif
     void ClearMacroTrackingAfterCommit() noexcept;
+    void EnterMacroCrossCommit(wchar_t boundary);
     void ConsumeRevivedMacroPrefix(std::wstring_view word) noexcept;
     [[nodiscard]] bool IsMacroTrackingEnabled() const noexcept;
     [[nodiscard]] bool ReplacePrecedingText(ITfContext* pContext,
@@ -379,6 +380,7 @@ private:
     // Pending Backspace revive — set by PrepareBackspaceRevive (called from OnTestKeyDown),
     // consumed by HandleKey(VK_BACK). CComPtr auto-manages ref count.
     std::wstring pendingReviveWord_;
+    wchar_t pendingReviveBoundary_ = L'\0';
     CComPtr<ITfRange> pendingReviveRange_;
 
     // Commit-undo cache for ESC restore-raw post-BS (design 2026-05-17).

@@ -33,8 +33,11 @@ std::wstring EscapePowerShellSingleQuote(const std::wstring& input) noexcept {
         result.reserve(input.size() + 8);
         for (wchar_t ch : input) {
             result += ch;
-            if (ch == L'\'') {
-                result += L'\'';  // Double the single quote: ' -> ''
+            // PowerShell also accepts the typographic single quotes as
+            // delimiters; each is escaped by doubling, like the ASCII one.
+            if (ch == L'\'' || ch == L'\u2018' || ch == L'\u2019' ||
+                ch == L'\u201A' || ch == L'\u201B') {
+                result += ch;
             }
         }
         return result;

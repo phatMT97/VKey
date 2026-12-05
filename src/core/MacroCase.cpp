@@ -17,6 +17,14 @@ namespace {
     return s;
 }
 
+// Non-ASCII characters count as letters: every Vietnamese letter is above 0x7F.
+[[nodiscard]] constexpr bool IsMacroSeparator(wchar_t c) noexcept {
+    if (c >= 0x80) return false;
+    const bool alnum = (c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'z')
+        || (c >= L'A' && c <= L'Z');
+    return !alnum;
+}
+
 [[nodiscard]] bool HasUpper(std::wstring_view s, const CaseMapper& mapper) {
     for (wchar_t c : s) {
         wchar_t lower = c;
@@ -251,7 +259,17 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
                 if (!plan.isPartOfMacro) typed = displayBuffer;
             }
         }
-    } else if (it == in.macroTable.end() && !in.previousComposition.empty()) {
+    }
+    // The combined-only rule above guards split words ("k" + "ê"). After a
+    // separator ("tp ", "và/") the composition is a word of its own and may
+    // match by itself, replacing only the composition.
+    const bool committedEndsAtSeparator = in.macroCrossCommit
+        && !in.committedMacroText.empty()
+        && IsMacroSeparator(in.committedMacroText.back());
+    const bool tryCompositionAlone = !in.previousComposition.empty()
+        && (!in.macroCrossCommit || in.committedMacroText.empty()
+            || committedEndsAtSeparator);
+    if (it == in.macroTable.end() && tryCompositionAlone) {
         if (in.triggerChar > L' ') {
             compWithTrigger = in.previousComposition + in.triggerChar;
             it = lookup(compWithTrigger);
@@ -266,6 +284,9 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
             if (it != in.macroTable.end()) matchedViaComposition = true;
         }
         if (!plan.isPartOfMacro) typed = in.previousComposition;
+        if (it != in.macroTable.end() && committedEndsAtSeparator) {
+            plan.replacesCompositionOnly = true;
+        }
     }
     if (it == in.macroTable.end()) return plan;   // matched: false
     plan.matched = true;
@@ -283,7 +304,9 @@ MacroPlan Plan(const PlanInputs& in, const CaseMapper& mapper) {
     const std::size_t committedBs =
         (in.committedMacroBsCount > 0) ? in.committedMacroBsCount : in.committedMacroText.size();
 
-    if (in.macroCrossCommit && !in.committedMacroText.empty()) {
+    if (plan.replacesCompositionOnly) {
+        plan.bsCount = compBsCount();
+    } else if (in.macroCrossCommit && !in.committedMacroText.empty()) {
         plan.bsCount = committedBs + compBsCount();
     } else if (matchedViaComposition) {
         plan.bsCount = compBsCount();
@@ -319,7 +342,7 @@ std::wstring ReplacementDocumentText(
     const MacroPlan& plan, std::wstring_view previousComposition,
     bool macroCrossCommit, wchar_t triggerChar,
     std::wstring_view committedMacroText) {
-    if (!macroCrossCommit && !previousComposition.empty()) {
+    if ((plan.replacesCompositionOnly || !macroCrossCommit) && !previousComposition.empty()) {
         return std::wstring(previousComposition);
     }
     if (macroCrossCommit && !committedMacroText.empty()) {

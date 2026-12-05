@@ -55,6 +55,7 @@ struct MacroPlan {
     std::wstring expansion;             // post auto-caps; \n escapes still literal
     bool useClipboard{false};
     std::wstring shortcut;              // Matched shortcut that was replaced (for undo)
+    bool replacesCompositionOnly{false}; // Cross-commit prefix ended at a separator and stays
 };
 
 /// Decide what (if anything) to expand. Pure function: no I/O, no globals.

@@ -252,8 +252,8 @@ bool HookEngine::Start(HINSTANCE hInstance, const TypingConfig& config,
     autoCapState_ = AutoCapState::Idle;
     lastAppliedHwnd_ = 0;
     lastAppliedEffectiveFocusHwnd_ = 0;
-    lastDispatchedHwnd_ = 0;
-    lastDispatchedTargetHwnd_ = 0;
+    appliedFocusHwnd_.store(0, std::memory_order_relaxed);
+    appliedFocusTarget_.store(0, std::memory_order_relaxed);
 #ifdef VKEY_USE_RUST_ENGINE
     if (config.spellSuggestEnabled) {
         auto loaded = RustInputEngine::LoadUserDictionary(ConfigManager::GetConfigPath());
@@ -476,8 +476,8 @@ void HookEngine::Stop() {
     focus_.ResetLayoutState();
     lastAppliedHwnd_ = 0;
     lastAppliedEffectiveFocusHwnd_ = 0;
-    lastDispatchedHwnd_ = 0;
-    lastDispatchedTargetHwnd_ = 0;
+    appliedFocusHwnd_.store(0, std::memory_order_relaxed);
+    appliedFocusTarget_.store(0, std::memory_order_relaxed);
     NEXTKEY_LOG(L"HookEngine stopped");
 }
 
@@ -2593,6 +2593,7 @@ bool HookEngine::CommitComposition(CommitMode mode,
     // escRawHistory_ (see TelexEngineTest.EscRestoreRaw_PeekRawClearedByCommit).
     // Snapshot lives in CommitEntry.rawInput for post-BS ESC restore.
     std::wstring rawSnapshot = engine_->PeekRaw();
+    const wchar_t precedingBoundary = engine_->PrecedingBoundary();
     // Uncorrected commit == the engine's rendered text; Commit() clears it.
     std::wstring rendered = (mode != CommitMode::Normal) ? engine_->Peek() : std::wstring{};
 
@@ -2641,6 +2642,7 @@ bool HookEngine::CommitComposition(CommitMode mode,
         entry.rawInput = std::move(rawSnapshot);
         entry.widths = previousEncodedWidths_;
         entry.extraLeadingTriggers = commitState_.LeadingTriggersForCurrentWord();
+        entry.precedingBoundary = precedingBoundary;
         commitState_.SetLeadingTriggersForCurrentWord(0);
         commitState_.PushEntry(std::move(entry));
         // PushEntry evicts oldest entry when at capacity — no manual cap needed.
@@ -3360,14 +3362,12 @@ void HookEngine::OnFocusChangedSyncOnWorker(
         reinterpret_cast<std::uintptr_t>(request.triggerHwnd);
     if (IsSpuriousBackgroundFocusEvent(
             triggerHwndOpaque, classified.hwndOpaque, currentTarget,
-            lastDispatchedHwnd_, lastDispatchedTargetHwnd_)) {
+            appliedFocusHwnd_.load(std::memory_order_relaxed),
+            appliedFocusTarget_.load(std::memory_order_relaxed))) {
         HOOK_LOG(L"  Worker: drop spurious focus event from %p (target %p unchanged)",
                  request.triggerHwnd, reinterpret_cast<HWND>(currentTarget));
         return;
     }
-
-    lastDispatchedHwnd_ = classified.hwndOpaque;
-    lastDispatchedTargetHwnd_ = currentTarget;
 
     OutputDispatcher::PrepareFocusOutput(classified);
 
@@ -4548,11 +4548,16 @@ void HookEngine::ReplayPhysicalKeyEvent(const QueuedPhysicalKey& key) noexcept {
     }
 
     // Main key event (down or up, exactly matching key.isDown)
-    INPUT mainEvent = Output::Internal::MakeKeyEvent(
-        static_cast<WORD>(key.vkCode),
-        /*keyup=*/!key.isDown,
-        static_cast<WORD>(key.scanCode));
-    if ((key.flags & LLKHF_EXTENDED) != 0) {
+    // An injected VK_PACKET carries its character in scanCode; replaying it as
+    // a plain VK_PACKET key event would drop the character.
+    INPUT mainEvent = (key.vkCode == VK_PACKET)
+        ? Output::Internal::MakeUnicodeEvent(
+              static_cast<WCHAR>(key.scanCode), /*keyup=*/!key.isDown)
+        : Output::Internal::MakeKeyEvent(
+              static_cast<WORD>(key.vkCode),
+              /*keyup=*/!key.isDown,
+              static_cast<WORD>(key.scanCode));
+    if (key.vkCode != VK_PACKET && (key.flags & LLKHF_EXTENDED) != 0) {
         mainEvent.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
     }
     buf[cursor++] = mainEvent;

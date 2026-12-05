@@ -175,6 +175,7 @@ EngineController::~EngineController() {
 void EngineController::ClearPendingRevive() {
     pendingReviveRange_.Release();
     pendingReviveWord_.clear();
+    pendingReviveBoundary_ = L'\0';
 }
 
 bool EngineController::PrepareBackspaceRevive(ITfContext* pContext) {
@@ -199,6 +200,7 @@ bool EngineController::PrepareBackspaceRevive(ITfContext* pContext) {
     CComPtr<ITfRange> pRange;
     if (SUCCEEDED(hr) && SUCCEEDED(hrSession) && pSession->Found()) {
         word = pSession->Word();
+        pendingReviveBoundary_ = pSession->Boundary();
         pRange.Attach(pSession->DetachRange());  // ownership transfer, no extra AddRef
     }
     pSession->Release();
@@ -501,6 +503,10 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
         // composition covering the cached range, then apply backspace.
         if (HasPendingRevive()) {
             if (IsMacroTrackingEnabled()) {
+                // This branch pops the raw buffer itself instead of going
+                // through TrackMacroBackspace(), which normally lifts the
+                // post-undo suppression.
+                macroUndoSuppressed_ = false;
                 ConsumeRevivedMacroPrefix(pendingReviveWord_);
                 const std::wstring raw = MatchingRawForCommittedWord(pendingReviveWord_);
                 const std::wstring_view word = !raw.empty() ? raw : pendingReviveWord_;
@@ -514,7 +520,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
             auto* pSession = new ReviveCompositionEditSession(
                 pContext, &compositionMgr_, engine_.get(),
                 pendingReviveWord_, pendingReviveRange_,
-                MatchingRawForCommittedWord(pendingReviveWord_));
+                MatchingRawForCommittedWord(pendingReviveWord_), pendingReviveBoundary_);
             RequestEditSession(pContext, pSession);
             pSession->Release();
             ClearPendingRevive();
@@ -563,6 +569,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
             pContext->RequestEditSession(clientId_, pInspect, TF_ES_SYNC | TF_ES_READ, &hrSession);
 
             std::wstring word = pInspect->Word();
+            const wchar_t wordBoundary = pInspect->Boundary();
             CComPtr<ITfRange> wordRange;
             wordRange.Attach(pInspect->DetachWordRange());
             bool shouldAutoCap = pInspect->ShouldAutoCap();
@@ -586,7 +593,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
                     // "Tẻ" under the Rust engine instead of escaping to "TeR").
                     auto* pRevive = new ReviveAndTypeEditSession(
                         pContext, &compositionMgr_, engine_.get(), word, wordRange, ch, upper,
-                        MatchingRawForCommittedWord(word));
+                        MatchingRawForCommittedWord(word), wordBoundary);
                     RequestEditSession(pContext, pRevive);
                     // A refused revive (host wouldn't compose over committed text,
                     // or TF_ES_SYNC was denied) leaves the document untouched, so
@@ -879,6 +886,19 @@ void EngineController::ConsumeRevivedMacroPrefix(std::wstring_view word) noexcep
     }
 }
 
+void EngineController::EnterMacroCrossCommit(wchar_t boundary) {
+    if (!engine_ || engine_->Count() == 0) {
+        // English mode commits no words into committedMacroText_, so on the
+        // first boundary the segment typed so far exists only in the raw buffer.
+        if (!vietnameseMode_ && !macroCrossCommit_) {
+            committedMacroText_ = rawMacroBuffer_;
+        } else {
+            committedMacroText_ += boundary;
+        }
+    }
+    macroCrossCommit_ = true;
+}
+
 void EngineController::TrackMacroCharacter(wchar_t ch) {
     if (!IsMacroTrackingEnabled() || ch == 0) return;
 
@@ -1032,10 +1052,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
             rawMacroBuffer_.pop_back();
             if (keep) {
                 rawMacroBuffer_ += L' ';
-                macroCrossCommit_ = true;
-                if (!engine_ || engine_->Count() == 0) {
-                    committedMacroText_ += L' ';
-                }
+                EnterMacroCrossCommit(L' ');
                 return MacroResult::NoMatch;
             }
         }
@@ -1080,19 +1097,15 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
             rawMacroBuffer_.pop_back();
             if (keep) {
                 rawMacroBuffer_ += L' ';
-                macroCrossCommit_ = true;
-                if (!engine_ || engine_->Count() == 0) {
-                    committedMacroText_ += L' ';
-                }
+                EnterMacroCrossCommit(L' ');
                 return MacroResult::NoMatch;
             }
-        } else if (triggerChar > L' '
+        } else if (haveTrackedCandidate && triggerChar > L' '
                    && !(IsEngineDigitKey(vkCode) && engine_ && engine_->Count() > 0)) {
             // A later boundary can still match a punctuation-containing key.
-            macroCrossCommit_ = true;
-            if (!engine_ || engine_->Count() == 0) {
-                committedMacroText_ += triggerChar;
-            }
+            // With nothing tracked there is no candidate to extend: entering
+            // cross-commit would make the next shortcut erase this punctuation.
+            EnterMacroCrossCommit(triggerChar);
             return MacroResult::NoMatch;
         }
 

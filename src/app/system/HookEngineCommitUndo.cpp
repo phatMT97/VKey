@@ -507,6 +507,9 @@ bool HookEngine::ReplayCommittedChars(bool preferVisibleText) {
         HOOK_LOG(L"  ReplayCommittedChars: seeded committed visible text '%s'",
                  entry.text.c_str());
     }
+    // Keeps a revived "draw.io" tail under the engine's dotted-token
+    // correction gate, as on first-pass typing.
+    engine_->SetPrecedingBoundary(entry.precedingBoundary);
 
     // A corrected commit becomes literal visible history so reopening it again
     // cannot resurrect the stale physical typo.

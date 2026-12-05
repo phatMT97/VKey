@@ -418,6 +418,9 @@ HRESULT KeyEventSink::OnTestKeyDownImpl(ITfContext* pContext, WPARAM wParam, LPA
                     static_cast<UINT>(wParam));
             pEngineController_->Commit(pContext);
         }
+        // A chord can move the caret (Ctrl+Home, Ctrl+arrows), so the next
+        // word must not inherit the sentence context — as in Hook mode.
+        pEngineController_->ClearContext();
         pEngineController_->SetPrecedingBoundary(L'\0');
         *pfEaten = FALSE;
         return S_OK;
@@ -752,6 +755,9 @@ HRESULT KeyEventSink::OnKeyDownImpl(ITfContext* pContext, WPARAM wParam, LPARAM 
                     static_cast<UINT>(wParam));
             pEngineController_->Commit(pContext);
         }
+        // A chord can move the caret (Ctrl+Home, Ctrl+arrows), so the next
+        // word must not inherit the sentence context — as in Hook mode.
+        pEngineController_->ClearContext();
         pEngineController_->SetPrecedingBoundary(L'\0');
         *pfEaten = FALSE;
         return S_OK;

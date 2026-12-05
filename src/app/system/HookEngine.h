@@ -731,10 +731,14 @@ private:
     // of every 200 ms retry (see design §5).
     bool lastFlushFailed_ = false;
 
-    // Worker-thread owned: tracks dispatched focus target to drop spurious
-    // WinEvents from background tool windows whose target hasn't changed (#273).
-    std::uintptr_t lastDispatchedHwnd_{0};
-    std::uintptr_t lastDispatchedTargetHwnd_{0};
+    // Written by the hook thread when it applies a focus classification, read
+    // by the worker to drop spurious WinEvents from background tool windows
+    // (#273). Recording what was *applied* rather than what was posted matters:
+    // a posted request can still be dropped as stale or deferred, and the
+    // filter must not then suppress the event that would have recovered it.
+    // A torn pair only costs one redundant post.
+    std::atomic<std::uintptr_t> appliedFocusHwnd_{0};
+    std::atomic<std::uintptr_t> appliedFocusTarget_{0};
 
     // Smart-switch off→on cross-thread handoff. ReloadFromToml runs on the
     // worker thread; it can't mutate appModeMap_ directly (hook-thread-owned).

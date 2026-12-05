@@ -52,6 +52,9 @@ public:
             ///< Extra trigger chars typed between previous commit and this
             ///< word's body — must be backspaced before this entry's commit
             ///< trigger can be primed during multi-word undo.
+        wchar_t              precedingBoundary = L'\0';
+            ///< Engine boundary before this word (e.g. '.'); reviving resets
+            ///< the engine, which drops it, so it is re-applied after restore.
     };
 
     /// Backspace marker in inputHistory_ — flags a BS keystroke for replay

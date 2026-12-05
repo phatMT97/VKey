@@ -235,6 +235,14 @@ private:
 /// Read-only edit session: find the Vietnamese word immediately before the caret.
 /// Walks backward over up to MAX_CHARS chars, counting consecutive Vietnamese letters.
 /// On success, DetachRange() transfers ownership of the word range to the caller.
+/// The engine boundary a revived word needs: '.' when the word is glued to a
+/// period ("draw.io"), so its correction gate survives the reseed. `buf[0..len)`
+/// ends with the `wordLen`-char word.
+[[nodiscard]] inline wchar_t RevivedWordBoundary(const WCHAR* buf, LONG len,
+                                                 LONG wordLen) noexcept {
+    return (len > wordLen && buf[len - wordLen - 1] == L'.') ? L'.' : L'\0';
+}
+
 class ReadPrecedingWordEditSession : public EditSession {
 public:
     explicit ReadPrecedingWordEditSession(ITfContext* pContext)
@@ -293,6 +301,7 @@ public:
         }
 
         word_.assign(&buf[retrieved - wordlen], wordlen);
+        boundary_ = RevivedWordBoundary(buf, static_cast<LONG>(retrieved), wordlen);
         pRange_ = pSelRange;  // CComPtr assignment — AddRefs for the member.
         TSF_LOG(L"ReadPrecedingWord: found '%ls' len=%ld", word_.c_str(), wordlen);
         return S_OK;
@@ -300,12 +309,14 @@ public:
 
     [[nodiscard]] bool Found() const noexcept { return pRange_ != nullptr; }
     [[nodiscard]] const std::wstring& Word() const noexcept { return word_; }
+    [[nodiscard]] wchar_t Boundary() const noexcept { return boundary_; }
 
     /// Transfer ownership of the range to the caller. Returns nullptr if no word found.
     ITfRange* DetachRange() noexcept { return pRange_.Detach(); }
 
 private:
     std::wstring word_;
+    wchar_t boundary_ = L'\0';
     CComPtr<ITfRange> pRange_;
 };
 
@@ -373,6 +384,7 @@ public:
 
         if (wordLen > 0) {
             word_.assign(&buf[len - wordLen], wordLen);
+            boundary_ = RevivedWordBoundary(buf, static_cast<LONG>(len), wordLen);
             CComPtr<ITfRange> pWordRange;
             if (SUCCEEDED(pSelRange->Clone(&pWordRange)) && pWordRange) {
                 LONG shifted2 = 0;
@@ -395,12 +407,14 @@ public:
     }
 
     [[nodiscard]] const std::wstring& Word() const noexcept { return word_; }
+    [[nodiscard]] wchar_t Boundary() const noexcept { return boundary_; }
     [[nodiscard]] ITfRange* DetachWordRange() noexcept { return wordRange_.Detach(); }
     [[nodiscard]] bool ShouldAutoCap() const noexcept { return shouldAutoCap_; }
     [[nodiscard]] bool AtDocStart() const noexcept { return atDocStart_; }
 
 private:
     std::wstring word_;
+    wchar_t boundary_ = L'\0';
     CComPtr<ITfRange> wordRange_;
     bool shouldAutoCap_ = false;
     bool atDocStart_ = false;
@@ -435,12 +449,15 @@ private:
 constexpr DWORD kReviveSetTextFlags = 0;
 
 inline bool SeedRevivedWord(IInputEngine* engine, const std::wstring& word,
-                            const std::wstring& rawInput) {
+                            const std::wstring& rawInput, wchar_t boundary) {
     if (engine == nullptr) return false;
-    return RestoreCommittedText(
+    const bool seeded = RestoreCommittedText(
                *engine, word, [&rawInput](IInputEngine& replayEngine) {
                    for (const wchar_t c : rawInput) replayEngine.PushChar(c);
                }) != CommittedTextRestoreResult::Failed;
+    // Seeding starts from a reset, which drops the boundary.
+    if (seeded) engine->SetPrecedingBoundary(boundary);
+    return seeded;
 }
 
 /// Revive-composition edit session: starts a composition over an existing range that
@@ -456,9 +473,10 @@ class ReviveCompositionEditSession : public EditSession {
 public:
     ReviveCompositionEditSession(ITfContext* pContext, CompositionManager* pMgr,
                                  IInputEngine* pEngine, const std::wstring& word,
-                                 ITfRange* pRange, const std::wstring& rawInput = std::wstring{})
+                                 ITfRange* pRange, const std::wstring& rawInput,
+                                 wchar_t boundary)
         : EditSession(pContext), pMgr_(pMgr), pEngine_(pEngine), word_(word),
-          pRange_(pRange), rawInput_(rawInput) {  // CComPtr assignment AddRefs automatically
+          pRange_(pRange), rawInput_(rawInput), boundary_(boundary) {  // CComPtr assignment AddRefs automatically
     }
 
     IFACEMETHODIMP DoEditSession(TfEditCookie ec) override {
@@ -468,7 +486,7 @@ public:
         if (word_.empty()) return E_FAIL;
 
         // Seed engine_ fresh (English gate already passed upstream via a temp engine).
-        if (!SeedRevivedWord(pEngine_, word_, rawInput_)) {
+        if (!SeedRevivedWord(pEngine_, word_, rawInput_, boundary_)) {
             TSF_LOG(L"ReviveCompositionEditSession: seeding failed on '%ls'",
                     word_.c_str());
             return E_FAIL;
@@ -511,6 +529,7 @@ private:
     std::wstring word_;
     CComPtr<ITfRange> pRange_;
     std::wstring rawInput_;
+    wchar_t boundary_;
 };
 
 /// Revive-and-type edit session: user typed a character while engine was empty
@@ -538,9 +557,10 @@ public:
     ReviveAndTypeEditSession(ITfContext* pContext, CompositionManager* pMgr,
                              IInputEngine* pEngine, const std::wstring& word,
                              ITfRange* pRange, wchar_t ch, bool uppercase,
-                             const std::wstring& rawInput = std::wstring{})
+                             const std::wstring& rawInput, wchar_t boundary)
         : EditSession(pContext), pMgr_(pMgr), pEngine_(pEngine),
-          word_(word), pRange_(pRange), ch_(ch), uppercase_(uppercase), rawInput_(rawInput) {
+          word_(word), pRange_(pRange), ch_(ch), uppercase_(uppercase), rawInput_(rawInput),
+          boundary_(boundary) {
     }
 
     IFACEMETHODIMP DoEditSession(TfEditCookie ec) override {
@@ -549,7 +569,7 @@ public:
             return E_FAIL;
         }
 
-        if (!SeedRevivedWord(pEngine_, word_, rawInput_)) {
+        if (!SeedRevivedWord(pEngine_, word_, rawInput_, boundary_)) {
             TSF_LOG(L"ReviveAndTypeEditSession: seeding failed on '%ls'",
                     word_.c_str());
             pEngine_->Reset();
@@ -594,6 +614,7 @@ private:
     wchar_t ch_;
     bool uppercase_;
     std::wstring rawInput_;
+    wchar_t boundary_;
     bool revived_ = false;
 };
 
