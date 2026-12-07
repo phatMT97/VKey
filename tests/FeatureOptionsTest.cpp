@@ -254,8 +254,8 @@ TEST(SettingMetadata, StartupDelayMetadata) {
     EXPECT_EQ(setting->column, 0);
     ASSERT_NE(setting->itemsVi, nullptr);
     ASSERT_NE(setting->itemsEn, nullptr);
-    EXPECT_STREQ(setting->itemsVi[0], L"Không trễ (0s)");
-    EXPECT_STREQ(setting->itemsEn[0], L"No delay (0s)");
+    EXPECT_STREQ(setting->itemsVi[0], L"0 giây");
+    EXPECT_STREQ(setting->itemsEn[0], L"0 seconds");
 
     // Verify item count matches kStartupDelayValues count
     size_t viCount = 0;

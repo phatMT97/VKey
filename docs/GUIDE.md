@@ -23,6 +23,7 @@
    - [🔁 13. Tự khởi động lại (Watchdog)](#watchdog)
    - [🔄 14. Công cụ chuyển mã nhanh](#convert-tool)
    - [⏱️ 15. Trì hoãn khởi động & Khởi động lại](#startup-delay-restart)
+   - [🎨 16. Icon & màu giao diện](#ui-colors)
 3. [🛡️ Cảnh báo bảo mật & Debug Log](#security-warning)
 
 ---
@@ -73,7 +74,7 @@ Bạn xem lại và xoá bất cứ lúc nào trong bảng Cấu hình từng �
 **A.** Có! Khi bạn bật tùy chọn **Tự tắt khi bàn phím CJK**, VKey sẽ tự động phát hiện khi bạn chuyển đổi sang các layout bàn phím Trung - Nhật - Hàn để tắt gõ tiếng Việt. Khi bạn đổi về layout US, VKey sẽ tự động kích hoạt lại chế độ tiếng Việt. 👉 Chi tiết xem tại phần [🌏 Tự tắt khi bàn phím CJK](#cjk-layout).
 
 ### 🎨 Q. Tôi muốn tùy chỉnh màu sắc icon ở khay hệ thống (traybar) thì có được không?
-**A.** Hoàn toàn được. VKey cho phép bạn chọn các chế độ màu sắc icon: **Nhiều màu (Mặc định)**, **Trắng**, hoặc **Đen** và các tùy biến khác để hiển thị đẹp mắt, hài hòa nhất với theme hệ điều hành của bạn.
+**A.** Hoàn toàn được. VKey cho phép bạn chọn các chế độ màu sắc icon: **Nhiều màu (Mặc định)**, **Trắng**, hoặc **Đen** và các tùy biến khác để hiển thị đẹp mắt, hài hòa nhất với theme hệ điều hành của bạn. Từ v4.4.0, bản Sciter còn cho đổi cả màu của bảng điều khiển — xem [🎨 16. Icon & màu giao diện](#ui-colors).
 
 ### 🖥️ Q. Tôi dùng màn hình rời làm màn hình chính, làm sao biết được VKey đang ở chế độ gõ nào?
 **A.** VKey hỗ trợ tính năng **Icon nổi (Floating Icon)** 💬 hiển thị trực quan trạng thái gõ `V`/`E` ngay trên màn hình chính, giúp bạn dễ dàng theo dõi dù đang mở ứng dụng toàn màn hình hoặc dùng nhiều màn hình.
@@ -211,8 +212,27 @@ VKey cung cấp công cụ chuyển đổi bảng mã và biến đổi chữ c�
 
 #### ⏳ Trì hoãn khởi động cùng Windows (Startup Delay)
 - *Vị trí:* Cài đặt → Tab **Hệ thống** → Ngay dưới mục **Khởi động cùng Windows**.
-- *Công dụng:* Cho phép nhập số giây trì hoãn (từ `0` đến `60` giây, khuyến nghị `3` đến `5` giây).
+- *Công dụng:* Cho phép chọn số giây trì hoãn (từ `0` đến `60` giây, khuyến nghị `3` đến `5` giây; `0 giây` nghĩa là không trì hoãn).
 - *Lý do sử dụng:* Khi máy tính vừa khởi động vào màn hình Desktop, hàng loạt phần mềm chạy nền (Discord, Steam, phần mềm diệt virus, công cụ gõ tắt bên thứ ba...) cùng đồng loạt khởi động. Nếu VKey khởi động quá sớm, các phần mềm mở sau có thể cài hook đè lên trên VKey gây xung đột phím. Tính năng trì hoãn giúp VKey đợi các phần mềm nền khác khởi động xong xuôi rồi mới nạp, đảm bảo VKey luôn nhận phím trước tiên.
+
+### <span id="ui-colors">🎨 16. Icon & màu giao diện</span>
+
+- *Vị trí:* Cài đặt → Tab **Hệ thống** → **Icon & màu giao diện** → **Cấu hình**.
+- *Phạm vi:* Phần icon có ở cả hai bản. Phần **màu giao diện** chỉ có ở bản Sciter.
+
+![Bảng điều khiển và cửa sổ Icon & màu giao diện với màu tự chọn](images/vkey-ui-colors.png)
+
+#### Icon
+- **Tuỳ chỉnh icon:** chọn kiểu icon khay hệ thống (màu mặc định, nền tối, nền sáng, tự động theo Windows, hoặc **Tự chọn** để đặt màu riêng cho `V` và `E`).
+- **Hiện icon chữ T cho app TSF:** khi ứng dụng đang dùng TSF, icon hiện `T` thay cho `V`/`E`.
+- **Icon V/E nổi:** hiện chỉ báo `V`/`E` nổi trên màn hình; **Đặt lại vị trí** đưa nó về chỗ mặc định.
+
+#### Màu giao diện (bản Sciter)
+- **Màu nhấn:** màu của nút, công tắc, tab đang chọn và thanh trượt.
+- **Màu tiêu đề:** màu chữ tiêu đề của các cửa sổ VKey (ví dụ dòng `VKey v4.4.0`).
+- Bấm vào ô màu để mở bảng chọn màu của Windows; bấm **Mặc định** để trở về màu gốc của VKey.
+- Bảng điều khiển đổi màu ngay. Các cửa sổ phụ đang mở (Bảng gõ tắt, Công cụ chuyển mã...) nhận màu mới ở lần mở kế tiếp.
+- *📌 Lưu ý:* Màu đen tuyệt đối được hiểu là "mặc định". Nếu chọn màu nhấn quá nhạt, chữ trắng trên nút có thể khó đọc.
 
 ---
 
@@ -233,5 +253,7 @@ VKey cung cấp công cụ chuyển đổi bảng mã và biến đổi chữ c�
 > | 👀 | Mở file log và **xem lại nội dung** |
 > | 🗑️ | Xóa các dòng **không liên quan** dựa theo thời gian |
 > | ✂️ | **Chỉ gửi đoạn cần thiết** cho việc debug |
+
+Khi bật Debug Log, bản Sciter ghi thêm một file riêng `VKey_Modern-UI_*.log` cho Bảng điều khiển và các cửa sổ phụ (trạng thái ghim, thao tác cửa sổ). Nếu lỗi bạn báo liên quan đến giao diện, hãy gửi kèm file này.
 
 📚 Để biết thêm về các biện pháp tăng cường bảo mật của dự án, vui lòng đọc tài liệu chi tiết tại [🔒 SECURITY.md](SECURITY.md).

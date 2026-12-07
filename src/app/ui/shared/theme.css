@@ -1,12 +1,15 @@
 /* VKey Theme - Pastel Frosted Glass Edition */
 
 :root {
-    /* Primary Brand Colors (stronger blue for contrast) */
+    /* Primary Brand Colors (stronger blue for contrast).
+       Every other accent shade is derived from --color-primary with morph(),
+       so the user's custom accent (SciterHelper::ApplyUiColors) only has
+       to override this one variable. Do not write accent shades as literals. */
     --color-primary: #3B82F6;
-    --color-primary-hover: #2563EB;
-    --color-primary-light: rgba(59, 130, 246, 0.15);
-    --color-primary-light-hover: rgba(59, 130, 246, 0.20);
-    --color-primary-medium: rgba(59, 130, 246, 0.25);
+    --color-primary-hover: morph(var(--color-primary), darken:12%);
+    --color-primary-light: morph(var(--color-primary), opacity:15%);
+    --color-primary-light-hover: morph(var(--color-primary), opacity:20%);
+    --color-primary-medium: morph(var(--color-primary), opacity:25%);
 
     /* Danger/Error Colors (soft warm red) */
     --color-danger: #F28C8C;
@@ -21,7 +24,7 @@
     /* Darker gray for better visibility */
     /* --toggle-on-bg: #F2A8A3; */
     /* warm pastel for default toggles (pink — disabled, synced to blue) */
-    --toggle-on-bg: rgba(59, 130, 246, 0.85);
+    --toggle-on-bg: morph(var(--color-primary), opacity:85%);
     /* blue — synced with dark mode */
     --toggle-thumb-bg: white;
     --toggle-label-off: #4A4A4A;
@@ -53,7 +56,7 @@
     --bg-title-bar: rgba(244, 245, 247, 0.5);
     --bg-hover: rgba(0, 0, 0, 0.05);
     --bg-hover-subtle: rgba(0, 0, 0, 0.03);
-    --bg-primary-hover: rgba(124, 184, 248, 0.15);
+    --bg-primary-hover: morph(var(--color-primary), opacity:12%);
 
     /* Border Colors (soft + translucent for glass effect) */
     --border-light: rgba(0, 0, 0, 0.04);
@@ -65,7 +68,7 @@
     --border-row: rgba(200, 205, 215, 0.55);
 
     /* Focus Ring (soft blue halo) */
-    --focus-ring: 0 0 0 2px rgba(124, 184, 248, 0.35);
+    --focus-ring: 0 0 0 2px morph(var(--color-primary), opacity:35%);
 
     /* Shadows (more airy, glass-like) */
     /* inset ring rendered INSIDE the element removed based on user feedback */
@@ -81,6 +84,13 @@
     --radius-round: 50%;
 
     --font-family: system, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+
+/* User-chosen title colour (SciterHelper::ApplyUiColors). Keyed on an
+   attribute so removing it falls back to each dialog's own title rule. */
+body[custom-title] .title-text,
+body[custom-title] .app-name {
+    color: var(--title-color);
 }
 
 /* Fallback for --blur-mode none (Solid Background) */
@@ -113,10 +123,10 @@ html.no-alpha body.dark #main-container {
 body.dark {
     /* Primary Brand Colors (brighter for dark bg) */
     --color-primary: #60A5FA;
-    --color-primary-hover: #3B82F6;
-    --color-primary-light: rgba(96, 165, 250, 0.25);
-    --color-primary-light-hover: rgba(96, 165, 250, 0.30);
-    --color-primary-medium: rgba(96, 165, 250, 0.35);
+    --color-primary-hover: morph(var(--color-primary), darken:12%);
+    --color-primary-light: morph(var(--color-primary), opacity:25%);
+    --color-primary-light-hover: morph(var(--color-primary), opacity:30%);
+    --color-primary-medium: morph(var(--color-primary), opacity:35%);
 
     /* Danger/Error Colors (softer coral for dark theme) */
     --color-danger: #F99;
@@ -125,7 +135,7 @@ body.dark {
 
     /* Toggle Switch Colors (softer for glass effect) */
     --toggle-off-bg: rgba(100, 110, 130, 0.6);
-    --toggle-on-bg: rgba(96, 165, 250, 0.85);
+    --toggle-on-bg: morph(var(--color-primary), opacity:85%);
     /* Match primary blue for consistency */
     --toggle-label-off: #D1D5DB;
 
@@ -163,7 +173,7 @@ body.dark {
     /* Increased opacity */
     --bg-hover: rgba(255, 255, 255, 0.1);
     --bg-hover-subtle: rgba(255, 255, 255, 0.05);
-    --bg-primary-hover: rgba(96, 165, 250, 0.15);
+    --bg-primary-hover: morph(var(--color-primary), opacity:15%);
 
     /* Border Colors */
     --border-light: rgba(255, 255, 255, 0.08);
@@ -176,7 +186,7 @@ body.dark {
     --border-row: rgba(255, 255, 255, 0.08);
 
     /* Focus Ring */
-    --focus-ring: 0 0 0 2px rgba(96, 165, 250, 0.5);
+    --focus-ring: 0 0 0 2px morph(var(--color-primary), opacity:50%);
 
     /* Shadows */
     /* inset ring removed */
@@ -206,7 +216,7 @@ popup[role="list"] option {
 
 popup[role="list"] option:hover,
 popup[role="list"] option:checked {
-    background-color: #3B82F6 !important;
+    background-color: var(--color-primary) !important;
     color: white !important;
 }
 
@@ -218,7 +228,7 @@ body.dark popup[role="list"] {
 }
 
 body.dark popup[role="list"] option:hover {
-    background-color: #3B82F6 !important;
+    background-color: var(--color-primary) !important;
     color: white !important;
 }
 
@@ -238,7 +248,7 @@ body.dark select option {
 
 body.dark select option:hover,
 body.dark select option:checked {
-    background-color: #3B82F6 !important;
+    background-color: var(--color-primary) !important;
     color: white !important;
 }
 

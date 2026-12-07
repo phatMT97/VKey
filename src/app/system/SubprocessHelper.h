@@ -11,6 +11,7 @@
 #include "helpers/AppHelpers.h"
 #include "core/config/ConfigManager.h"
 #include "core/Strings.h"
+#include "core/Logger.h"
 #include "sciter-x.h"
 #include "sciter-x-window.hpp"
 #include <windows.h>
@@ -82,6 +83,13 @@ inline void TrackChildProcess(HANDLE hProcess) {
 /// Initialize Sciter runtime for a subprocess dialog.
 /// Call once at the start of RunXxxSubprocess() before creating any dialog.
 inline void InitSciterSubprocess() {
+    // Only HookEngine enables the logger, and dialog processes never run it:
+    // without this every NEXTKEY_LOG in a dialog is dropped even with the
+    // debug-log toggle on. Separate role tag keeps dialog lines out of the
+    // main process's file.
+    ::NextKey::Logger::SetRoleTag(L"Modern-UI");
+    ::NextKey::Logger::SetEnabled(ConfigManager::LoadOrDefault().debugLogEnabled);
+
     OleInitialize(nullptr);
     DarkModeHelper::ApplyDarkModeForApp();  // Enable dark mode for native controls
 

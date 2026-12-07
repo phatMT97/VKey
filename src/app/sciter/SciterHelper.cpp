@@ -3,6 +3,9 @@
 
 #include "SciterHelper.h"
 #include "system/DarkModeHelper.h"
+#include "core/Debug.h"
+#include "core/UIConfig.h"
+#include "core/config/ConfigManager.h"
 #include <dwmapi.h>
 #include <windowsx.h>
 #include "sciter-x.h"
@@ -145,6 +148,43 @@ bool ConsumeRestoreFromMinimized(UINT msg, WPARAM wParam, bool& wasMinimized) no
     if (!restoring || !wasMinimized) return false;
     wasMinimized = false;
     return true;
+}
+
+void ApplyUiColors(HWND hwnd, uint32_t accent, uint32_t title, bool dark) {
+    sciter::dom::element root = sciter::dom::element::root_element(hwnd);
+    if (!root.is_valid()) return;
+    sciter::dom::element body = root.find_first("body");
+    if (!body.is_valid()) return;
+
+    auto setVariable = [&body](const wchar_t* name, COLORREF color) {
+        wchar_t script[96] = {};
+        const int len = swprintf_s(script, L"this.style.variable('%ls','rgb(%d,%d,%d)')", name,
+                                   GetRValue(color), GetGValue(color), GetBValue(color));
+        if (len > 0) body.eval(script, static_cast<size_t>(len));
+    };
+
+    setVariable(L"color-primary", EffectiveAccentColor(accent, dark));
+    if (title != 0) {
+        setVariable(L"title-color", static_cast<COLORREF>(title));
+        body.set_attribute("custom-title", L"1");
+    } else {
+        body.remove_attribute("custom-title");
+    }
+}
+
+void ApplyUiColorsFromConfig(HWND hwnd, bool dark) {
+    const UIConfig ui = ConfigManager::LoadUIConfigOrDefault();
+    ApplyUiColors(hwnd, ui.accentColor, ui.titleColor, dark);
+}
+
+void LogTopmostChange(HWND hwnd, const wchar_t* who, bool wantPinned,
+                      int& lastTopmost) noexcept {
+    const int topmost = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) ? 1 : 0;
+    if (topmost == lastTopmost) return;
+    lastTopmost = topmost;
+    NEXTKEY_LOG(L"[Pin] %s: topmost=%d wantPinned=%d visible=%d iconic=%d foreground=%d",
+                who, topmost, wantPinned ? 1 : 0, IsWindowVisible(hwnd) ? 1 : 0,
+                IsIconic(hwnd) ? 1 : 0, GetForegroundWindow() == hwnd ? 1 : 0);
 }
 
 void RepaintAfterRestore(HWND hwnd) {

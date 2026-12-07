@@ -525,6 +525,12 @@
     -webkit-appearance: none;
 }
 
+/* Same width for the two startup dropdowns so the stacked rows line up (#286) */
+#startup-mode,
+#startup-delay {
+    width: 104px;
+}
+
 /* Action button style */
 .btn-action {
     padding: 3px 10px;

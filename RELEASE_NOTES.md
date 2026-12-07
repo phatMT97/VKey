@@ -2,7 +2,7 @@
 
 Bản cập nhật tập trung vào **gõ tắt**, **khả năng tương thích với phần mềm khác** và **độ ổn định khi gõ nhanh**.
 
-Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tra chính tả nâng cao** chỉ có ở bản Sciter.
+Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tra chính tả nâng cao** và **Màu giao diện** chỉ có ở bản Sciter.
 
 ### ✨ Tính năng mới
 
@@ -23,6 +23,10 @@ Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tr
 - **Trì hoãn khởi động cùng Windows:** chọn 0, 3, 5, 10, 15, 30 hoặc 60 giây trong **Hệ thống → Trì hoãn khởi động** (nên dùng 3–5 giây) để VKey khởi động sau các phần mềm chạy nền khác. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Kiểu gửi "Tương thích WebView App":** dành cho ứng dụng WebView2 / Tauri. Sửa lỗi mất chữ trong terminal nhúng như Mooring (gõ `nhâ` ra `nâ`). Chọn trong **Cấu hình từng app/Clipboard → Kiểu gửi**.
 - Cập nhật Sciter lên 6.0.5.6; tab **Thông tin** hiển thị phiên bản Sciter đang dùng.
+
+#### Giao diện
+
+- **Tự chọn màu giao diện:** trong **Hệ thống → Icon & màu giao diện** có thêm **Màu nhấn** (màu của nút, công tắc, thanh trượt) và **Màu tiêu đề** (màu chữ tiêu đề cửa sổ). Bấm **Mặc định** để trở về màu gốc. Bảng điều khiển đổi màu ngay; các cửa sổ phụ đang mở nhận màu mới ở lần mở sau. ([#286](https://github.com/phatMT97/VKey/issues/286))
 
 #### Kiểm tra chính tả nâng cao (engine `engine-v1.1.1`)
 
@@ -61,6 +65,8 @@ Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tr
 - Giao diện sáng dùng màu nền mới dễ nhìn hơn thay cho trắng tinh; cải thiện độ tương phản, bố cục, cuộn trang và trạng thái E/V. ([#266](https://github.com/phatMT97/VKey/issues/266))
 - Cửa sổ phụ không còn luôn nằm trên cùng, không còn mở trùng nhiều cửa sổ; trạng thái ghim được đồng bộ; thu nhỏ và khôi phục từ thanh tác vụ hoạt động bình thường.
 - Hướng dẫn tải engine thủ công mở đúng trang phát hành và nhắc tải kèm file chữ ký.
+- Hai ô **Chế độ mặc định** và **Trì hoãn khởi động** rộng bằng nhau; lựa chọn "Không trễ (0s)" đổi thành "0 giây" cho đồng bộ, kèm chú thích trong tooltip. ([#286](https://github.com/phatMT97/VKey/issues/286))
+- **Bật debug log** giờ ghi cả hoạt động của Bảng điều khiển và các cửa sổ phụ vào file riêng `VKey_Modern-UI_*.log`, có hiệu lực ngay khi bật. Nếu gặp lỗi cửa sổ đã ghim bị mất ghim sau khi bấm Show Desktop (Win + D), hãy bật debug log, làm lại thao tác rồi gửi kèm file này. ([#286](https://github.com/phatMT97/VKey/issues/286))
 
 ### Chữ ký số
 

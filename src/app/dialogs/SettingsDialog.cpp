@@ -125,6 +125,7 @@ void SettingsDialog::applyDocumentSettings() {
     if (body.is_valid()) {
         const bool dark = !forceLightTheme_ && DarkModeHelper::IsWindowsDarkMode();
         body.set_attribute("class", DarkModeHelper::BuildBodyClasses(dark).c_str());
+        SciterHelper::ApplyUiColorsFromConfig(get_hwnd(), dark);
     }
 }
 
@@ -321,12 +322,15 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
         return 0;
     }
 
-    // The icon sub-dialog writes only SystemConfig. Refresh the cached value
-    // without reinitializing the whole main dialog: programmatic control
-    // updates can otherwise emit VALUE_CHANGED and mutate unrelated options.
+    // The icon sub-dialog writes SystemConfig and the [ui] colours. Refresh
+    // the cached value and recolour without reinitializing the whole main
+    // dialog: programmatic control updates can otherwise emit VALUE_CHANGED
+    // and mutate unrelated options.
     if (msg == WM_VKEY_ICON_SETTINGS_CHANGED) {
         if (s_instance) {
             s_instance->systemConfig_ = ConfigManager::LoadSystemConfigOrDefault();
+            SciterHelper::ApplyUiColorsFromConfig(
+                hwnd, !s_instance->forceLightTheme_ && DarkModeHelper::IsWindowsDarkMode());
         }
         return 0;
     }
@@ -335,6 +339,11 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
     if (s_instance
         && SciterHelper::ConsumeRestoreFromMinimized(msg, wParam, s_instance->wasMinimized_)) {
         SciterHelper::RepaintAfterRestore(hwnd);
+    }
+
+    if (msg == WM_WINDOWPOSCHANGED && s_instance) {
+        SciterHelper::LogTopmostChange(hwnd, L"Settings", s_instance->isPinned_,
+                                       s_instance->lastLoggedTopmost_);
     }
 
     // Handle fallback timer if DOCUMENT_READY never arrived
@@ -437,6 +446,7 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
                 if (body.is_valid()) {
                     body.set_attribute("class", DarkModeHelper::BuildBodyClasses(dark).c_str());
                 }
+                SciterHelper::ApplyUiColorsFromConfig(hwnd, dark);
 
                 // Update container background opacity for new theme
                 sciter::dom::element container = htmlRoot.find_first("#main-container");
@@ -753,6 +763,9 @@ void SettingsDialog::handleToggleChange(const std::wstring& id, bool value) {
             }
         }
         config_.debugLogEnabled = value;
+        // This process has no HookEngine to pick the change up, so its own
+        // dialog-side lines would otherwise wait for Settings to be reopened.
+        ::NextKey::Logger::SetEnabled(value);
     }
     else if (id == L"enable-toast") {
         config_.enableToast = value;
@@ -881,6 +894,7 @@ void SettingsDialog::handleToggleChange(const std::wstring& id, bool value) {
         if (body.is_valid()) {
             body.set_attribute("class", DarkModeHelper::BuildBodyClasses(dark).c_str());
         }
+        SciterHelper::ApplyUiColorsFromConfig(get_hwnd(), dark);
 
         // Update container background for new theme
         double opacity = backgroundOpacity_ / 100.0;
@@ -1068,6 +1082,7 @@ void SettingsDialog::togglePin() {
     if (!hwnd) return;
 
     isPinned_ = !isPinned_;
+    NEXTKEY_LOG(L"[Pin] Settings: user toggled, pinned=%d", isPinned_ ? 1 : 0);
 
     // Set window topmost state
     SetWindowPos(hwnd, isPinned_ ? HWND_TOPMOST : HWND_NOTOPMOST,
@@ -1544,6 +1559,10 @@ void SettingsDialog::loadSettings() {
     auto uiConfig = ConfigManager::LoadUIConfigOrDefault();
     isExpanded_ = uiConfig.showAdvanced;
     backgroundOpacity_ = uiConfig.backgroundOpacity;
+    if (uiInitialized_ && isPinned_ != uiConfig.pinned) {
+        NEXTKEY_LOG(L"[Pin] Settings: config reload changed pinned %d -> %d",
+                    isPinned_ ? 1 : 0, uiConfig.pinned ? 1 : 0);
+    }
     isPinned_ = uiConfig.pinned;
 
     // Load hotkey config. Single-char edit box; vk ↔ char round-trip via
@@ -1648,7 +1667,9 @@ void SettingsDialog::saveToToml() {
 }
 
 void SettingsDialog::saveUISettings() {
-    UIConfig uiConfig;
+    // SaveUIConfig() writes the whole [ui] table; start from disk so the accent
+    // colour owned by the icon sub-dialog is not reset to default.
+    UIConfig uiConfig = ConfigManager::LoadUIConfigOrDefault();
     uiConfig.showAdvanced = isExpanded_;
     uiConfig.backgroundOpacity = backgroundOpacity_;
     uiConfig.pinned = isPinned_;

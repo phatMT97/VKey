@@ -6,6 +6,7 @@
 
 #pragma once
 #include <windows.h>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -133,6 +134,43 @@ namespace SciterHelper {
      */
     [[nodiscard]] bool ConsumeRestoreFromMinimized(UINT msg, WPARAM wParam,
                                                    bool& wasMinimized) noexcept;
+
+    /// Theme accent defaults (COLORREF). Mirror --color-primary in theme.css.
+    constexpr COLORREF DEFAULT_ACCENT_LIGHT = RGB(0x3B, 0x82, 0xF6);
+    constexpr COLORREF DEFAULT_ACCENT_DARK  = RGB(0x60, 0xA5, 0xFA);
+
+    [[nodiscard]] constexpr COLORREF EffectiveAccentColor(uint32_t accent, bool dark) noexcept {
+        return accent != 0 ? static_cast<COLORREF>(accent)
+                           : (dark ? DEFAULT_ACCENT_DARK : DEFAULT_ACCENT_LIGHT);
+    }
+
+    /**
+     * Apply the user's UI colours to a loaded dialog (0 = theme default).
+     *
+     * Accent: overrides the single --color-primary variable on <body>;
+     * theme.css derives every other accent shade from it. The default is
+     * written explicitly too: Sciter cannot remove a variable override once
+     * set, and the override outlives a light/dark switch, so call this again
+     * whenever the body theme class changes.
+     *
+     * Title: sets --title-color and the body[custom-title] attribute that
+     * theme.css keys the title rule on; removing the attribute restores the
+     * theme's own text colour.
+     */
+    void ApplyUiColors(HWND hwnd, uint32_t accent, uint32_t title, bool dark);
+
+    /// ApplyUiColors() with the colours stored in [ui].
+    void ApplyUiColorsFromConfig(HWND hwnd, bool dark);
+
+    /**
+     * Log each change of the HWND's real WS_EX_TOPMOST bit next to the pin
+     * state the dialog believes it has. Call on WM_WINDOWPOSCHANGED. #286:
+     * something outside VKey drops the pin after Show Desktop on Win10, and
+     * the log has to show whether the style, the dialog's own flag, or both
+     * changed. lastTopmost is caller-owned state, initialised to -1.
+     */
+    void LogTopmostChange(HWND hwnd, const wchar_t* who, bool wantPinned,
+                          int& lastTopmost) noexcept;
 
     /**
      * Force Sciter to re-layout and repaint the whole window after a restore.

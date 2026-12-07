@@ -121,6 +121,9 @@
 }
 
 #preview-color-v { background: #e81123; }
+#preview-color-accent { background: var(--color-primary); }
+#preview-color-title { background: var(--text-primary); }
+body[custom-title] #preview-color-title { background: var(--title-color); }
 #preview-color-e { background: #0078d7; }
 
 .btn-compact {

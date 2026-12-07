@@ -59,6 +59,7 @@ private:
     SubDialogConfig config_;
     std::wstring uiBasePath_;
     bool wasMinimized_ = false;
+    int lastLoggedTopmost_ = -1;
 
     // Single instance per process (subdialogs run as separate processes)
     static SciterSubDialog* s_instance;

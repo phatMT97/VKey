@@ -552,9 +552,12 @@
                             <!-- 1c. Trì hoãn khởi động -->
                             <div class="setting-row child-setting-row">
                                 <span class="setting-label" data-i18n="s.startup_delay">Trì hoãn khởi động</span>
+                                <span class="info-icon"
+                                    title="Trì hoãn một khoảng thời gian khi khởi động cùng Windows để tránh xung đột phím với các phần mềm khác. 0 giây = không trễ"
+                                    data-i18n-title="s.startup_delay_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <select class="setting-dropdown-small" id="startup-delay">
-                                    <option value="0" data-i18n="s.startup_delay_none">Không trễ (0s)</option>
+                                    <option value="0" data-i18n="s.startup_delay_none">0 giây</option>
                                     <option value="3" data-i18n="s.startup_delay_3s">3 giây</option>
                                     <option value="5" data-i18n="s.startup_delay_5s">5 giây</option>
                                     <option value="10" data-i18n="s.startup_delay_10s">10 giây</option>
@@ -644,7 +647,7 @@
                             </div>
                             <!-- Icon settings are grouped in a focused sub-dialog. -->
                             <div class="setting-row">
-                                <span class="setting-label" data-i18n="s.icon_style">Tuỳ chỉnh icon</span>
+                                <span class="setting-label" data-i18n="s.icon_and_color">Icon &amp; màu giao diện</span>
                                 <div class="spacer" style="width: *"></div>
                                 <button class="btn-action" id="btn-icon-settings" data-i18n="s.config">Cấu hình</button>
                             </div>

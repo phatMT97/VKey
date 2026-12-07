@@ -420,6 +420,8 @@ TEST_F(ConfigManagerTest, SaveUIConfig_Basic) {
     config.showAdvanced = true;
     config.backgroundOpacity = 60;
     config.pinned = true;
+    config.accentColor = 0x6633FF;
+    config.titleColor = 0x00CCFF;
 
     EXPECT_TRUE(ConfigManager::SaveUIConfig(testConfigPath_, config));
 
@@ -429,6 +431,8 @@ TEST_F(ConfigManagerTest, SaveUIConfig_Basic) {
     EXPECT_TRUE(loaded->showAdvanced);
     EXPECT_EQ(loaded->backgroundOpacity, 60);
     EXPECT_TRUE(loaded->pinned);
+    EXPECT_EQ(loaded->accentColor, 0x6633FFu);
+    EXPECT_EQ(loaded->titleColor, 0x00CCFFu);
 }
 
 TEST_F(ConfigManagerTest, SaveUIConfig_PreservesOtherSections) {
