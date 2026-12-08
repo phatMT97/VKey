@@ -22,6 +22,7 @@ Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tr
 - **Khởi động lại VKey từ khay hệ thống:** chọn **Khởi động lại** trong menu chuột phải. Khi game, AutoText hay RDP chiếm mất hook bàn phím, chỉ cần một lần bấm để VKey lấy lại quyền xử lý phím. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Trì hoãn khởi động cùng Windows:** chọn 0, 3, 5, 10, 15, 30 hoặc 60 giây trong **Hệ thống → Trì hoãn khởi động** (nên dùng 3–5 giây) để VKey khởi động sau các phần mềm chạy nền khác. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Kiểu gửi "Tương thích WebView App":** dành cho ứng dụng WebView2 / Tauri. Sửa lỗi mất chữ trong terminal nhúng như Mooring (gõ `nhâ` ra `nâ`). Chọn trong **Cấu hình từng app/Clipboard → Kiểu gửi**.
+- **Biểu tượng VKey trên thanh tác vụ khi dùng TSF:** trong ứng dụng chạy chế độ TSF, chỗ chữ `ENG` trên thanh tác vụ giờ là biểu tượng VKey (hình tròn có chữ V), bên cạnh là biểu tượng **V**/**E** cho biết đang gõ tiếng Việt hay tiếng Anh; bấm vào biểu tượng V/E để chuyển. Nếu đang dùng TSF từ bản cũ, hãy tắt rồi bật lại **Dùng TSF cho ứng dụng** một lần (cần quyền quản trị) để biểu tượng xuất hiện.
 - Cập nhật Sciter lên 6.0.5.6; tab **Thông tin** hiển thị phiên bản Sciter đang dùng.
 
 #### Giao diện

@@ -22,6 +22,7 @@ src/app/resources/status/StatusTsf.ico	own — owner-generated with an image mod
 src/app/resources/status/StatusViet.ico	own — owner-generated with an image model
 src/app/resources/status/StatusViet10.ico	own — owner-generated with an image model
 src/app/resources/status/StatusVietBlack.ico	own — owner-generated with an image model
+src/app/resources/status/TsfProfile.ico	own — drawn by script with GDI+: a filled disc and a V built from plain shapes, no font or third-party artwork
 src/app/resources/tabs/btn_pick.ico	microsoft/fluentui-emoji (MIT) Bullseye/3D/bullseye_3d.png, pinned commit 62ecdc0d — notice in THIRD_PARTY_NOTICES.txt
 src/app/resources/tabs/tab_input.ico	microsoft/fluentui-emoji (MIT) Memo/3D/memo_3d.png, pinned commit 62ecdc0d — notice in THIRD_PARTY_NOTICES.txt
 src/app/resources/tabs/tab_macros.ico	microsoft/fluentui-emoji (MIT) Rocket/3D/rocket_3d.png, pinned commit 62ecdc0d — notice in THIRD_PARTY_NOTICES.txt

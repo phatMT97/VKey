@@ -5,6 +5,7 @@
 #include <windows.h>
 #include "../core/Version.h"
 
+IDI_TSF_PROFILE ICON "../app/resources/status/TsfProfile.ico"
 IDI_VIET_ON  ICON "../app/resources/status/StatusViet.ico"
 IDI_VIET_OFF ICON "../app/resources/status/StatusEng.ico"
 

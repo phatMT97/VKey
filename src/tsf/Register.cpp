@@ -115,6 +115,15 @@ static HRESULT RegisterTIP() {
 
     // Prefer the modern ProfileMgr::RegisterProfile so the substitute is declared ATOMICALLY
     // at registration (the documented IME pattern), not bolted on afterwards.
+    // The profile icon is what the taskbar shows in place of the "ENG" abbreviation, but
+    // only together with GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT (RegisterCategory).
+    wchar_t iconFile[MAX_PATH] = {};
+    ULONG iconFileLength = 0;
+    if (GetModuleFileNameW(g_hInstance, iconFile, MAX_PATH)) {
+        iconFileLength = static_cast<ULONG>(wcslen(iconFile));
+    }
+    const wchar_t* iconFilePtr = iconFileLength ? iconFile : nullptr;
+
     bool profileRegistered = false;
     if (usHkl) {
         ITfInputProcessorProfileMgr* pProfileMgr = nullptr;
@@ -127,7 +136,7 @@ static HRESULT RegisterTIP() {
                 GUID_Profile,
                 TEXT_SERVICE_DESCRIPTION,
                 static_cast<ULONG>(wcslen(TEXT_SERVICE_DESCRIPTION)),
-                nullptr, 0,
+                iconFilePtr, iconFileLength,
                 TEXTSERVICE_ICON_INDEX,
                 usHkl,   // hklsubstitute — US physical base; collapses the switcher entry
                 0,       // dwPreferredLayout
@@ -151,7 +160,7 @@ static HRESULT RegisterTIP() {
             GUID_Profile,
             TEXT_SERVICE_DESCRIPTION,
             static_cast<ULONG>(wcslen(TEXT_SERVICE_DESCRIPTION)),
-            nullptr, 0,
+            iconFilePtr, iconFileLength,
             TEXTSERVICE_ICON_INDEX
         );
         if (FAILED(hr)) {
@@ -222,6 +231,22 @@ static HRESULT RegisterCategory() {
         }
     }
 
+    // Taskbar input indicator, both cosmetic so a failure must not fail the registration:
+    // IMMERSIVESUPPORT makes the taskbar show the profile icon instead of "ENG";
+    // SYSTRAYSUPPORT makes it show the V/E button (LanguageBarButton) next to it.
+    if (SUCCEEDED(hr)) {
+        (void)pCategoryMgr->RegisterCategory(
+            CLSID_TextService,
+            GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
+            CLSID_TextService
+        );
+        (void)pCategoryMgr->RegisterCategory(
+            CLSID_TextService,
+            GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
+            CLSID_TextService
+        );
+    }
+
     pCategoryMgr->Release();
     return hr;
 }
@@ -231,6 +256,17 @@ static HRESULT UnregisterCategory() {
     HRESULT hr = CoCreateInstance(CLSID_TF_CategoryMgr, nullptr,
         CLSCTX_INPROC_SERVER, IID_ITfCategoryMgr, (void**)&pCategoryMgr);
     if (FAILED(hr)) return hr;
+
+    (void)pCategoryMgr->UnregisterCategory(
+        CLSID_TextService,
+        GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
+        CLSID_TextService
+    );
+    (void)pCategoryMgr->UnregisterCategory(
+        CLSID_TextService,
+        GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
+        CLSID_TextService
+    );
 
     const HRESULT displayHr = pCategoryMgr->UnregisterCategory(
         CLSID_TextService,
