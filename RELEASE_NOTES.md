@@ -8,7 +8,8 @@ Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tr
 
 #### Gõ tắt linh hoạt hơn
 
-- **Hoàn tác gõ tắt bằng Backspace:** gõ `bbh` → `bún bò Huế`, nhấn Backspace ngay sau đó (trong vài giây) để trở về `bbh` rồi sửa tiếp. Bật trong **Gõ tắt → Khôi phục từ gõ tắt khi nhấn Backspace**. ([#264](https://github.com/phatMT97/VKey/issues/264))
+- **Hoàn tác gõ tắt bằng Backspace:** gõ `bbh` → `bún bò Huế`, nhấn Backspace ngay sau nội dung vừa bung để trở về `bbh` rồi sửa tiếp, không giới hạn thời gian. Bật trong **Gõ tắt → Khôi phục từ gõ tắt khi nhấn Backspace**. ([#264](https://github.com/phatMT97/VKey/issues/264))
+- **Hoàn tác gõ tắt cả khi đã gõ tiếp:** gõ thêm vài từ sau nội dung vừa bung (tối đa 12 từ, có thể có dấu `,` và `.`), rồi xoá ngược từng phím về đúng chỗ đó thì lần Backspace kế tiếp vẫn khôi phục từ gõ tắt, ở cả chế độ Hook lẫn TSF. Giữ phím Backspace thì không khôi phục, chỉ xoá như bình thường. ([#287](https://github.com/phatMT97/VKey/issues/287))
 - **Sửa từ gõ tắt sau khi xoá:** xoá lùi vào một từ vừa gõ, sửa lại thành từ gõ tắt khác thì vẫn bung đúng, ở cả chế độ Hook lẫn TSF. ([#264](https://github.com/phatMT97/VKey/issues/264))
 - **Viết hoa theo từ gõ tắt** (khi bật **Tự động viết hoa theo phím tắt**):
   - `BBH` → `BÚN BÒ HUẾ`, kể cả khi nội dung gõ tắt đã có sẵn chữ hoa.
