@@ -1215,6 +1215,40 @@ TEST(MacroCrossCommitDisplayTest, UndoMacroOrphanTailDoesNotExpandInsideSplitWor
     EXPECT_FALSE(f.Run().matched);
 }
 
+// #264: a committed word whose trigger was backspaced away, then typed on
+// ("bb" + Space + Backspace + "h"). The hook seeds the dropped word as the
+// committed prefix; the engine composes only the new letters.
+TEST(MacroCrossCommitDisplayTest, LetterGluedToCommittedWordCompletesShortcut) {
+    PlanFixture f;
+    f.table[L"bbh"] = L"bún bò Huế";
+    f.raw = L"bbh";
+    f.prevComp = L"h";
+    f.crossCommit = true;
+    f.committedMacroText = L"bb";
+    f.committedMacroBsCount = 2;
+    f.trigger = L' ';
+
+    const auto plan = f.Run();
+    ASSERT_TRUE(plan.matched);
+    EXPECT_EQ(plan.shortcut, L"bbh");
+    EXPECT_EQ(plan.bsCount, 3u);
+    EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"bbh");
+}
+
+TEST(MacroCrossCommitDisplayTest, ShortcutGluedToCommittedWordDoesNotExpand) {
+    // Screen reads "xinko": macro "ko" must not fire on the tail.
+    PlanFixture f;
+    f.table[L"ko"] = L"không";
+    f.raw = L"xinko";
+    f.prevComp = L"ko";
+    f.crossCommit = true;
+    f.committedMacroText = L"xin";
+    f.committedMacroBsCount = 3;
+    f.trigger = L' ';
+
+    EXPECT_FALSE(f.Run().matched);
+}
+
 TEST(MacroCrossCommitDisplayTest, CompositionAfterSeparatorMatchesOnItsOwn) {
     struct Case {
         const wchar_t* committed;
