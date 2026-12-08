@@ -247,11 +247,13 @@ def build_markdown_table(results: List[ScanResult], tag: str) -> str:
     return "\n".join(lines)
 
 
-# The placeholder heading in RELEASE_NOTES.md carries an emoji and may sit at
-# either level ("## 🛡️ VirusTotal"), so the heading is matched by the word
-# alone. The section runs to the next heading, a "---" rule, or the end.
+# Matches the placeholder in RELEASE_NOTES.md ("## 🛡️ VirusTotal") and the
+# heading this script writes ("### Kết quả VirusTotal (tag)"), at either level.
+# A heading that merely mentions VirusTotal is someone's own section and must
+# not match. The section runs to the next heading, a "---" rule, or the end.
 VT_SECTION_PATTERN = re.compile(
-    r"^(#{2,3}) [^\n]*VirusTotal[^\n]*\n[\s\S]*?(?=\n#{1,6} |\n---|\Z)",
+    r"^(#{2,3}) (?:[^\w\n]+ )?(?:Kết quả )?VirusTotal(?: \([^\n]*\))?[ \t]*\n"
+    r"[\s\S]*?(?=\n#{1,6} |\n---|\Z)",
     re.MULTILINE,
 )
 
