@@ -44,6 +44,10 @@ private:
     // (Word / Chrome). __try and C++ unwinding can't share one function (C2712).
     HRESULT OnTestKeyDownImpl(ITfContext* pContext, WPARAM wParam, LPARAM lParam, BOOL* pfEaten);
     HRESULT OnKeyDownImpl(ITfContext* pContext, WPARAM wParam, LPARAM lParam, BOOL* pfEaten);
+    HRESULT OnTestKeyDownCore(ITfContext* pContext, WPARAM wParam, LPARAM lParam, BOOL* pfEaten);
+    HRESULT OnKeyDownCore(ITfContext* pContext, WPARAM wParam, LPARAM lParam, BOOL* pfEaten);
+    void SettleMacroUndoKey(UINT vk, LPARAM lParam, bool eaten, bool hadBuffer,
+                            bool testPhase) noexcept;
     HRESULT OnPreservedKeyImpl(ITfContext* pContext, REFGUID rguid, BOOL* pfEaten);
     void RememberClaimedSpaceKeyDown(UINT vk, LPARAM lParam) noexcept;
     void RefreshQuickConvertPreservedKey();
@@ -78,6 +82,7 @@ private:
     UINT lastMacroHandledVk_ = 0;
     bool lastMacroHandledEat_ = false;
     UINT lastMacroTestedNoMatchVk_ = 0;
+    UINT macroUndoSettledVk_ = 0;  // test phase already settled this key against the macro-undo tail
 
     // A Space committed into the composition is owned by the TIP until its
     // key-up. Some legacy hosts can repeat the initial keydown callback.

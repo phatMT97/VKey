@@ -14,6 +14,7 @@
 #include "core/AutoCapStateTransition.h"
 #include "core/DorionHookReclaimPolicy.h"
 #include "core/FocusApplyDecision.h"
+#include "core/MacroUndoTail.h"
 #include "core/SmartSwitchManager.h"
 #include "core/ipc/BrowserContextManager.h"
 #include "app/system/HookCommandMailbox.h"
@@ -330,6 +331,9 @@ private:
     // ProcessKeyDown's body comment for why re-reading GetKeyState inside
     // this function is unsafe.
     bool ProcessKeyDown(DWORD vkCode, DWORD scanCode, DWORD flags,
+                        bool preDrainShift, bool preDrainCapsLock, bool preDrainCtrl,
+                        bool preDrainAlt, bool preDrainWin);
+    bool ProcessKeyDownImpl(DWORD vkCode, DWORD scanCode, DWORD flags,
                         bool preDrainShift, bool preDrainCapsLock, bool preDrainCtrl,
                         bool preDrainAlt, bool preDrainWin);
     bool ProcessKeyUp(DWORD vkCode, DWORD flags);
@@ -785,17 +789,25 @@ private:
     std::wstring committedMacroText_;
     std::size_t  committedMacroBsCount_ = 0;
 
-    // Macro undo on Backspace (issue #264)
+    // Macro undo on Backspace (issues #264, #287). macroUndoTail_ decides
+    // whether the caret is back right after the expansion; the strings here
+    // are only what the undo itself needs. Hook thread only.
     struct MacroUndoState {
         std::wstring shortcut;
         std::size_t  expansionLength{0};
-        bool         hasTrailingTrigger{false};
-        DWORD        timestamp{0};
-        bool         active{false};
     };
     MacroUndoState macroUndoState_{};
-    static constexpr DWORD kMacroUndoTimeoutMs = 4000;
+    Macro::UndoTail macroUndoTail_;
+    Macro::UndoRearmGuard macroUndoGuard_;
+    // Per-key facts for EndMacroUndoKey, reset by BeginMacroUndoKey.
+    DWORD macroUndoKeyVk_ = 0;
+    bool  macroUndoKeyDelivered_ = false;        // this key was re-sent to the app by us
+    bool  macroUndoKeyRevived_ = false;          // a committed word was reopened
+    bool  macroUndoKeyReachedPipeline_ = false;  // got past RunTopGuards
     void ClearMacroUndo() noexcept;
+    [[nodiscard]] std::size_t BeginMacroUndoKey(DWORD vkCode) noexcept;
+    void EndMacroUndoKey(DWORD vkCode, std::size_t engineCountBefore,
+                         bool ctrl, bool alt, bool win, bool eaten) noexcept;
 
     // Hooks
     // Wave 3 PR 3.1 — hook handles, thread, mailbox moved to HookLifecycle.

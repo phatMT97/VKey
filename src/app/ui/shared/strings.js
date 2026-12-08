@@ -66,7 +66,7 @@ var STRINGS = {
         "s.macro_english": "Use macro in English mode",
         "s.auto_caps_macro": "Auto-capitalize from macro",
         "s.macro_undo_backspace": "Undo macro on Backspace",
-        "s.macro_undo_backspace_tooltip": "Pressing Backspace right after macro expansion restores the typed shortcut",
+        "s.macro_undo_backspace_tooltip": "Pressing Backspace right after the expanded text restores the typed shortcut, even after typing a few more words and deleting back to it. Holding Backspace never restores it; it just deletes as usual",
         "s.macro_title_case": "Capitalize each word",
         "s.macro_title_case_tooltip": "Type Bbh → Bún Bò Huế. When off: Bbh → Bún bò Huế. Does not affect sentence auto-caps.",
         "s.quick_telex": "Quick double consonant",

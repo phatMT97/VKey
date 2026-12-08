@@ -18,6 +18,7 @@
 #include "LanguageBarButton.h"
 #include "core/MacroContextMatch.h"
 #include "core/MacroPrefix.h"
+#include "core/MacroUndoTail.h"
 #include "core/TsfPromotionDecision.h"
 #include "core/config/TypingConfig.h"
 #include "core/engine/IInputEngine.h"
@@ -57,7 +58,10 @@ public:
 
     void TrackMacroCharacter(wchar_t ch);
     void TrackMacroBackspace() noexcept;
+    /// Context broke (focus, routing, mode, config): drops the macro undo too.
     void ClearMacroTracking() noexcept;
+    /// Ordinary word boundary: the shortcut candidate is gone, the undo is not.
+    void ClearMacroWordTracking() noexcept;
     [[nodiscard]] bool IsMacroCommitTrigger(UINT vkCode) const noexcept;
     [[nodiscard]] bool HasMacroCandidate() const noexcept;
     [[nodiscard]] bool HasMacroContextCandidate() const noexcept;
@@ -121,22 +125,31 @@ public:
     void OnNonRestoreKey() noexcept;  // Any key besides BS/ESC in Ready/Primed → Idle
     [[nodiscard]] bool TryRestoreLastCommitRaw(ITfContext* pContext);
 
-    // Macro undo on Backspace (issue #264)
+    // Macro undo on Backspace (issues #264, #287)
     [[nodiscard]] bool HasMacroUndo() const noexcept {
-        if (!macroUndoState_.active || !activeConfig_.macroUndoOnBackspace
-            || !IsMacroTrackingEnabled()) return false;
-        if ((GetTickCount() - macroUndoState_.timestamp) > kMacroUndoTimeoutMs) {
-            return false;
-        }
-        return true;
+        // A word being composed sits between the expansion and the caret
+        // without being in the tail yet; its Backspace belongs to the engine.
+        return macroUndoTail_.AtAnchor() && activeConfig_.macroUndoOnBackspace
+            && IsMacroTrackingEnabled() && engine_ && engine_->Count() == 0;
     }
     void ResetMacroUndo() noexcept {
-        macroUndoState_.active = false;
+        macroUndoTail_.Clear();
         macroUndoState_.shortcut.clear();
         macroUndoState_.expansion.clear();
         macroUndoState_.expansionLength = 0;
     }
     bool UndoMacro(ITfContext* pContext);
+    /// Test-phase check that the expansion is still right before the caret,
+    /// so OnTestKeyDown only claims a Backspace the undo can honour. Drops the
+    /// undo when the document says otherwise; true when the host cannot be read.
+    [[nodiscard]] bool ConfirmMacroUndoTarget(ITfContext* pContext);
+    /// Settle one finished key against the macro-undo tail. `revived` is
+    /// filled in here.
+    void OnMacroUndoKey(Macro::TailKeyEvent key) noexcept;
+    [[nodiscard]] bool MacroUndoWantsKeys() const noexcept {
+        return macroUndoTail_.Active() || macroUndoGuard_.Pending()
+            || macroUndoKeyAccounted_ || macroUndoKeyRevived_;
+    }
 
     /// Reset engine state
     void Reset();
@@ -397,12 +410,16 @@ private:
         std::wstring shortcut;
         std::wstring expansion;
         std::size_t  expansionLength{0};
-        DWORD        timestamp{0};
-        bool         active{false};
     };
     MacroUndoState macroUndoState_{};
+    // Decides whether the caret is back right after the expansion. Unlike in
+    // Hook mode a miscount here cannot delete the wrong text: UndoMacro
+    // re-reads the document before replacing anything.
+    Macro::UndoTail macroUndoTail_;
+    Macro::UndoRearmGuard macroUndoGuard_;
+    bool macroUndoKeyAccounted_{false};  // CommitWithChar already entered this key's character
+    bool macroUndoKeyRevived_{false};    // this key reopened a committed word
     bool macroUndoSuppressed_{false};  // Do not immediately expand the restored shortcut until modified.
-    static constexpr DWORD kMacroUndoTimeoutMs = 4000;
 
     static constexpr DWORD kCommitUndoTimeoutMs = 1500;
 

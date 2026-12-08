@@ -514,8 +514,12 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
                 wasFirstCharAutoCapped_ = false;
                 if (!rawMacroBuffer_.empty()) {
                     rawMacroBuffer_.pop_back();
-                    if (rawMacroBuffer_.empty()) ClearMacroTracking();
+                    if (rawMacroBuffer_.empty()) ClearMacroWordTracking();
                 }
+            }
+            if (macroUndoTail_.Active()) {
+                macroUndoTail_.RemoveWord(pendingReviveWord_.size());
+                macroUndoKeyRevived_ = true;
             }
             auto* pSession = new ReviveCompositionEditSession(
                 pContext, &compositionMgr_, engine_.get(),
@@ -603,6 +607,10 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
                     const bool revived = pRevive->Revived();
                     pRevive->Release();
                     if (revived) {
+                        if (macroUndoTail_.Active()) {
+                            macroUndoTail_.RemoveWord(word.size());
+                            macroUndoKeyRevived_ = true;
+                        }
                         if (IsMacroTrackingEnabled()) {
                             ConsumeRevivedMacroPrefix(word);
                             std::wstring seeded = Macro::RawBufferForRevive(rawMacroBuffer_, word);
@@ -703,7 +711,9 @@ void EngineController::Commit(ITfContext* pContext) {
     engine_->Reset();
     engine_->SetPrecedingBoundary(L'\0');
     digitLedWord_ = false;
-    ClearMacroTracking();
+    ClearMacroWordTracking();
+    // The key that forced this commit still has to be settled by OnMacroUndoKey.
+    macroUndoTail_.Append(Macro::UndoTail::Unit::Word, committed.size());
 
     TSF_LOG(L"Commit called, text='%ls'", committed.c_str());
 
@@ -749,6 +759,17 @@ void EngineController::CommitWithChar(ITfContext* pContext, wchar_t appendChar) 
         committedMacroText_ += committed;
     }
     ClearMacroTrackingAfterCommit();
+
+    if (macroUndoTail_.Active()) {
+        using Unit = Macro::UndoTail::Unit;
+        const bool hasChar = appendChar != L'\0';
+        macroUndoTail_.Append(Unit::Word, committed.size() - (hasChar ? 1 : 0));
+        if (appendChar == L' ') macroUndoTail_.Append(Unit::Space);
+        else if (appendChar == L',') macroUndoTail_.Append(Unit::Comma);
+        else if (appendChar == L'.') macroUndoTail_.Append(Unit::Period);
+        else if (hasChar) ResetMacroUndo();
+        macroUndoKeyAccounted_ = hasChar;
+    }
 
     TSF_LOG(L"CommitWithChar called, text='%ls'", committed.c_str());
 
@@ -864,6 +885,11 @@ bool EngineController::HasMacroContextCandidate() const noexcept {
 
 void EngineController::ClearMacroTracking() noexcept {
     ResetMacroUndo();
+    macroUndoGuard_.Clear();
+    ClearMacroWordTracking();
+}
+
+void EngineController::ClearMacroWordTracking() noexcept {
     macroUndoSuppressed_ = false;
     rawMacroBuffer_.clear();
     committedMacroText_.clear();
@@ -872,7 +898,7 @@ void EngineController::ClearMacroTracking() noexcept {
 }
 
 void EngineController::ClearMacroTrackingAfterCommit() noexcept {
-    if (!macroCrossCommit_) ClearMacroTracking();
+    if (!macroCrossCommit_) ClearMacroWordTracking();
 }
 
 void EngineController::ConsumeRevivedMacroPrefix(std::wstring_view word) noexcept {
@@ -907,7 +933,7 @@ void EngineController::TrackMacroCharacter(wchar_t ch) {
     if (!vietnameseMode_ && macroCrossCommit_) {
         committedMacroText_ += ch;
     }
-    if (rawMacroBuffer_.size() > kMaxRawMacroBuffer) ClearMacroTracking();
+    if (rawMacroBuffer_.size() > kMaxRawMacroBuffer) ClearMacroWordTracking();
 }
 
 void EngineController::TrackMacroBackspace() noexcept {
@@ -919,11 +945,11 @@ void EngineController::TrackMacroBackspace() noexcept {
         if (!committedMacroText_.empty()) {
             committedMacroText_.pop_back();
         } else {
-            ClearMacroTracking();
+            ClearMacroWordTracking();
             return;
         }
     }
-    if (rawMacroBuffer_.empty()) ClearMacroTracking();
+    if (rawMacroBuffer_.empty()) ClearMacroWordTracking();
 }
 
 bool EngineController::ReplacePrecedingText(ITfContext* pContext,
@@ -1036,11 +1062,11 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
     ITfContext* pContext, UINT vkCode, wchar_t triggerChar) {
     if (!Macro::IsCommitTrigger(vkCode)) return MacroResult::NoMatch;
     if (macroUndoSuppressed_) {
-        ClearMacroTracking();
+        ClearMacroWordTracking();
         return MacroResult::NoMatch;
     }
     if (!IsMacroTrackingEnabled()) {
-        ClearMacroTracking();
+        ClearMacroWordTracking();
         return MacroResult::NoMatch;
     }
 
@@ -1056,7 +1082,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
                 return MacroResult::NoMatch;
             }
         }
-        ClearMacroTracking();
+        ClearMacroWordTracking();
         return MacroResult::NoMatch;
     }
 
@@ -1070,7 +1096,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
     if (haveTrackedCandidate && triggerChar > L' ') {
         rawMacroBuffer_ += triggerChar;
         if (rawMacroBuffer_.size() > kMaxRawMacroBuffer) {
-            ClearMacroTracking();
+            ClearMacroWordTracking();
             return MacroResult::NoMatch;
         }
     }
@@ -1109,7 +1135,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
             return MacroResult::NoMatch;
         }
 
-        ClearMacroTracking();
+        ClearMacroWordTracking();
         return MacroResult::NoMatch;
     }
 
@@ -1148,16 +1174,18 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
 
     engine_->Reset();
     digitLedWord_ = false;
-    ClearMacroTracking();
+    ClearMacroWordTracking();
     ResetCommitUndo();
 
-    if (activeConfig_.macroUndoOnBackspace && !plan.shortcut.empty()
+    // Evaluated for every expansion: the guard is one-shot.
+    const bool rearmBlocked = macroUndoGuard_.ConsumeBlocks(plan.shortcut);
+    if (activeConfig_.macroUndoOnBackspace && !plan.shortcut.empty() && !rearmBlocked
         && (vkCode == VK_SPACE || triggerChar > L' ')) {
         macroUndoState_.shortcut = std::move(plan.shortcut);
         macroUndoState_.expansion = replacement;
         macroUndoState_.expansionLength = replacement.size();
-        macroUndoState_.timestamp = GetTickCount();
-        macroUndoState_.active = true;
+        // The trigger character is part of `replacement`, so nothing trails it.
+        macroUndoTail_.Arm(/*hasTrailingTrigger=*/false);
     } else {
         ResetMacroUndo();
     }
@@ -1178,12 +1206,44 @@ bool EngineController::UndoMacro(ITfContext* pContext) {
         TSF_LOG(L"UndoMacro: ReplacePrecedingText failed");
         return false;
     }
+    macroUndoGuard_.NoteUndone(shortcut);
     rawMacroBuffer_ = shortcut;
     committedMacroText_ = shortcut;
     macroCrossCommit_ = true;
     macroUndoSuppressed_ = true;
     TSF_LOG(L"UndoMacro: restored shortcut '%ls'", shortcut.c_str());
     return true;
+}
+
+bool EngineController::ConfirmMacroUndoTarget(ITfContext* pContext) {
+    const std::wstring& expansion = macroUndoState_.expansion;
+    if (expansion.empty()) {
+        ResetMacroUndo();
+        return false;
+    }
+    // Longer than one read: UndoMacro's own check under the write lock decides.
+    if (expansion.size() > static_cast<std::size_t>(ReadPrecedingCharsEditSession::MAX_CHARS)) {
+        return true;
+    }
+    const std::wstring text =
+        ReadPrecedingTextFromContext(pContext, static_cast<LONG>(expansion.size()));
+    if (text.empty()) return true;  // host exposes no readable document
+    if (text.ends_with(expansion)) return true;
+    TSF_LOG(L"ConfirmMacroUndoTarget: expansion no longer before the caret");
+    ResetMacroUndo();
+    return false;
+}
+
+void EngineController::OnMacroUndoKey(Macro::TailKeyEvent key) noexcept {
+    macroUndoGuard_.OnKey(key.kind);
+    const bool accounted = macroUndoKeyAccounted_;
+    key.revived = macroUndoKeyRevived_;
+    macroUndoKeyAccounted_ = false;
+    macroUndoKeyRevived_ = false;
+    if (accounted) return;
+    const bool wasActive = macroUndoTail_.Active();
+    macroUndoTail_.OnKey(key);
+    if (wasActive && !macroUndoTail_.Active()) ResetMacroUndo();
 }
 
 void EngineController::DetectScintillaApp() {
@@ -1832,7 +1892,6 @@ void EngineController::ResetCommitUndo() noexcept {
 
 void EngineController::OnNonRestoreKey() noexcept {
     if (commitUndoState_ != CommitUndoState::Idle) ResetCommitUndo();
-    ResetMacroUndo();
 }
 
 bool EngineController::TryRestoreLastCommitRaw(ITfContext* pContext) {

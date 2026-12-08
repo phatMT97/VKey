@@ -1011,6 +1011,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/EngineBenchmarkTest.cpp
     tests/MacroPrefixTest.cpp
     tests/MacroCaseTest.cpp
+    tests/MacroUndoTailTest.cpp
     tests/MacroContextMatchTest.cpp
     tests/MacroTableDecisionTest.cpp
     tests/HookEngineAtomicTests.cpp

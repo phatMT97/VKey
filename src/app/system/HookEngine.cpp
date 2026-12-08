@@ -1410,18 +1410,81 @@ static bool IsIncompatibleLayout(HKL hkl);
 // Core Processing
 // ═══════════════════════════════════════════════════════════
 
-bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*/,
+bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD scanCode, DWORD flags,
                                  bool preDrainShift, bool preDrainCapsLock, bool preDrainCtrl,
                                  bool preDrainAlt, bool preDrainWin) {
-    // Invalidate before pipeline features or routing guards can return early.
-    if (macroUndoState_.active) {
-        const auto macroCfg = config_.load(std::memory_order_acquire);
-        if (vkCode != VK_BACK || preDrainCtrl || preDrainAlt || preDrainWin
-            || !macroCfg || !macroCfg->macroEnabled || !macroCfg->macroUndoOnBackspace
-            || GetTickCount() - macroUndoState_.timestamp > kMacroUndoTimeoutMs) {
+    // The macro-undo tail is settled here, around the whole key, because the
+    // pipeline below has dozens of exits: a path nobody listed must end the
+    // tail by default instead of leaving it silently out of step.
+    const std::size_t engineCountBefore = BeginMacroUndoKey(vkCode);
+    const bool eaten = ProcessKeyDownImpl(vkCode, scanCode, flags, preDrainShift,
+                                          preDrainCapsLock, preDrainCtrl, preDrainAlt,
+                                          preDrainWin);
+    EndMacroUndoKey(vkCode, engineCountBefore, preDrainCtrl, preDrainAlt, preDrainWin, eaten);
+    return eaten;
+}
+
+std::size_t HookEngine::BeginMacroUndoKey(DWORD vkCode) noexcept {
+    macroUndoTail_.BeginKey();
+    macroUndoKeyVk_ = vkCode;
+    macroUndoKeyDelivered_ = false;
+    macroUndoKeyRevived_ = false;
+    macroUndoKeyReachedPipeline_ = false;
+    if (macroUndoTail_.Active()) {
+        const auto cfg = config_.load(std::memory_order_acquire);
+        if (!cfg || !cfg->macroEnabled || !cfg->macroUndoOnBackspace
+            || currentCodeTable_.load(std::memory_order_acquire) != CodeTable::Unicode) {
             ClearMacroUndo();
         }
     }
+    return engine_ ? engine_->Count() : 0;
+}
+
+void HookEngine::EndMacroUndoKey(DWORD vkCode, std::size_t engineCountBefore,
+                                 bool ctrl, bool alt, bool win, bool eaten) noexcept {
+    using Kind = Macro::TailKeyEvent::Kind;
+    const bool tailActive = macroUndoTail_.Active();
+    Kind kind = Kind::Other;
+    if (IsBareModifierVk(vkCode) || vkCode == VK_CAPITAL || vkCode == VK_NUMLOCK
+        || vkCode == VK_SCROLL) {
+        kind = Kind::Neutral;
+    } else if (vkCode == VK_BACK) {
+        kind = Kind::Backspace;
+    } else if (vkCode >= 'A' && vkCode <= 'Z') {
+        kind = Kind::Letter;
+    } else if (vkCode == VK_SPACE) {
+        kind = Kind::Space;
+    } else if (tailActive && (vkCode == VK_OEM_COMMA || vkCode == VK_OEM_PERIOD)) {
+        // By character, not by key: Shift and non-US layouts put other glyphs
+        // on these two keys. ToUnicodeEx is only paid while a tail is live.
+        const wchar_t ch = VkToMacroChar(vkCode);
+        if (ch == L',') kind = Kind::Comma;
+        else if (ch == L'.') kind = Kind::Period;
+    }
+    macroUndoGuard_.OnKey(kind);
+    if (!tailActive && !macroUndoTail_.Active()) return;
+
+    if (!macroUndoKeyReachedPipeline_ && kind != Kind::Neutral) {
+        // TSF-owned, excluded or forced-English target: not ours to count.
+        ClearMacroUndo();
+        return;
+    }
+    const std::size_t engineCountAfter = engine_ ? engine_->Count() : 0;
+    macroUndoTail_.OnKey(Macro::TailKeyEvent{
+        .kind = kind,
+        .chord = ctrl || alt || win,
+        .autorepeat = isAutorepeatBs_,
+        .delivered = !eaten || macroUndoKeyDelivered_,
+        .composing = eaten && engineCountAfter > 0,
+        .composedBefore = engineCountBefore > 0,
+        .revived = macroUndoKeyRevived_,
+    });
+    if (!macroUndoTail_.Active()) ClearMacroUndo();
+}
+
+bool HookEngine::ProcessKeyDownImpl(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*/,
+                                     bool preDrainShift, bool preDrainCapsLock, bool preDrainCtrl,
+                                     bool preDrainAlt, bool preDrainWin) {
     // Replay-context boundary (Enter / Tab) — the ONE choke point enforcing
     // "a commit-undo replay window must never survive leaving the editing
     // context". Runs before every guard, independent of engine emptiness, of
@@ -1462,6 +1525,7 @@ bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*
         case KeyOutcome::Pass: return false;
         case KeyOutcome::Fallthrough: break;
     }
+    macroUndoKeyReachedPipeline_ = true;
 
     // Non-modifier key pressed — invalidate modifier-only hotkey combo (any
     // pending double-tap chain on Ctrl/Shift/Alt/Win is now contaminated)
@@ -1504,7 +1568,7 @@ bool HookEngine::ProcessKeyDown(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*
     const bool macroEng = macroInEnglish_.load(std::memory_order_acquire);
     if (!vnMode &&
         commitState_.IsIdle() &&
-        !macroUndoState_.active &&
+        !macroUndoTail_.Active() &&
         !(macroOn && macroEng)) {
         if (IsCaretNavigationKey(vkCode) && engine_) {
             engine_->ClearContext();
@@ -2106,6 +2170,7 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
                 { PERF_SCOPE(::NextKey::Perf::Stage::Injector);
                   injOk = inj->Replace(/*bs=*/0, std::wstring_view(&triggerChar, 1)); }
                 if (injOk) {
+                    macroUndoKeyDelivered_ = true;
                     HOOK_LOG(L"  commit trigger via injector: '%c' (restored=%d)",
                              triggerChar, restored ? 1 : 0);
                     return KeyOutcome::Eat;  // Eat original — we inserted it ourselves
@@ -2619,6 +2684,13 @@ bool HookEngine::CommitComposition(CommitMode mode,
         restored = true;
     }
 
+    // The word stays on screen but leaves previousComposition_; from here on
+    // only the macro-undo tail knows it sits between the expansion and the caret.
+    if (macroUndoTail_.Active() && !previousComposition_.empty()) {
+        macroUndoTail_.Append(Macro::UndoTail::Unit::Word,
+                              restored ? committed.size() : previousComposition_.size());
+    }
+
     // Push to commit stack for multi-word backward replay.
     // Skip if: verbatim lock, quick consonant active, or empty history.
     // AutoRestore commits ARE pushed (with text=committed to match screen) so BS
@@ -2682,6 +2754,7 @@ void HookEngine::ResetComposition() {
     ClearWordState();
     CancelCommitUndo();
     ClearMacroUndo();
+    macroUndoGuard_.Clear();
     // Mouse click, Ctrl/Alt shortcut (step 5), exception handler — all funnel here.
     // Each is a "sentence-context broke" event, so drop any pending sentence arm.
     autoCapState_ = AutoCapState::Idle;
@@ -2714,10 +2787,9 @@ void HookEngine::ClearMacroBuffer() noexcept {
 }
 
 void HookEngine::ClearMacroUndo() noexcept {
-    macroUndoState_.active = false;
+    macroUndoTail_.Clear();
     macroUndoState_.shortcut.clear();
     macroUndoState_.expansionLength = 0;
-    macroUndoState_.hasTrailingTrigger = false;
 }
 
 // Commit-undo state mutators (CancelCommitUndo, SetCommitUndoReady,
@@ -3474,41 +3546,40 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
     auto hotkeysSnap = hotkeys_.load(std::memory_order_acquire);
     const uint32_t currentMods = ComputeModMask(ctrl, shift, alt, win);
 
-    // Check for macro undo on Backspace (issue #264)
-    if (macroUndoState_.active) {
-        DWORD now = GetTickCount();
-        if (vk == VK_BACK && !ctrl && !alt && !win && (now - macroUndoState_.timestamp <= kMacroUndoTimeoutMs)) {
-            size_t pendingBs = macroUndoState_.expansionLength +
-                                (macroUndoState_.hasTrailingTrigger ? 1 : 0);
-            std::wstring shortcut = std::move(macroUndoState_.shortcut);
-            ClearMacroUndo();
+    // Macro undo on Backspace (issues #264, #287): a single Backspace with
+    // nothing typed after the expansion left on screen restores the shortcut.
+    if (vk == VK_BACK && !ctrl && !alt && !win && !isAutorepeatBs_
+        && macroUndoTail_.AtAnchor()
+        && engine_ && engine_->Count() == 0 && previousComposition_.empty()) {
+        size_t pendingBs = macroUndoState_.expansionLength +
+                            (macroUndoTail_.HasTrailingTrigger() ? 1 : 0);
+        std::wstring shortcut = std::move(macroUndoState_.shortcut);
+        ClearMacroUndo();
+        macroUndoGuard_.NoteUndone(shortcut);
 
-            while (pendingBs > 0) {
-                const auto count = (std::min)(pendingBs, size_t{60});
-                if (!dispatcher_.ReplaceRaw(count, std::wstring_view{})) {
-                    ResetComposition();
-                    return NextKey::Pipeline::MacroOutcome::Eat;
-                }
-                pendingBs -= count;
+        while (pendingBs > 0) {
+            const auto count = (std::min)(pendingBs, size_t{60});
+            if (!dispatcher_.ReplaceRaw(count, std::wstring_view{})) {
+                ResetComposition();
+                return NextKey::Pipeline::MacroOutcome::Eat;
             }
-            for (size_t offset = 0; offset < shortcut.size(); offset += 60) {
-                if (!dispatcher_.ReplaceRaw(0, std::wstring_view(shortcut).substr(offset, 60))) {
-                    ResetComposition();
-                    return NextKey::Pipeline::MacroOutcome::Eat;
-                }
-            }
-
-            rawMacroBuffer_ = shortcut;
-            committedMacroText_ = shortcut;
-            committedMacroBsCount_ = shortcut.size();
-            macroCrossCommit_ = true;
-            macroUndoSuppressed_ = true;
-            tempMacroOff_ = false;
-            HOOK_LOG(L"  macro-undo: reverted expansion to shortcut '%ls'", shortcut.c_str());
-            return NextKey::Pipeline::MacroOutcome::Eat;
-        } else if (vk != VK_BACK) {
-            ClearMacroUndo();
+            pendingBs -= count;
         }
+        for (size_t offset = 0; offset < shortcut.size(); offset += 60) {
+            if (!dispatcher_.ReplaceRaw(0, std::wstring_view(shortcut).substr(offset, 60))) {
+                ResetComposition();
+                return NextKey::Pipeline::MacroOutcome::Eat;
+            }
+        }
+
+        rawMacroBuffer_ = shortcut;
+        committedMacroText_ = shortcut;
+        committedMacroBsCount_ = shortcut.size();
+        macroCrossCommit_ = true;
+        macroUndoSuppressed_ = true;
+        tempMacroOff_ = false;
+        HOOK_LOG(L"  macro-undo: reverted expansion to shortcut '%ls'", shortcut.c_str());
+        return NextKey::Pipeline::MacroOutcome::Eat;
     }
 
     // EN mode: only engages when macroOn && macroEng. Always returns Pass
@@ -3946,6 +4017,7 @@ void HookEngine::InjectKey(DWORD vkCode) {
     // + watchdog timestamp (lastSynthSendTime_ only — lastRealSynthTime_
     // stays unchanged because InjectKey is re-injection, NOT typing).
     dispatcher_.InjectKey(static_cast<std::uint16_t>(vkCode));
+    if (vkCode == macroUndoKeyVk_) macroUndoKeyDelivered_ = true;
 }
 
 bool HookEngine::IsCommitTrigger(DWORD vkCode) {
@@ -4036,15 +4108,16 @@ HookEngine::MacroResult HookEngine::TryExpandMacro(wchar_t triggerChar) {
     CancelCommitUndo();
 
     auto cfg = config_.load(std::memory_order_acquire);
+    // Evaluated for every expansion: the guard is one-shot.
+    const bool rearmBlocked = macroUndoGuard_.ConsumeBlocks(plan.shortcut);
     if (cfg && cfg->macroUndoOnBackspace && expansionDelivered && !plan.shortcut.empty()
+        && !rearmBlocked
         && triggerChar >= L' ' && !plan.useClipboard
         && currentCodeTable_.load(std::memory_order_acquire) == CodeTable::Unicode
         && Macro::CanUndoWithBackspaces(plan.expansion)) {
         macroUndoState_.shortcut = std::move(plan.shortcut);
         macroUndoState_.expansionLength = expansionLength;
-        macroUndoState_.hasTrailingTrigger = !plan.isPartOfMacro;
-        macroUndoState_.timestamp = GetTickCount();
-        macroUndoState_.active = true;
+        macroUndoTail_.Arm(/*hasTrailingTrigger=*/!plan.isPartOfMacro);
     } else {
         ClearMacroUndo();
     }
