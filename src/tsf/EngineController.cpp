@@ -48,6 +48,16 @@ bool IsCompartmentSet(ITfCompartmentMgr* manager, REFGUID guid) {
         && value.vt == VT_I4 && value.lVal != 0;
 }
 
+// The DLL lives inside one host process, so the answer never changes.
+[[nodiscard]] bool HostDuplicatesRevive() noexcept {
+    static const bool isAffectedHost = [] {
+        wchar_t path[MAX_PATH] = {0};
+        const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+        return NextKey::HostDuplicatesRevivedWord(std::wstring_view(path, length));
+    }();
+    return isAffectedHost;
+}
+
 class TsfCaseMapper final : public NextKey::Macro::CaseMapper {
 public:
     void Upper(wchar_t* buffer, std::size_t count) const override {
@@ -187,8 +197,7 @@ bool EngineController::PrepareBackspaceRevive(ITfContext* pContext) {
     if (contextBlocked_) return false;
     if (engine_->Count() > 0) return false;
     // Scintilla (Notepad++) doesn't support ITfRange backward scan.
-    // Chromium/Electron (Chrome_WidgetWin) duplicates committed words on range composition (#245).
-    if (isScintillaApp_ || isChromiumApp_) return false;
+    if (isScintillaApp_ || HostDuplicatesRevive()) return false;
 
     // Step 1: READ preceding word via sync edit session.
     auto* pSession = new ReadPrecedingWordEditSession(pContext);
@@ -594,8 +603,7 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
             // "test" + "er" → "testẻ" instead of "tester". The BS path keeps its
             // gate: reviving there is followed by Backspace(), which re-renders a
             // raw replay as Vietnamese ("tester" → "tết").
-            // Chromium/Electron duplicates committed words on range composition (#245).
-            if (!isChromiumApp_ && !word.empty() && wordRange) {
+            if (!HostDuplicatesRevive() && !word.empty() && wordRange) {
                 auto tempEngine = EngineFactory::Create(activeConfig_);
                 if (tempEngine && tempEngine->SeedFromText(word)) {
                     // Raw replay over glyph-seeding: SeedFromText loses which key
@@ -1254,9 +1262,8 @@ void EngineController::OnMacroUndoKey(Macro::TailKeyEvent key) noexcept {
 }
 
 void EngineController::DetectScintillaApp() {
-    // Cache Scintilla & Chromium detection — called on context change, not per-keystroke.
+    // Cache Scintilla detection — called on context change, not per-keystroke.
     isScintillaApp_ = false;
-    isChromiumApp_ = false;
 
     HWND hwnd = GetForegroundWindow();
     if (hwnd == nullptr) return;
@@ -1267,10 +1274,6 @@ void EngineController::DetectScintillaApp() {
             isScintillaApp_ = true;
             return;
         }
-        if (wcsstr(className, L"Chrome_WidgetWin") != nullptr) {
-            isChromiumApp_ = true;
-            return;
-        }
     }
 
     HWND hwndFocus = GetFocus();
@@ -1278,10 +1281,6 @@ void EngineController::DetectScintillaApp() {
         if (GetClassNameW(hwndFocus, className, 256) > 0) {
             if (wcsstr(className, L"Scintilla") != nullptr) {
                 isScintillaApp_ = true;
-                return;
-            }
-            if (wcsstr(className, L"Chrome_WidgetWin") != nullptr) {
-                isChromiumApp_ = true;
                 return;
             }
         }

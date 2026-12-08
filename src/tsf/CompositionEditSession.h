@@ -552,6 +552,13 @@ private:
 /// get a log line proving VKey asked for the wrong thing — the four earlier
 /// theories about *why* were all wrong, while "the host ignores the range" held
 /// from the first report.
+///
+/// Legcord therefore skips revive altogether (HostDuplicatesRevivedWord in
+/// core/TsfEditDecision.h). Legcord's own source sets nothing IME-related — it
+/// is stock Electron around Discord's web app — so there is no host-side switch
+/// to flip. The skip was briefly Chromium-wide (8ad8611d) and took tone
+/// correction on finished words away from Chrome and Edge, where the
+/// duplication was never reproduced; keep it per executable.
 class ReviveAndTypeEditSession : public EditSession {
 public:
     ReviveAndTypeEditSession(ITfContext* pContext, CompositionManager* pMgr,

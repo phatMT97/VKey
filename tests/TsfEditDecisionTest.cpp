@@ -84,6 +84,21 @@ TEST(TsfEditDecision, PartialOrForwardShiftRejectsReviveRange) {
     EXPECT_FALSE(IsExactBackwardRangeShift(/*requestedChars=*/0, /*shiftedChars=*/0));
 }
 
+TEST(TsfEditDecision, LegcordIsTheOnlyHostThatSkipsRevive) {
+    EXPECT_TRUE(HostDuplicatesRevivedWord(L"C:\\Users\\a\\AppData\\Local\\Programs\\legcord\\Legcord.exe"));
+    EXPECT_TRUE(HostDuplicatesRevivedWord(L"legcord.exe"));
+    EXPECT_TRUE(HostDuplicatesRevivedWord(L"D:/apps/LEGCORD.EXE"));
+}
+
+TEST(TsfEditDecision, OtherChromiumHostsKeepRevive) {
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"));
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"));
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L"C:\\Users\\a\\AppData\\Local\\Discord\\app-1.0\\Discord.exe"));
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L"C:\\legcord\\Code.exe"));
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L"notlegcord.exe"));
+    EXPECT_FALSE(HostDuplicatesRevivedWord(L""));
+}
+
 TEST(TsfEditDecision, DuplicateInitialKeyDownIsSuppressed) {
     constexpr uint32_t vkSpace = 0x20;
     constexpr uint32_t initialKeyDown = 0;

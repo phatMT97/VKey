@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace NextKey {
 
@@ -51,6 +53,26 @@ struct TsfContextInputState {
 [[nodiscard]] constexpr bool IsExactBackwardRangeShift(
     std::int32_t requestedChars, std::int32_t shiftedChars) noexcept {
     return requestedChars > 0 && shiftedChars == -requestedChars;
+}
+
+/// Hosts known to duplicate a reopened word instead of replacing it (#245).
+/// Listed by executable, not by "is Chromium": the duplication has only been
+/// reproduced in Legcord, and a family-wide gate cost Chrome and Edge tone
+/// correction on finished words. Add a host only with a reproduction from it.
+[[nodiscard]] constexpr bool HostDuplicatesRevivedWord(
+    std::wstring_view hostExePath) noexcept {
+    constexpr std::wstring_view kHost = L"legcord.exe";
+    const std::size_t slash = hostExePath.find_last_of(L"\\/");
+    const std::wstring_view name =
+        slash == std::wstring_view::npos ? hostExePath : hostExePath.substr(slash + 1);
+    if (name.size() != kHost.size()) return false;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const wchar_t ch = name[i];
+        const wchar_t lower =
+            (ch >= L'A' && ch <= L'Z') ? static_cast<wchar_t>(ch + (L'a' - L'A')) : ch;
+        if (lower != kHost[i]) return false;
+    }
+    return true;
 }
 
 [[nodiscard]] constexpr bool ShouldSuppressClaimedKeyDown(
