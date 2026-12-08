@@ -276,6 +276,26 @@ TEST_F(Win32SendInputInjectorTest, SendKeyEmitsDownAndUpWithMarker) {
     EXPECT_NE(capturedInputs[1].ki.dwFlags & KEYEVENTF_KEYUP, 0u);
 }
 
+TEST_F(Win32SendInputInjectorTest, SendKeyMarksNavigationKeysExtended) {
+    // A non-extended VK_LEFT is the numpad's "4". With NumLock on and Shift
+    // held, Windows drops the Shift for it, so a re-injected Shift+Left moved
+    // the caret without selecting (measured on Windows 11 24H2).
+    for (WORD vk : {VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_HOME, VK_END,
+                    VK_PRIOR, VK_NEXT, VK_INSERT, VK_DELETE}) {
+        capturedInputs.clear();
+        Win32SendInputInjector inj(SuggestionDismissalPolicy::None);
+        inj.SendKey(vk);
+        ASSERT_EQ(capturedInputs.size(), 2u) << "vk=" << vk;
+        EXPECT_NE(capturedInputs[0].ki.dwFlags & KEYEVENTF_EXTENDEDKEY, 0u) << "vk=" << vk;
+        EXPECT_NE(capturedInputs[1].ki.dwFlags & KEYEVENTF_EXTENDEDKEY, 0u) << "vk=" << vk;
+    }
+    capturedInputs.clear();
+    Win32SendInputInjector inj(SuggestionDismissalPolicy::None);
+    inj.SendKey(VK_BACK);
+    ASSERT_EQ(capturedInputs.size(), 2u);
+    EXPECT_EQ(capturedInputs[0].ki.dwFlags & KEYEVENTF_EXTENDEDKEY, 0u);
+}
+
 TEST_F(Win32SendInputInjectorTest, ReplaceNotifiesSynthCounterByEventCount) {
     // D5: every Internal::TrackedSendInput call must report its event count
     // back to the registered callback so HookEngine's synthEventsPending_

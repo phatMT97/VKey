@@ -141,7 +141,19 @@ struct HeldModifiers {
 };
 
 [[nodiscard]] constexpr bool IsExtendedKey(WORD vk) noexcept {
-    return vk == VK_RCONTROL || vk == VK_RMENU || vk == VK_LWIN || vk == VK_RWIN;
+    switch (vk) {
+        case VK_RCONTROL: case VK_RMENU: case VK_LWIN: case VK_RWIN:
+        // Without the flag these are the numpad's copies of the keys. With
+        // NumLock on and Shift held, Windows reads those as "Shift+numpad
+        // digit" and drops the Shift, so a re-injected Shift+Left moved the
+        // caret without selecting anything.
+        case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+        case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
+        case VK_INSERT: case VK_DELETE:
+            return true;
+        default:
+            return false;
+    }
 }
 
 [[nodiscard]] inline INPUT MakeKeyEvent(WORD vk, bool keyup, WORD scan = 0) noexcept {
