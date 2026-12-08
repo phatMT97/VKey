@@ -65,6 +65,8 @@ Các tùy chọn mới có ở cả bản Sciter và Classic. Riêng **Kiểm tr
 - Giao diện sáng dùng màu nền mới dễ nhìn hơn thay cho trắng tinh; cải thiện độ tương phản, bố cục, cuộn trang và trạng thái E/V. ([#266](https://github.com/phatMT97/VKey/issues/266))
 - Cửa sổ phụ không còn luôn nằm trên cùng, không còn mở trùng nhiều cửa sổ; trạng thái ghim được đồng bộ; thu nhỏ và khôi phục từ thanh tác vụ hoạt động bình thường.
 - Hướng dẫn tải engine thủ công mở đúng trang phát hành và nhắc tải kèm file chữ ký.
+- **Công cụ chuyển mã** nhớ trạng thái ghim: đã ghim thì lần mở sau vẫn ghim. ([#286](https://github.com/phatMT97/VKey/issues/286))
+- Bảng chọn màu (icon V/E, màu nhấn, màu tiêu đề) tự điền hàng **Custom colors** bằng các màu đang dùng và màu vừa chọn, không còn chỉ giữ được một màu. ([#286](https://github.com/phatMT97/VKey/issues/286))
 - Hai ô **Chế độ mặc định** và **Trì hoãn khởi động** rộng bằng nhau; lựa chọn "Không trễ (0s)" đổi thành "0 giây" cho đồng bộ, kèm chú thích trong tooltip. ([#286](https://github.com/phatMT97/VKey/issues/286))
 - **Bật debug log** giờ ghi cả hoạt động của Bảng điều khiển và các cửa sổ phụ vào file riêng `VKey_Modern-UI_*.log`, có hiệu lực ngay khi bật. Nếu gặp lỗi cửa sổ đã ghim bị mất ghim sau khi bấm Show Desktop (Win + D), hãy bật debug log, làm lại thao tác rồi gửi kèm file này. ([#286](https://github.com/phatMT97/VKey/issues/286))
 

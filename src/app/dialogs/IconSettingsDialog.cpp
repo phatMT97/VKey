@@ -4,6 +4,7 @@
 #include "IconSettingsDialog.h"
 
 #include <algorithm>
+#include <iterator>
 #include <commdlg.h>
 #include <string>
 
@@ -24,6 +25,19 @@ namespace {
 
 constexpr int kBaseHeight = 490;
 constexpr int kCustomColorsHeight = 564;
+
+constexpr size_t kCustomColorSlots = 16;
+
+// Move `color` to the front of the picker's custom-colour row (most recent
+// first), dropping the oldest entry or its own earlier slot.
+void RememberColor(COLORREF* slots, COLORREF color) noexcept {
+    size_t pos = kCustomColorSlots - 1;
+    for (size_t i = 0; i < kCustomColorSlots; ++i) {
+        if (slots[i] == color) { pos = i; break; }
+    }
+    for (size_t i = pos; i > 0; --i) slots[i] = slots[i - 1];
+    slots[0] = color;
+}
 
 SubDialogConfig MakeIconSettingsConfig(HWND parent) {
     const SystemConfig config = ConfigManager::LoadSystemConfigOrDefault();
@@ -168,6 +182,8 @@ void IconSettingsDialog::setUiColor(ColorTarget target, uint32_t color) {
     }
     accentColor_ = toSave.accentColor;
     titleColor_ = toSave.titleColor;
+    NEXTKEY_LOG(L"IconSettingsDialog: saved UI colours accent=0x%06X title=0x%06X",
+                accentColor_, titleColor_);
     SciterHelper::ApplyUiColors(get_hwnd(), accentColor_, titleColor_, isDark());
 
     // Dialogs opened later read the colour from config; the control panel is
@@ -194,7 +210,20 @@ void IconSettingsDialog::openColorPicker(ColorTarget target) {
                                        : (isDark() ? RGB(255, 255, 255) : RGB(0, 0, 0));
             break;
     }
-    static COLORREF customColors[16] = {};
+    // ChooseColor's own "Add to Custom Colors" always overwrites the selected
+    // slot — the first one unless the user clicks another — so a second saved
+    // colour silently replaces the first (#286). Fill the row ourselves with
+    // the colours in use and every colour picked this session instead.
+    static COLORREF customColors[kCustomColorSlots] = {};
+    static bool customColorsSeeded = false;
+    if (!customColorsSeeded) {
+        std::fill(std::begin(customColors), std::end(customColors), RGB(255, 255, 255));
+        RememberColor(customColors, static_cast<COLORREF>(systemConfig_.GetEffectiveColorE()));
+        RememberColor(customColors, static_cast<COLORREF>(systemConfig_.GetEffectiveColorV()));
+        if (titleColor_ != 0) RememberColor(customColors, static_cast<COLORREF>(titleColor_));
+        if (accentColor_ != 0) RememberColor(customColors, static_cast<COLORREF>(accentColor_));
+        customColorsSeeded = true;
+    }
 
     CHOOSECOLORW picker{};
     picker.lStructSize = sizeof(picker);
@@ -203,9 +232,18 @@ void IconSettingsDialog::openColorPicker(ColorTarget target) {
     picker.rgbResult = current;
     picker.Flags = CC_FULLOPEN | CC_RGBINIT;
 
-    if (!ChooseColorW(&picker)) return;
+    if (!ChooseColorW(&picker)) {
+        // 0 = the user cancelled; anything else is a dialog failure.
+        NEXTKEY_LOG(L"IconSettingsDialog: colour picker closed without a colour (target=%d, error=0x%lX)",
+                    static_cast<int>(target), CommDlgExtendedError());
+        return;
+    }
 
     const auto picked = static_cast<uint32_t>(picker.rgbResult);
+    RememberColor(customColors, picker.rgbResult);
+    NEXTKEY_LOG(L"IconSettingsDialog: picked colour target=%d rgb=(%d,%d,%d)",
+                static_cast<int>(target), GetRValue(picker.rgbResult),
+                GetGValue(picker.rgbResult), GetBValue(picker.rgbResult));
     if (target == ColorTarget::Accent || target == ColorTarget::Title) {
         setUiColor(target, picked);
         return;

@@ -26,7 +26,8 @@ ConvertToolDialog::ConvertToolDialog(HWND parent)
     : SciterSubDialog({
         L"this://app/convert-tool/convert-tool.html",
         L"VKey - Convert Tool",
-        kBaseWidth, kBaseHeight, parent, false, 36, 70, true
+        kBaseWidth, kBaseHeight, parent,
+        ConfigManager::LoadConvertConfigOrDefault().pinned, 36, 70, true
     }) {
     // Load saved config (UI will be populated in DOCUMENT_COMPLETE)
     config_ = ConfigManager::LoadConvertConfigOrDefault();
@@ -588,6 +589,8 @@ void ConvertToolDialog::togglePin() {
     if (!hwnd) return;
 
     setPinned(!config().topmost);
+    config_.pinned = config().topmost;
+    saveConvertConfig();
 
     sciter::dom::element root = get_root();
     sciter::dom::element pinBtn = root.find_first("#btn-pin");

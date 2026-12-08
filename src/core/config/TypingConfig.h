@@ -175,6 +175,7 @@ struct ConvertConfig {
     bool autoPaste = false;       // Tự động dán + bôi đen
     bool sequential = false;      // Convert tuần tự
     bool enableLog = false;       // Bật/tắt log debug
+    bool pinned = false;          // Sciter convert tool window stays on top
 
     // Encoding conversion
     uint8_t sourceEncoding = 0;   // CodeTable enum value
