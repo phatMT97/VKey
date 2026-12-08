@@ -247,6 +247,23 @@ def build_markdown_table(results: List[ScanResult], tag: str) -> str:
     return "\n".join(lines)
 
 
+# The placeholder heading in RELEASE_NOTES.md carries an emoji and may sit at
+# either level ("## 🛡️ VirusTotal"), so the heading is matched by the word
+# alone. The section runs to the next heading, a "---" rule, or the end.
+VT_SECTION_PATTERN = re.compile(
+    r"^(#{2,3}) [^\n]*VirusTotal[^\n]*\n[\s\S]*?(?=\n#{1,6} |\n---|\Z)",
+    re.MULTILINE,
+)
+
+
+def replace_vt_section(body: str, vt_markdown_block: str) -> str:
+    """Swap the notes' VirusTotal section for the scan table, keeping its heading level."""
+    def swap(match: "re.Match[str]") -> str:
+        return re.sub(r"\A#+", match.group(1), vt_markdown_block, count=1) + "\n"
+
+    return VT_SECTION_PATTERN.sub(swap, body)
+
+
 def update_github_release_notes(tag: str, repo: Optional[str], vt_markdown_block: str) -> bool:
     """Fetch release notes via gh CLI, replace/append VirusTotal section, and update release."""
     gh_cmd = ["gh", "release", "view", tag, "--json", "body", "--jq", ".body"]
@@ -264,16 +281,9 @@ def update_github_release_notes(tag: str, repo: Optional[str], vt_markdown_block
         print(f"Error fetching release notes: {e.stderr}", file=sys.stderr)
         return False
 
-    # Regex to find existing VirusTotal section
-    # Matches from "### [Kết quả ]VirusTotal..." up to next "### ", "---", or end of string
-    vt_pattern = re.compile(
-        r"(### (?:Kết quả )?VirusTotal[^\n]*\n)([\s\S]*?)(?=(\n### |\n---|(?:\Z)))",
-        re.MULTILINE,
-    )
-
-    if vt_pattern.search(current_body):
+    if VT_SECTION_PATTERN.search(current_body):
         print("  -> Existing VirusTotal section found in release notes. Replacing...")
-        updated_body = vt_pattern.sub(lambda _m: vt_markdown_block + "\n", current_body)
+        updated_body = replace_vt_section(current_body, vt_markdown_block)
     else:
         print("  -> VirusTotal section not found in release notes. Appending before trailer...")
         trailer_match = re.search(r"(\n---\s*\n\s*\[Xem các thay đổi)", current_body)
