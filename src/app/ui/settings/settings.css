@@ -853,6 +853,9 @@
     height: 16px;
     border-radius: 50%;
     position: static !important;
+    /* Without this the icon sits at the top of rows taller than itself
+       (rows with a dropdown), while the label is centred. */
+    vertical-align: middle;
 }
 
 .btn-info {
