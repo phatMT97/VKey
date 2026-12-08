@@ -231,18 +231,13 @@ static HRESULT RegisterCategory() {
         }
     }
 
-    // Taskbar input indicator, both cosmetic so a failure must not fail the registration:
-    // IMMERSIVESUPPORT makes the taskbar show the profile icon instead of "ENG";
-    // SYSTRAYSUPPORT makes it show the V/E button (LanguageBarButton) next to it.
+    // Cosmetic, so a failure must not fail the registration: IMMERSIVESUPPORT makes the
+    // taskbar input indicator show the profile icon instead of "ENG". SYSTRAYSUPPORT is
+    // not registered: it is the same declaration for TIPs without IMMERSIVESUPPORT.
     if (SUCCEEDED(hr)) {
         (void)pCategoryMgr->RegisterCategory(
             CLSID_TextService,
             GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
-            CLSID_TextService
-        );
-        (void)pCategoryMgr->RegisterCategory(
-            CLSID_TextService,
-            GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
             CLSID_TextService
         );
     }

@@ -11,7 +11,7 @@ Bản cập nhật tập trung vào **gõ tắt**, **khả năng tương thích 
 - **Khởi động lại VKey** từ menu chuột phải ở khay hệ thống, dùng khi game hay phần mềm khác chiếm mất bàn phím. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Trì hoãn khởi động cùng Windows** (0–60 giây, nên dùng 3–5 giây) trong tab **Hệ thống**. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Kiểu gửi "Tương thích WebView App"** cho ứng dụng WebView2 / Tauri bị mất chữ khi gõ.
-- **Biểu tượng VKey và V/E trên thanh tác vụ** khi dùng chế độ TSF; bấm vào V/E để chuyển.
+- **Biểu tượng VKey trên thanh tác vụ** thay cho chữ "ENG" khi dùng chế độ TSF.
 
 ### 🛠️ Cải thiện và sửa lỗi
 
