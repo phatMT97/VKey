@@ -1,6 +1,7 @@
 // src/app/output/ClipboardInjector.cpp
 #include "ClipboardInjector.h"
 #include "Internal.h"
+#include "Win32SendInputInjector.h"
 #include <atomic>
 #include <vector>
 #include <string>
@@ -19,8 +20,8 @@ namespace NextKey::Output {
 //
 // SECURITY: Clipboard listeners (apps using `SetClipboardViewer` /
 // `AddClipboardFormatListener`) WILL see our injected text — the
-// `ExcludeClipboardContentFromMonitor` flag only blocks Windows Clipboard
-// History, not third-party listeners. Unavoidable when using the clipboard
+// `ExcludeClipboardContentFromMonitorProcessing` format only blocks Windows
+// Clipboard History, not third-party listeners. Unavoidable when using the clipboard
 // for IPC; same exposure surface as if the user had typed the text via
 // clipboard paste themselves.
 namespace {
@@ -33,17 +34,6 @@ UINT_PTR           g_restoreTimerId  = 0;
 // we must NOT clobber their copy on restore.
 std::atomic<DWORD> g_lastWrittenSeq{0};
 
-// Game-compat re-inject key-down (no key-up — the physical up flows through
-// the hook when the user releases). Prepended to whichever INPUT batch this
-// channel is about to dispatch.
-INPUT MakeReinjectDown(unsigned short vk) noexcept {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = static_cast<WORD>(vk);
-    in.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-    return in;
-}
 }  // namespace
 
 // Best-effort restore of g_originalClipText. Skips silently if a third party
@@ -93,6 +83,64 @@ static VOID CALLBACK RestoreTimerProc(HWND, UINT, UINT_PTR idEvent, DWORD) {
     g_hasOriginalClip = false;
 }
 
+// Puts `text` on the clipboard, marked so Windows keeps it out of Win+V
+// history and cloud sync. False means the clipboard does NOT hold `text`.
+static bool WriteClipboardText(std::wstring_view text) noexcept {
+    // PERF NOTE (Rule 11.3): OpenClipboard is a kernel call that may block
+    // briefly if another process holds the clipboard. This runs on the LL
+    // hook callback path; combined with the 15ms settle Sleep in Replace it
+    // approaches but stays under Windows' default 300ms LowLevelHooksTimeout.
+    // Acceptable for opt-in per-app injection; if a host repeatedly trips
+    // the timeout, surface as a watchdog log + advise switching the app
+    // override back to SendInput.
+    if (!OpenClipboard(nullptr)) return false;
+    EmptyClipboard();
+
+    bool written = false;
+    const size_t byteCount = (text.length() + 1) * sizeof(wchar_t);
+    if (HGLOBAL hText = GlobalAlloc(GMEM_MOVEABLE, byteCount)) {
+        if (void* p = GlobalLock(hText)) {
+            memcpy(p, text.data(), text.length() * sizeof(wchar_t));
+            static_cast<wchar_t*>(p)[text.length()] = L'\0';
+            GlobalUnlock(hText);
+            written = SetClipboardData(CF_UNICODETEXT, hText) != nullptr;
+        }
+        if (!written) GlobalFree(hText);  // ownership stays with us on failure
+    }
+
+    // Must be this exact name — the shorter "ExcludeClipboardContentFromMonitor"
+    // is not a format Windows knows, and text marked with it still lands in
+    // Win+V history (measured on Windows 11 24H2).
+    static const UINT excludeFormat =
+        RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    if (written && excludeFormat) {
+        if (HGLOBAL hFlag = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD))) {
+            if (!SetClipboardData(excludeFormat, hFlag)) GlobalFree(hFlag);
+        }
+    }
+
+    CloseClipboard();
+
+    // Snapshot even on failure: EmptyClipboard already wiped the user's copy,
+    // so the restore timer has to recognise the clipboard as ours.
+    g_lastWrittenSeq.store(GetClipboardSequenceNumber(), std::memory_order_relaxed);
+    return written;
+}
+
+// Fires 200ms after the LAST injection.
+static void ScheduleClipboardRestore() noexcept {
+    if (!g_hasOriginalClip) return;
+    g_restoreTimerId = SetTimer(nullptr, 0, 200, RestoreTimerProc);
+    if (g_restoreTimerId == 0) {
+        // Timer failed — fall back to inline restore. Helper skips silently
+        // on seq drift or lock-acquire failure; either way we drop the cache
+        // so the user keeps whatever they last copied.
+        RestoreOriginalClipboardIfSeqMatches(g_lastWrittenSeq.load(std::memory_order_relaxed));
+        g_originalClipText.clear();
+        g_hasOriginalClip = false;
+    }
+}
+
 bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
                                 unsigned short reinjectVk) noexcept {
     // reinjectVk is reachable here despite OutputDispatcher's clipboard branch
@@ -104,23 +152,10 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
     // compensating backspace — so dropping the VK would over-delete one char.
     if (bsCount == 0 && text.empty() && reinjectVk == 0) return true;
 
-    // Fast path: backspace-only — no clipboard IPC needed
-    if (text.empty()) {
-        std::vector<INPUT> inputs;
-        inputs.reserve(bsCount * 2 + 1);
-        if (reinjectVk != 0) inputs.push_back(MakeReinjectDown(reinjectVk));
-        for (std::size_t i = 0; i < bsCount; ++i) {
-            INPUT in{};
-            in.type = INPUT_KEYBOARD;
-            in.ki.wVk = VK_BACK;
-            in.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(VK_BACK, MAPVK_VK_TO_VSC));
-            in.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-            inputs.push_back(in);
-            in.ki.dwFlags = KEYEVENTF_KEYUP;
-            inputs.push_back(in);
-        }
-        return Internal::TrackedSendInput(inputs.data(), static_cast<UINT>(inputs.size()));
-    }
+    // Keystroke delivery for everything that needs no clipboard IPC. Shares
+    // the SendInput channel's held-modifier handling (Shift+BS / Ctrl+BS).
+    Win32SendInputInjector keystrokes(SuggestionDismissalPolicy::None);
+    if (text.empty()) return keystrokes.Replace(bsCount, text, reinjectVk);
 
     // ── Full clipboard injection path ──
 
@@ -137,6 +172,7 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
         GetClipboardSequenceNumber() != g_lastWrittenSeq.load(std::memory_order_relaxed);
     if (!g_hasOriginalClip || clipboardTouchedSinceOurWrite) {
         g_originalClipText.clear();
+        g_hasOriginalClip = false;
         if (OpenClipboard(nullptr)) {
             HANDLE hData = GetClipboardData(CF_UNICODETEXT);
             if (hData) {
@@ -147,101 +183,53 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
                 }
             }
             CloseClipboard();
+            g_hasOriginalClip = true;
         }
-        g_hasOriginalClip = true;
     }
 
-    // 2. Write our text to the clipboard.
-    //
-    // PERF NOTE (Rule 11.3): OpenClipboard is a kernel call that may block
-    // briefly if another process holds the clipboard. This runs on the LL
-    // hook callback path; combined with the 15ms settle Sleep below it
-    // approaches but stays under Windows' default 300ms LowLevelHooksTimeout.
-    // Acceptable for opt-in per-app injection; if a host repeatedly trips
-    // the timeout, surface as a watchdog log + advise switching the app
-    // override back to SendInput.
-    if (OpenClipboard(nullptr)) {
-        EmptyClipboard();
-
-        size_t byteCount = (text.length() + 1) * sizeof(wchar_t);
-        HGLOBAL hText = GlobalAlloc(GMEM_MOVEABLE, byteCount);
-        if (hText) {
-            void* p = GlobalLock(hText);
-            memcpy(p, text.data(), text.length() * sizeof(wchar_t));
-            static_cast<wchar_t*>(p)[text.length()] = L'\0';
-            GlobalUnlock(hText);
-            if (!SetClipboardData(CF_UNICODETEXT, hText)) {
-                GlobalFree(hText);  // ownership stays with us on failure
-            }
-        }
-
-        // Exclude from Windows Clipboard History (does not affect 3rd-party
-        // clipboard listeners — see file-top SECURITY note).
-        static UINT excludeFormat = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitor");
-        if (excludeFormat) {
-            HGLOBAL hEmpty = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 1);
-            if (hEmpty) {
-                if (!SetClipboardData(excludeFormat, hEmpty)) {
-                    GlobalFree(hEmpty);
-                }
-            }
-        }
-
-        CloseClipboard();
-
-        // Snapshot sequence so we can detect any later third-party clipboard
-        // mutation (user Ctrl+C, clipboard manager, etc.) before restoring.
-        g_lastWrittenSeq.store(GetClipboardSequenceNumber(), std::memory_order_relaxed);
+    // 2. Write our text to the clipboard. Without a saved original we must not
+    // overwrite (the restore would wipe the user's copy), and without our text
+    // on the clipboard Ctrl+V would paste whatever the user copied last into
+    // the word being typed. Either way: type the text instead.
+    if (!g_hasOriginalClip || !WriteClipboardText(text)) {
+        const bool typed = keystrokes.Replace(bsCount, text, reinjectVk);
+        ScheduleClipboardRestore();
+        return typed;
     }
 
-    // 3. Build input sequence: re-inject + Backspaces + Ctrl+V
-    std::vector<INPUT> inputs;
-    inputs.reserve(bsCount * 2 + 5);
+    // 3. Build input sequence: re-inject + Backspaces + Ctrl+V, with the
+    // user's held modifiers lifted around it — otherwise Shift turns the
+    // chord into Ctrl+Shift+V and the Backspaces into Shift/Ctrl+BS. The
+    // bsCount floor makes QueryHeldModifiers report Shift even for a pure
+    // paste; the game key keeps the modifiers, as on the SendInput channel.
+    const std::size_t reinjectCount = reinjectVk != 0 ? 1u : 0u;
+    const auto heldMods = Internal::QueryHeldModifiers(
+        bsCount > 0 ? bsCount : 1, text, reinjectCount != 0);
 
-    if (reinjectVk != 0) inputs.push_back(MakeReinjectDown(reinjectVk));
-
-    for (std::size_t i = 0; i < bsCount; ++i) {
-        INPUT in{};
-        in.type = INPUT_KEYBOARD;
-        in.ki.wVk = VK_BACK;
-        in.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(VK_BACK, MAPVK_VK_TO_VSC));
-        in.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-        inputs.push_back(in);
-        in.ki.dwFlags = KEYEVENTF_KEYUP;
-        inputs.push_back(in);
+    std::vector<INPUT> inputs(reinjectCount + heldMods.count * 2 + bsCount * 2 + 4);
+    std::size_t i = 0;
+    if (reinjectCount != 0) inputs[i++] = Internal::MakeKeyEvent(reinjectVk, false);
+    for (std::size_t k = 0; k < heldMods.count; ++k) {
+        inputs[i++] = Internal::MakeKeyEvent(heldMods.vks[k], true);
+    }
+    for (std::size_t k = 0; k < bsCount; ++k) {
+        Internal::AppendKeyPair(inputs.data(), i, VK_BACK);
+    }
+    inputs[i++] = Internal::MakeKeyEvent(VK_CONTROL, false);
+    Internal::AppendKeyPair(inputs.data(), i, 'V');
+    inputs[i++] = Internal::MakeKeyEvent(VK_CONTROL, true);
+    const auto restoreStart = i;
+    for (std::size_t k = 0; k < heldMods.count; ++k) {
+        inputs[i++] = Internal::MakeKeyEvent(heldMods.vks[k], false);
     }
 
-    INPUT ctrlDown{};
-    ctrlDown.type = INPUT_KEYBOARD;
-    ctrlDown.ki.wVk = VK_CONTROL;
-    ctrlDown.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(VK_CONTROL, MAPVK_VK_TO_VSC));
-    ctrlDown.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-    inputs.push_back(ctrlDown);
-
-    INPUT vDown{};
-    vDown.type = INPUT_KEYBOARD;
-    vDown.ki.wVk = 'V';
-    vDown.ki.wScan = static_cast<WORD>(::MapVirtualKeyW('V', MAPVK_VK_TO_VSC));
-    vDown.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-    inputs.push_back(vDown);
-
-    INPUT vUp{};
-    vUp.type = INPUT_KEYBOARD;
-    vUp.ki.wVk = 'V';
-    vUp.ki.wScan = static_cast<WORD>(::MapVirtualKeyW('V', MAPVK_VK_TO_VSC));
-    vUp.ki.dwFlags = KEYEVENTF_KEYUP;
-    vUp.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-    inputs.push_back(vUp);
-
-    INPUT ctrlUp{};
-    ctrlUp.type = INPUT_KEYBOARD;
-    ctrlUp.ki.wVk = VK_CONTROL;
-    ctrlUp.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(VK_CONTROL, MAPVK_VK_TO_VSC));
-    ctrlUp.ki.dwFlags = KEYEVENTF_KEYUP;
-    ctrlUp.ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-    inputs.push_back(ctrlUp);
-
-    bool result = Internal::TrackedSendInput(inputs.data(), static_cast<UINT>(inputs.size()));
+    UINT sent = 0;
+    const bool result = Internal::TrackedSendInput(
+        inputs.data(), static_cast<UINT>(inputs.size()), &sent);
+    if (!result) {
+        Internal::RecoverAfterPartialSend({inputs.data(), inputs.size()}, sent, heldMods,
+                                           reinjectCount, restoreStart);
+    }
 
     // 4. Brief settle so the target app processes Ctrl+V before the next
     // keystroke arrives. Load-bearing — without this the next physical key
@@ -250,34 +238,13 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
     // OpenClipboard call above ~30-50ms worst-case).
     Sleep(15);
 
-    // 5. Schedule lazy restore — fires 200ms after the LAST injection.
-    g_restoreTimerId = SetTimer(nullptr, 0, 200, RestoreTimerProc);
-    if (g_restoreTimerId == 0 && g_hasOriginalClip) {
-        // Timer failed — fall back to inline restore. Helper skips silently
-        // on seq drift or lock-acquire failure; either way we drop the cache
-        // so the user keeps whatever they last copied.
-        RestoreOriginalClipboardIfSeqMatches(g_lastWrittenSeq.load(std::memory_order_relaxed));
-        g_originalClipText.clear();
-        g_hasOriginalClip = false;
-    }
+    ScheduleClipboardRestore();
 
     return result;
 }
 
 void ClipboardInjector::SendKey(unsigned short vkCode) noexcept {
-    INPUT in[2] = {};
-    in[0].type = INPUT_KEYBOARD;
-    in[0].ki.wVk = vkCode;
-    in[0].ki.wScan = static_cast<WORD>(::MapVirtualKeyW(vkCode, MAPVK_VK_TO_VSC));
-    in[0].ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-
-    in[1].type = INPUT_KEYBOARD;
-    in[1].ki.wVk = vkCode;
-    in[1].ki.wScan = static_cast<WORD>(::MapVirtualKeyW(vkCode, MAPVK_VK_TO_VSC));
-    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    in[1].ki.dwExtraInfo = Internal::kVKeyExtraInfo;
-
-    (void)Internal::TrackedSendInput(in, 2);
+    Win32SendInputInjector(SuggestionDismissalPolicy::None).SendKey(vkCode);
 }
 
 } // namespace NextKey::Output
