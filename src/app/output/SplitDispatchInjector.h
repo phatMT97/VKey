@@ -43,6 +43,11 @@ public:
     // WindowClassification. Electron is both multi-process and lockstep;
     // console is single-process but still lockstep because ConPTY/TUI input
     // can reorder physical WM_KEYDOWN against synthetic VK_PACKET.
+    // 256-event batch, less the worst-case overhead around the keystrokes
+    // (eight held modifiers lifted and restored, suggestion prefix and its
+    // extra Backspace): (256 - 16 - 2 - 2) / 2.
+    std::size_t MaxKeystrokesPerReplace() const noexcept override { return 118; }
+
     bool NeedsBaitCharPrefix() const noexcept override {
         return suggestionDismissal_ == SuggestionDismissalPolicy::UnicodeBait;
     }

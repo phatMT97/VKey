@@ -454,6 +454,7 @@ private:
 
     // Re-inject a key after auto-restore replacement
     void InjectKey(DWORD vkCode);
+    [[nodiscard]] bool ReplaceRawInBatches(std::size_t bsCount, std::wstring_view text) noexcept;
 
     // Clear per-word engine state (shared by CommitComposition, ResetComposition, TryExpandMacro)
     void ClearWordState();

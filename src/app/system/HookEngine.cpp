@@ -45,6 +45,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <limits>
 #include <tlhelp32.h>
 #include <vector>
 
@@ -4020,6 +4021,29 @@ void HookEngine::TrackModifier(DWORD vkCode, bool isDown) {
 // Commit Trigger Check
 // ═══════════════════════════════════════════════════════════
 
+// A macro line can be longer than one SendInput batch, which the channel
+// refuses whole: lines of roughly 127 to 200 characters never expanded (longer
+// ones go through clipboard paste). The first call keeps the Backspaces with
+// the text so suggestion dismissal still sees a replacement, not a bare delete.
+bool HookEngine::ReplaceRawInBatches(std::size_t bsCount, std::wstring_view text) noexcept {
+    const auto injector = dispatcher_.GetInjector();
+    const std::size_t maxKeystrokes = injector
+        ? injector->MaxKeystrokesPerReplace() : (std::numeric_limits<std::size_t>::max)();
+    // An oversized Backspace count is never split: the channel must keep
+    // refusing it whole.
+    if (bsCount > maxKeystrokes || text.size() <= maxKeystrokes - bsCount) {
+        return dispatcher_.ReplaceRaw(bsCount, text);
+    }
+    while (!text.empty()) {
+        const std::size_t length = Macro::ReplaceBatchLength(bsCount, text, maxKeystrokes);
+        if (length == 0 && bsCount == 0) return false;  // lone high surrogate: malformed text
+        if (!dispatcher_.ReplaceRaw(bsCount, text.substr(0, length))) return false;
+        text.remove_prefix(length);
+        bsCount = 0;
+    }
+    return true;
+}
+
 void HookEngine::InjectKey(DWORD vkCode) {
     // Wave 3 PR 3.3 — delegated to dispatcher. Re-entrant gate (sending_)
     // + watchdog timestamp (lastSynthSendTime_ only — lastRealSynthTime_
@@ -4102,7 +4126,7 @@ HookEngine::MacroResult HookEngine::TryExpandMacro(wchar_t triggerChar) {
                 dispatcher_.InjectKey(VK_RETURN);
                 expansionLength += 1;
             } else if (!s.text.empty()) {
-                expansionDelivered = dispatcher_.ReplaceRaw(pendingBs, std::wstring_view(s.text)) && expansionDelivered;
+                expansionDelivered = ReplaceRawInBatches(pendingBs, s.text) && expansionDelivered;
                 pendingBs = 0;
                 expansionLength += s.text.size();
             }

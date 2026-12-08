@@ -1,6 +1,7 @@
 // VKey - Macro expansion decision unit tests
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include <limits>
 #include <gtest/gtest.h>
 
 #include "core/MacroCase.h"
@@ -1320,6 +1321,35 @@ TEST(MacroCrossCommitDisplayTest, CrossCommitDisplayWithPendingPunctuationTrigge
     EXPECT_EQ(plan.shortcut, L"kê.");
     EXPECT_EQ(plan.bsCount, 2u);
     EXPECT_EQ(ReplacementDocumentText(plan, f.prevComp, true, f.trigger, f.committedMacroText), L"kê");
+}
+
+// ── ReplaceBatchLength: splitting a macro line by a channel's budget ────────
+TEST(ReplaceBatchLengthTest, WholeTextWhenItFits) {
+    EXPECT_EQ(ReplaceBatchLength(2, std::wstring(116, L'a'), 118), 116u);
+    EXPECT_EQ(ReplaceBatchLength(0, L"", 118), 0u);
+}
+
+TEST(ReplaceBatchLengthTest, FirstBatchLeavesRoomForTheBackspaces) {
+    EXPECT_EQ(ReplaceBatchLength(2, std::wstring(150, L'a'), 118), 116u);
+    EXPECT_EQ(ReplaceBatchLength(0, std::wstring(150, L'a'), 118), 118u);
+}
+
+TEST(ReplaceBatchLengthTest, BackspacesAloneWhenTheyFillTheBudget) {
+    EXPECT_EQ(ReplaceBatchLength(118, std::wstring(150, L'a'), 118), 0u);
+    EXPECT_EQ(ReplaceBatchLength(500, std::wstring(150, L'a'), 118), 0u);
+}
+
+TEST(ReplaceBatchLengthTest, DoesNotSplitASurrogatePair) {
+    std::wstring text(117, L'a');
+    text += L"\xD83D\xDE00";  // U+1F600 straddles the 118 boundary
+    text += std::wstring(10, L'b');
+    EXPECT_EQ(ReplaceBatchLength(0, text, 118), 117u);
+    EXPECT_EQ(ReplaceBatchLength(0, std::wstring_view(text).substr(117), 118), 12u);
+}
+
+TEST(ReplaceBatchLengthTest, UnlimitedChannelTakesEverything) {
+    const std::size_t unlimited = (std::numeric_limits<std::size_t>::max)();
+    EXPECT_EQ(ReplaceBatchLength(3, std::wstring(5000, L'a'), unlimited), 5000u);
 }
 
 }  // namespace

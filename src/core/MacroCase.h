@@ -82,6 +82,20 @@ struct Segment {
 [[nodiscard]] std::vector<Segment> BuildSegments(std::wstring_view expansion,
                                                  CodeTable codeTable);
 
+/// How many characters of `text` to send in one injector call together with
+/// `bsCount` Backspaces, given the call's keystroke budget. Never splits a
+/// surrogate pair. Zero means the Backspaces alone fill the call.
+[[nodiscard]] constexpr std::size_t ReplaceBatchLength(
+    std::size_t bsCount, std::wstring_view text, std::size_t maxKeystrokes) noexcept {
+    if (bsCount >= maxKeystrokes) return 0;
+    std::size_t length = maxKeystrokes - bsCount;
+    if (length >= text.size()) return text.size();
+    const bool splitsSurrogatePair = length > 0
+        && text[length - 1] >= 0xD800 && text[length - 1] <= 0xDBFF;
+    if (splitsSurrogatePair) --length;
+    return length;
+}
+
 [[nodiscard]] bool IsCommitTrigger(uint32_t vkCode) noexcept;
 
 /// True when a commit trigger would insert text into the document. TSF uses

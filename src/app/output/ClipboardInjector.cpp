@@ -2,6 +2,7 @@
 #include "ClipboardInjector.h"
 #include "Internal.h"
 #include "Win32SendInputInjector.h"
+#include <algorithm>
 #include <atomic>
 #include <vector>
 #include <string>
@@ -141,6 +142,27 @@ static void ScheduleClipboardRestore() noexcept {
     }
 }
 
+// Win32SendInputInjector sends one batch per call and refuses, sending nothing,
+// what does not fit in it. A macro line of up to 200 characters reaches this
+// channel in one call, so the keystroke path splits the text. The Backspaces
+// are never split: an oversized count is a caller bug and must stay refused.
+static bool TypeInBatches(Win32SendInputInjector& keystrokes, std::size_t bsCount,
+                          std::wstring_view text, unsigned short reinjectVk) noexcept {
+    const std::size_t maxKeystrokes = keystrokes.MaxKeystrokesPerReplace();
+    if (bsCount > maxKeystrokes) return false;
+    do {
+        std::size_t length = (std::min)(text.size(), maxKeystrokes - bsCount);
+        const bool splitsSurrogatePair = length > 0 && length < text.size()
+            && text[length - 1] >= 0xD800 && text[length - 1] <= 0xDBFF;
+        if (splitsSurrogatePair) --length;
+        if (!keystrokes.Replace(bsCount, text.substr(0, length), reinjectVk)) return false;
+        text.remove_prefix(length);
+        reinjectVk = 0;
+        bsCount = 0;
+    } while (!text.empty());
+    return true;
+}
+
 bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
                                 unsigned short reinjectVk) noexcept {
     // reinjectVk is reachable here despite OutputDispatcher's clipboard branch
@@ -155,7 +177,7 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
     // Keystroke delivery for everything that needs no clipboard IPC. Shares
     // the SendInput channel's held-modifier handling (Shift+BS / Ctrl+BS).
     Win32SendInputInjector keystrokes(SuggestionDismissalPolicy::None);
-    if (text.empty()) return keystrokes.Replace(bsCount, text, reinjectVk);
+    if (text.empty()) return TypeInBatches(keystrokes, bsCount, text, reinjectVk);
 
     // ── Full clipboard injection path ──
 
@@ -192,7 +214,7 @@ bool ClipboardInjector::Replace(std::size_t bsCount, std::wstring_view text,
     // on the clipboard Ctrl+V would paste whatever the user copied last into
     // the word being typed. Either way: type the text instead.
     if (!g_hasOriginalClip || !WriteClipboardText(text)) {
-        const bool typed = keystrokes.Replace(bsCount, text, reinjectVk);
+        const bool typed = TypeInBatches(keystrokes, bsCount, text, reinjectVk);
         ScheduleClipboardRestore();
         return typed;
     }

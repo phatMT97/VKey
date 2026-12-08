@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <limits>
 #include <string_view>
 
 namespace NextKey::Output {
@@ -83,6 +84,16 @@ public:
     // app text drifts. Default false (vanilla single-process renderer).
     [[nodiscard]] virtual bool HasMultiProcessRenderer() const noexcept {
         return false;
+    }
+
+    // Most Backspaces plus characters one Replace() call may carry. The
+    // SendInput channels build a single fixed batch and refuse, sending
+    // nothing, a request that does not fit; callers with longer text (a macro
+    // line) split it by this. Channels that deliver text in one piece however
+    // long (clipboard paste, EM_REPLACESEL) keep the default and must not be
+    // split: consecutive pastes race the clipboard.
+    [[nodiscard]] virtual std::size_t MaxKeystrokesPerReplace() const noexcept {
+        return (std::numeric_limits<std::size_t>::max)();
     }
 
     // True iff physical WM_KEYDOWN must not be mixed with synthetic VK_PACKET

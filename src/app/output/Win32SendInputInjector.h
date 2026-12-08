@@ -32,6 +32,11 @@ public:
     // Channel trait — derived from the constructor-supplied policy.
     // HookEngine uses this to skip game-compat reinjectVk for Chromium
     // browsers (the bait char already handles suggest dismiss).
+    // 256-event batch, less the worst-case overhead around the keystrokes
+    // (eight held modifiers lifted and restored, suggestion prefix and its
+    // extra Backspace): (256 - 16 - 2 - 2) / 2.
+    std::size_t MaxKeystrokesPerReplace() const noexcept override { return 118; }
+
     bool NeedsBaitCharPrefix() const noexcept override {
         return suggestionDismissal_ == SuggestionDismissalPolicy::UnicodeBait;
     }
