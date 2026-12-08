@@ -498,6 +498,13 @@ bool EngineController::HandleKey(ITfContext* pContext, UINT vkCode) {
         if (HasMacroUndo()) {
             return UndoMacro(pContext);
         }
+        // A revive is only ever armed with an empty engine. One whose key-down
+        // never arrived (the host ran the test phase alone) would otherwise be
+        // spent on this Backspace: it would rewrite the old committed word and
+        // drop the word being composed now.
+        if (HasPendingRevive() && engine_->Count() > 0) {
+            ClearPendingRevive();
+        }
         // Revive path: engine was pre-seeded in OnTestKeyDown via
         // PrepareBackspaceRevive (and passed the English-word gate). Wire up
         // composition covering the cached range, then apply backspace.
