@@ -178,7 +178,7 @@ public:
         stack_.clear();
     }
 
-    /// Strong discard for a replay-context boundary (Enter / Tab — see
+    /// Strong discard for a replay-context boundary (see
     /// core/CommitUndoArmDecision.h IsReplayContextBoundary). Everything
     /// Cancel() drops, PLUS the in-progress keystroke history and the
     /// pushedToStack_ latch.

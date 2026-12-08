@@ -58,35 +58,49 @@ TEST(CommitUndoArmDecisionTest, VniDigitsAndPunctuation_Arm) {
     EXPECT_EQ(DecideCommitUndoArm(0xBE), CommitUndoArm::Arm);  // VK_OEM_PERIOD '.'
 }
 
-// --- Navigation keys skip (caret moved, but keep stack) --------------------
+// --- Non-printing triggers clear --------------------------------------------
+// The hook cannot read host text: replay assumes the committed word still sits
+// right before the caret with the one glyph that committed it in between.
+// Navigation moves the caret off the word, and every key here commits it with
+// no glyph after it — so the Backspace that Ready → Primed spends on "the gap"
+// would eat the word's last letter instead.
+//   "xin chao" Left Left "u" BS BS "s"  →  was "xináoao"
+//   "xin chao" End       "u" BS BS "s"  →  was "xin cáo" (caret never moved)
 
-TEST(CommitUndoArmDecisionTest, NavigationKeys_Skip) {
+TEST(CommitUndoArmDecisionTest, NonPrintingTriggers_Clear) {
     for (uint32_t vk : {VK_LEFT_, VK_UP_, VK_RIGHT_, VK_DOWN_, VK_HOME_, VK_END_,
                         VK_PRIOR_, VK_NEXT_, VK_ESCAPE_, VK_INSERT_,
                         VK_DELETE_}) {
-        EXPECT_EQ(DecideCommitUndoArm(vk), CommitUndoArm::Skip) << "vk=" << vk;
+        EXPECT_EQ(DecideCommitUndoArm(vk), CommitUndoArm::Clear) << "vk=" << vk;
     }
 }
 
 // --- Replay-context boundary policy ----------------------------------------
-// Single source of truth for "this key LEAVES the editing context, so a replay
-// window must never survive it". Enforced at one choke point in ProcessKeyDown
+// Single source of truth for "a replay window must never survive this key".
+// Enforced at one choke point in ProcessKeyDown
 // (CommitState::DiscardReplayContext) because the post-commit switch below is
 // unreachable when the engine is empty, when the commit is quick-consonant, or
 // when no stack entry is pushed — and HandleBackspace re-arms replay from any
 // stack that survives.
 
-TEST(CommitUndoArmDecisionTest, ReplayContextBoundary_IsEnterAndTabOnly) {
-    EXPECT_TRUE(NextKey::IsReplayContextBoundary(VK_RETURN_));
-    EXPECT_TRUE(NextKey::IsReplayContextBoundary(VK_TAB_));
+TEST(CommitUndoArmDecisionTest, ReplayContextBoundary_CoversEveryCaretOrGaplessKey) {
+    for (uint32_t vk : {VK_RETURN_, VK_TAB_, VK_LEFT_, VK_UP_, VK_RIGHT_, VK_DOWN_,
+                        VK_HOME_, VK_END_, VK_PRIOR_, VK_NEXT_, VK_INSERT_,
+                        VK_DELETE_}) {
+        EXPECT_TRUE(NextKey::IsReplayContextBoundary(vk)) << "vk=" << vk;
+    }
+}
 
-    // Same-field navigation is NOT a boundary — multi-word backward replay
-    // legitimately depends on the stack surviving these.
-    for (uint32_t vk : {VK_LEFT_, VK_UP_, VK_RIGHT_, VK_DOWN_, VK_HOME_, VK_END_,
-                        VK_PRIOR_, VK_NEXT_, VK_ESCAPE_, VK_INSERT_, VK_DELETE_,
-                        VK_SPACE_}) {
+TEST(CommitUndoArmDecisionTest, ReplayContextBoundary_ExcludesKeysThatKeepTheWindow) {
+    // Space arms the window, Backspace walks it, and Escape is the restore-raw
+    // key while Primed — discarding on any of them would kill the feature.
+    for (uint32_t vk : {VK_SPACE_, VK_BACK_, VK_ESCAPE_}) {
         EXPECT_FALSE(NextKey::IsReplayContextBoundary(vk)) << "vk=" << vk;
     }
+    for (uint32_t vk = 'A'; vk <= 'Z'; ++vk)
+        EXPECT_FALSE(NextKey::IsReplayContextBoundary(vk)) << "vk=" << vk;
+    for (uint32_t vk = '0'; vk <= '9'; ++vk)
+        EXPECT_FALSE(NextKey::IsReplayContextBoundary(vk)) << "vk=" << vk;
 }
 
 TEST(CommitUndoArmDecisionTest, BoundaryKeysAgreeWithArmDecision) {
@@ -100,23 +114,13 @@ TEST(CommitUndoArmDecisionTest, BoundaryKeysAgreeWithArmDecision) {
     }
 }
 
-// --- Tab clears (unlike same-field navigation, Tab commonly moves focus to
-// a DIFFERENT control) -------------------------------------------------------
+// --- Tab clears (it commonly moves focus to a DIFFERENT control) ------------
 
 TEST(CommitUndoArmDecisionTest, Tab_Clears) {
-    // Regression: Skip previously kept commitStack_ alive across a Tab-driven
-    // focus change, so backspacing-to-empty in the NEW field could re-arm
-    // Ready from the OLD field's stack entry and replay its text there.
+    // Regression: keeping commitStack_ alive across a Tab-driven focus change
+    // let backspacing-to-empty in the NEW field re-arm Ready from the OLD
+    // field's stack entry and replay its text there.
     EXPECT_EQ(DecideCommitUndoArm(VK_TAB_), CommitUndoArm::Clear);
-}
-
-// --- Enter is NOT misclassified as navigation ------------------------------
-
-TEST(CommitUndoArmDecisionTest, Enter_IsNot_Skip) {
-    // Enter sits numerically below the navigation block; make sure it routes to
-    // Clear, not Skip (Skip keeps the stack → the bug would persist).
-    EXPECT_NE(DecideCommitUndoArm(VK_RETURN_), CommitUndoArm::Skip);
-    EXPECT_NE(DecideCommitUndoArm(VK_RETURN_), CommitUndoArm::Arm);
 }
 
 // --- Ready gap: only spaces are countable ----------------------------------

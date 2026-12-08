@@ -1485,15 +1485,16 @@ void HookEngine::EndMacroUndoKey(DWORD vkCode, std::size_t engineCountBefore,
 bool HookEngine::ProcessKeyDownImpl(DWORD vkCode, DWORD /*scanCode*/, DWORD /*flags*/,
                                      bool preDrainShift, bool preDrainCapsLock, bool preDrainCtrl,
                                      bool preDrainAlt, bool preDrainWin) {
-    // Replay-context boundary (Enter / Tab) — the ONE choke point enforcing
-    // "a commit-undo replay window must never survive leaving the editing
-    // context". Runs before every guard, independent of engine emptiness, of
-    // whether a commit fires, and of whether that commit pushes a stack entry,
-    // because the post-commit DecideCommitUndoArm switch is unreachable on all
-    // of those paths (quick-consonant commit, empty history, Tab with an empty
-    // engine but a populated stack) while HandleBackspace still re-arms replay
-    // from any stack that survives. Enter additionally has an older dedicated
-    // guard inside the FSM; Tab never had one.
+    // Replay-context boundary (Enter / Tab / caret navigation / Delete /
+    // Insert) — the ONE choke point enforcing "a commit-undo replay window
+    // must never survive a key that moves the caret off the word or commits
+    // it without a trailing glyph". Runs before every guard, independent of
+    // engine emptiness, of whether a commit fires, and of whether that commit
+    // pushes a stack entry, because the post-commit DecideCommitUndoArm switch
+    // is unreachable on all of those paths (quick-consonant commit, empty
+    // history, a key pressed with an empty engine but a populated stack) while
+    // HandleBackspace still re-arms replay from any stack that survives. Enter
+    // and Ready-state navigation additionally have older guards inside the FSM.
     if (::NextKey::IsReplayContextBoundary(static_cast<uint32_t>(vkCode))) {
         commitState_.DiscardReplayContext();
     }
@@ -2130,11 +2131,9 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
         // testable; HookEngine.cpp is Win32-only). Only act when a new entry was
         // actually pushed (implies: not auto-restored / quick-consonant / empty).
         //   Arm   — Space / VNI digits / punctuation: word stays at caret.
-        //   Skip  — navigation keys: caret moved, keep stack but don't arm.
-        //   Clear — Enter: SENDS (chat) or NEW-LINE (editor) → word leaves the
-        //           caret; dropping the window+stack prevents a later Backspace
-        //           from replaying a now-inaccessible word (issue #210 chat
-        //           desync: "2 words stuck" → tones blocked until full delete).
+        //   Clear — any non-printing trigger. Normally unreachable: the
+        //           ProcessKeyDown choke point already dropped the history, so
+        //           nothing was pushed.
         if (commitState_.PushedToStack()) {
             switch (DecideCommitUndoArm(static_cast<uint32_t>(vkCode))) {
                 case CommitUndoArm::Arm: {
@@ -2152,7 +2151,6 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
                     break;
                 }
                 case CommitUndoArm::Clear: CancelCommitUndo();   break;
-                case CommitUndoArm::Skip:                        break;
             }
         }
         // Sprint 1 Fix C/2026-05-05: in async-render hosts (Win11 New Notepad
@@ -2197,6 +2195,10 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
     if (engine_->Count() > 0) {
         HOOK_LOG(L"  other key vk=0x%02X with pending composition → commit", vkCode);
         bool restored = CommitComposition();
+        // No glyph follows a word committed this way (F-keys, CapsLock, ...),
+        // so it has no gap for Ready → Primed to consume — same reason as
+        // IsReplayContextBoundary.
+        CancelCommitUndo();
         if (restored || dispatcher_.SynthEventsPending() > 0) {
             InjectKey(vkCode);
             return KeyOutcome::Eat;
