@@ -159,6 +159,50 @@ TEST(MacroUndoTailTest, SwallowedKeysClear) {
     }
 }
 
+TEST(MacroUndoTailTest, PassedThroughLetterTheEngineAppendedIsComposing) {
+    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 0, 1));
+    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 3, 4));
+    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/true, 1, 2));
+}
+
+TEST(MacroUndoTailTest, KeyTheEngineDidNotTakeIsNotComposing) {
+    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 0, 0));
+    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 2, 2));
+    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Space, /*eaten=*/false, 3, 0));
+    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Other, /*eaten=*/false, 1, 2));
+    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Backspace, /*eaten=*/true, 1, 0));
+}
+
+// Hook, default channel: "ngon" is four passed-through letters, then Space
+// commits it. The tail must end up holding the word once, not letter by letter.
+TEST(MacroUndoTailTest, WordOfPassedThroughLettersReturnsToAnchor) {
+    Typist t;
+    for (std::size_t typed = 0; typed < 4; ++typed) {
+        t.tail.OnKey({.kind = Kind::Letter,
+                      .delivered = true,
+                      .composing = Macro::IsComposedByEngine(Kind::Letter, false, typed, typed + 1),
+                      .composedBefore = typed > 0});
+    }
+    ASSERT_TRUE(t.tail.Active());
+    t.tail.Append(Unit::Word, 4);
+    t.tail.OnKey({.kind = Kind::Space, .delivered = true, .composedBefore = true});
+    EXPECT_EQ(t.tail.Size(), 6u);
+    t.PlainBackspace(5);
+    EXPECT_TRUE(t.tail.AtAnchor());
+}
+
+// One passed-through letter, deleted again by the engine: nothing was added,
+// so the tail is back at the anchor without an extra Backspace.
+TEST(MacroUndoTailTest, SinglePassedThroughLetterDeletedByEngineStaysAtAnchor) {
+    Typist t;
+    t.tail.OnKey({.kind = Kind::Letter,
+                  .delivered = true,
+                  .composing = Macro::IsComposedByEngine(Kind::Letter, false, 0, 1)});
+    t.tail.OnKey({.kind = Kind::Backspace, .composedBefore = true});
+    EXPECT_TRUE(t.tail.AtAnchor());
+    EXPECT_EQ(t.tail.Size(), 1u);
+}
+
 TEST(MacroUndoTailTest, RawLettersCountOneEach) {
     Typist t;
     for (int i = 0; i < 3; ++i) t.tail.OnKey({.kind = Kind::Letter, .delivered = true});

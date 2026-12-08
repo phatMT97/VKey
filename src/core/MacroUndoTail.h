@@ -41,6 +41,17 @@ struct TailKeyEvent {
     bool revived = false;         ///< A committed word was reopened by this key (already reported via RemoveWord).
 };
 
+/// Whether the engine took this key into the word being composed, i.e. what
+/// TailKeyEvent::composing must say. "Eaten" alone misses the Hook front end's
+/// no-transformation passthrough: a plain letter the engine merely appended
+/// reaches the document un-eaten, yet the commit later reports the whole word.
+[[nodiscard]] constexpr bool IsComposedByEngine(
+    TailKeyEvent::Kind kind, bool eaten,
+    std::size_t engineCountBefore, std::size_t engineCountAfter) noexcept {
+    if (eaten) return engineCountAfter > 0;
+    return kind == TailKeyEvent::Kind::Letter && engineCountAfter > engineCountBefore;
+}
+
 class UndoTail {
 public:
     enum class Unit : std::uint8_t { Word, Space, Comma, Period, Trigger };

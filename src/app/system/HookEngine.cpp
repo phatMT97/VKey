@@ -1473,9 +1473,9 @@ void HookEngine::EndMacroUndoKey(DWORD vkCode, std::size_t engineCountBefore,
     macroUndoTail_.OnKey(Macro::TailKeyEvent{
         .kind = kind,
         .chord = ctrl || alt || win,
-        .autorepeat = isAutorepeatBs_,
+        .autorepeat = isHeldBs_,
         .delivered = !eaten || macroUndoKeyDelivered_,
-        .composing = eaten && engineCountAfter > 0,
+        .composing = Macro::IsComposedByEngine(kind, eaten, engineCountBefore, engineCountAfter),
         .composedBefore = engineCountBefore > 0,
         .revived = macroUndoKeyRevived_,
     });
@@ -1535,8 +1535,14 @@ bool HookEngine::ProcessKeyDownImpl(DWORD vkCode, DWORD /*scanCode*/, DWORD /*fl
 
     // Track autorepeat for Backspace: fires when consecutive key-downs arrive without key-up (<80ms)
     const DWORD nowDown = GetTickCount();
-    isAutorepeatBs_ = (vkCode == VK_BACK && bsPhysicallyDown_ && lastDownVk_ == VK_BACK &&
-                       (nowDown - lastBackspaceTs_) < 80);
+    const bool bsStillDown = vkCode == VK_BACK && bsPhysicallyDown_ && lastDownVk_ == VK_BACK;
+    isAutorepeatBs_ = bsStillDown && (nowDown - lastBackspaceTs_) < 80;
+    // The first auto-repeat only arrives after the keyboard repeat delay (250 ms
+    // to 1 s), far outside the 80 ms window above, so it looked like a fresh tap
+    // and fired the macro undo under a key that was still repeating. The undo
+    // keys off "no key-up since the last Backspace" instead: a missed key-up
+    // then costs one undo, never a wrong deletion.
+    isHeldBs_ = bsStillDown;
     if (vkCode == VK_BACK) {
         bsPhysicallyDown_ = true;
         lastBackspaceTs_ = nowDown;
@@ -3550,7 +3556,7 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
 
     // Macro undo on Backspace (issues #264, #287): a single Backspace with
     // nothing typed after the expansion left on screen restores the shortcut.
-    if (vk == VK_BACK && !ctrl && !alt && !win && !isAutorepeatBs_
+    if (vk == VK_BACK && !ctrl && !alt && !win && !isHeldBs_
         && macroUndoTail_.AtAnchor()
         && engine_ && engine_->Count() == 0 && previousComposition_.empty()) {
         size_t pendingBs = macroUndoState_.expansionLength +
