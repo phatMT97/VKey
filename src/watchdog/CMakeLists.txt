@@ -18,7 +18,7 @@ target_compile_definitions(VKeyWatchdog PRIVATE
 # and shell APIs (Process32FirstW from TlHelp32) auto-linked via Windows.h.
 
 if(MSVC)
-    target_link_options(VKeyWatchdog PRIVATE /SUBSYSTEM:WINDOWS,6.01 /RELEASE)
+    target_link_options(VKeyWatchdog PRIVATE /SUBSYSTEM:WINDOWS,${VKEY_SUBSYSTEM_VERSION} /RELEASE)
 endif()
 
 set_target_properties(VKeyWatchdog PROPERTIES

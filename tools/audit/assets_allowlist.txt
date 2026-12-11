@@ -12,6 +12,7 @@ docs/images/vkey-expanded.png	own — screenshot of this application
 docs/images/vkey-full-UI.png	own — screenshot of this application
 docs/images/vkey-ui-colors.png	own — screenshot of this application
 docs/images/vkey-website.png	own — screenshot of the official website (www.vkey.qd.je)
+extern/sciter/bin/arm64/sciter.dll	Sciter.JS SDK (BSD 3-Clause, (c) 2020 Terra Informatica Software) from gitlab.com/sciter-engine/sciter-js-sdk (bin/windows.d2d/arm64, same tag as the x64 copy), unmodified, ships in ARM64 builds — notice in THIRD_PARTY_NOTICES.txt
 extern/sciter/bin/packfolder.exe	Sciter.JS SDK (BSD 3-Clause, (c) 2020 Terra Informatica Software) from gitlab.com/sciter-engine/sciter-js-sdk — notice in THIRD_PARTY_NOTICES.txt
 extern/sciter/bin/sciter.dll	Sciter.JS SDK (BSD 3-Clause, (c) 2020 Terra Informatica Software) from gitlab.com/sciter-engine/sciter-js-sdk, unmodified, ships in every release ZIP — notice in THIRD_PARTY_NOTICES.txt
 src/app/resources/icon.ico	own — owner-generated with an image model

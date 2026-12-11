@@ -8,15 +8,25 @@
 # Usage:
 #   .\tools\fetch-engine.ps1
 #   .\tools\fetch-engine.ps1 -Force
+#   .\tools\fetch-engine.ps1 -Arch ARM64   (into build-engine-arm64/)
 
 param(
-    [switch]$Force
+    [switch]$Force,
+    [ValidateSet("x64", "ARM64")]
+    [string]$Arch = "x64"
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $engineRoot = Join-Path $root "build-engine"
-$engineDll = Join-Path $engineRoot "lib\win-x64\vkey_engine.dll"
+$pinDir = Join-Path $root "extern\vkey_engine"
+$engineLib = "win-x64"
+if ($Arch -eq "ARM64") {
+    $engineRoot = Join-Path $root "build-engine-arm64"
+    $pinDir = Join-Path $pinDir "arm64"
+    $engineLib = "win-arm64"
+}
+$engineDll = Join-Path $engineRoot "lib\$engineLib\vkey_engine.dll"
 
 $engineSig = "$engineDll.sig"
 
@@ -62,11 +72,11 @@ if (-not $python) {
     exit 1
 }
 
-$tag = (Get-Content (Join-Path $root "extern\vkey_engine\engine.release") -Raw).Trim()
+$tag = (Get-Content (Join-Path $pinDir "engine.release") -Raw).Trim()
 Write-Host "fetching engine $tag ..." -ForegroundColor Yellow
 
 & $python (Join-Path $root "tools\fetch_engine.py") `
-    --lock (Join-Path $root "extern\vkey_engine\engine.lock") `
+    --lock (Join-Path $pinDir "engine.lock") `
     --dest $engineRoot `
     --repo phatMT97/VKey-rs `
     --tag $tag `

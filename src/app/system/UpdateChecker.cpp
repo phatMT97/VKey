@@ -204,12 +204,20 @@ UpdateInfo UpdateChecker::CheckForUpdate() noexcept {
         // Extract release page URL
         std::string htmlUrl = ExtractJsonString(response, "html_url");
 
-        // Find release asset
-#ifdef VKEY_LITE_MODE
-        std::string assetUrl = FindAssetUrl(response, "VKeyClassic-x64.zip");
+        // The package name carries the architecture, so a build is only ever
+        // offered its own. A release with no package for this architecture
+        // ends below as "no update" instead of installing the other one.
+#if defined(_M_ARM64)
+#define VKEY_UPDATE_ARCH "arm64"
 #else
-        std::string assetUrl = FindAssetUrl(response, "VKey-x64.zip");
+#define VKEY_UPDATE_ARCH "x64"
 #endif
+#ifdef VKEY_LITE_MODE
+        std::string assetUrl = FindAssetUrl(response, "VKeyClassic-" VKEY_UPDATE_ARCH ".zip");
+#else
+        std::string assetUrl = FindAssetUrl(response, "VKey-" VKEY_UPDATE_ARCH ".zip");
+#endif
+#undef VKEY_UPDATE_ARCH
 
         if (assetUrl.empty()) return info;
 

@@ -39,6 +39,10 @@ on:
         description: 'Include vkey_engine.dll with Sciter artifact output'
         type: boolean
         default: true
+      include_arm64:
+        description: 'Also build Windows ARM64 test artifacts (never released)'
+        type: boolean
+        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -331,6 +335,109 @@ jobs:
           name: unsigned-classic-binaries
           path: unsigned-classic-binaries/
           retention-days: 7
+
+  # ARM64 is a test lane. It builds and runs the tests on a real ARM64 machine,
+  # because cross-compiling on x64 can prove the code compiles but not that the
+  # lock-free paths hold on a weakly ordered CPU. Its artifacts are never part
+  # of a tag release: no release job needs this one or downloads from it.
+  build-arm64:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.include_arm64
+    runs-on: windows-11-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: Sciter
+            configure: -DVKEY_USE_RUST_ENGINE=ON -DVKEY_ENGINE_ROOT=build-engine
+            target: VKeyApp
+            exe: VKey.exe
+          - edition: Classic
+            configure: -DVKEY_LITE_MODE=ON -DVKEY_USE_RUST_ENGINE=OFF
+            target: VKeyLite
+            exe: VKeyClassic.exe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # Same contract as x64, separate pin: an engine release holds one
+      # architecture, so ARM64 has its own lock and tag under extern/vkey_engine/arm64.
+      - name: Fetch prebuilt ARM64 engine
+        if: matrix.edition == 'Sciter'
+        env:
+          ENGINE_TOKEN: ${{ secrets.VKEY_ENGINE_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "${ENGINE_TOKEN}" ]; then
+            echo "VKEY_ENGINE_TOKEN is unset or empty; the engine release repository is private." >&2
+            exit 1
+          fi
+          python tools/fetch_engine.py \
+            --lock extern/vkey_engine/arm64/engine.lock \
+            --dest build-engine \
+            --repo phatMT97/VKey-rs \
+            --tag "$(tr -d '[:space:]' < extern/vkey_engine/arm64/engine.release)" \
+            --token "${ENGINE_TOKEN}"
+
+      # No -G: the runner image decides which Visual Studio it carries, and
+      # CMake's default is the newest one installed.
+      - name: Configure
+        run: cmake -B build -A ARM64 ${{ matrix.configure }}
+
+      - name: Build ${{ matrix.edition }} and its companions
+        run: |
+          cmake --build build --config Release --target ${{ matrix.target }} --parallel
+          cmake --build build --config Release --target VKeyTSF --parallel
+          cmake --build build --config Release --target VKeyWatchdog --parallel
+          cmake --build build --config Release --target VKeyBrowserHost --parallel
+
+      - name: Build tests
+        if: inputs.include_tests
+        run: cmake --build build --config Release --target VKeyTests --parallel
+
+      - name: Run tests natively on ARM64
+        if: inputs.include_tests
+        run: ctest --test-dir build --build-config Release --output-on-failure
+
+      - name: Gather ARM64 binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path payload | Out-Null
+          $files = @("${{ matrix.exe }}", "VKeyTSF.dll", "VKeyWatchdog.exe", "VKeyBrowserHost.exe")
+          if ("${{ matrix.edition }}" -eq "Sciter") { $files += "sciter.dll" }
+          foreach ($name in $files) {
+            Copy-Item "build/Release/$name" "payload/" -Force
+          }
+          if ("${{ matrix.edition }}" -eq "Sciter") {
+            Copy-Item "build-engine/lib/win-arm64/vkey_engine.dll" "payload/" -Force
+            Copy-Item "build-engine/lib/win-arm64/vkey_engine.dll.sig" "payload/" -Force
+            Copy-Item "extern/vkey_engine/LICENSE" "payload/vkey_engine.LICENSE.txt" -Force
+          }
+          Copy-Item "THIRD_PARTY_NOTICES.txt" "payload/" -Force
+
+      # An x64 binary under an ARM64 name would run, emulated, and quietly
+      # invalidate every test report that comes back.
+      - name: Assert every binary is ARM64
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem payload -Include *.exe, *.dll -Recurse) {
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $pe = [System.BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [System.BitConverter]::ToUInt16($bytes, $pe + 4)
+            if ($machine -ne 0xAA64) {
+              throw ("{0} is not ARM64 (machine 0x{1:X4})" -f $file.Name, $machine)
+            }
+          }
+
+      - name: Upload ARM64 artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VKey-${{ matrix.edition }}-arm64
+          path: payload/
+          if-no-files-found: error
+          retention-days: 30
 
   package:
     name: Package without release-write permission

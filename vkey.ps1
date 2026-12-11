@@ -10,6 +10,7 @@
 #   .\vkey.cmd local -Clean       ... after wiping the CMake cache
 #   .\vkey.cmd local -NoRun       ... build only, do not launch
 #   .\vkey.cmd local -FullLog     ... with the full CMake and MSBuild output
+#   .\vkey.cmd local -Arch ARM64  ... for Windows on ARM (separate build tree)
 #
 # Go through vkey.cmd. PowerShell refuses unsigned scripts, and this repository
 # usually sits on a mapped WSL drive, which Windows treats as remote - so even
@@ -41,6 +42,8 @@ param(
     [switch]$DebugBuild,
     # -Verbose is a common parameter too, hence the name.
     [switch]$FullLog,
+    [ValidateSet("x64", "ARM64")]
+    [string]$Arch = "x64",
     # Manual build switches to exclude optional extensions for testing
     [switch]$NoBrowser,
     [switch]$NoWatchdog,
@@ -56,6 +59,16 @@ $engineRoot = Join-Path $root "build-engine"
 $buildName = "build"
 if ($Lite) { $buildName = "build-lite-cpp" }
 if ($ClassicRust) { $buildName = "build-lite-rust" }
+# A CMake tree is fixed to one -A platform; switching it in place fails at
+# configure, so each architecture gets its own tree and its own engine pin.
+$engineLockDir = Join-Path $root "extern\vkey_engine"
+$engineLib = "win-x64"
+if ($Arch -eq "ARM64") {
+    $buildName = $buildName + "-arm64"
+    $engineRoot = Join-Path $root "build-engine-arm64"
+    $engineLockDir = Join-Path $engineLockDir "arm64"
+    $engineLib = "win-arm64"
+}
 $buildDir = Join-Path $root $buildName
 
 # Accept local / --local / -local.
@@ -89,9 +102,12 @@ if ($mode -eq "local") {
         Write-Host "[2/4] engine (built-in C++ only)" -ForegroundColor Yellow
         Write-Host "Official Classic never fetches, links, or loads the Rust engine." -ForegroundColor DarkGray
     }
+    elseif ($Engine -eq "Local" -and $Arch -eq "ARM64") {
+        Fail "The VKey-rs sync builds an x64 engine only. For ARM64 use -Engine Released."
+    }
     elseif ($Engine -eq "Local") {
         Write-Host "[2/4] engine ($Engine)" -ForegroundColor Yellow
-        $engineDll = Join-Path $engineRoot "lib\win-x64\vkey_engine.dll"
+        $engineDll = Join-Path $engineRoot "lib\$engineLib\vkey_engine.dll"
         $engineHeader = Join-Path $engineRoot "include\vkey_engine.h"
         $engineLock = Join-Path $engineRoot "engine.lock"
         if (-not (Test-Path $engineDll) -or
@@ -132,7 +148,7 @@ if ($mode -eq "local") {
     else {
         Write-Host "[2/4] engine ($Engine)" -ForegroundColor Yellow
         $fetch = Join-Path $root "tools\fetch-engine.ps1"
-        & $fetch
+        & $fetch -Arch $Arch
         if ($LASTEXITCODE -ne 0) { Fail "could not get the released engine" }
     }
 
@@ -172,7 +188,7 @@ if ($mode -eq "local") {
     }
 
     Write-Host "[3/4] configure" -ForegroundColor Yellow
-    cmake -S $root -B $buildDir -G "Visual Studio 18 2026" -A x64 @engineConfigure @liteConfigure @extConfigure @cmakeQuiet
+    cmake -S $root -B $buildDir -G "Visual Studio 18 2026" -A $Arch @engineConfigure @liteConfigure @extConfigure @cmakeQuiet
     if ($LASTEXITCODE -ne 0) { Fail "configure failed" }
 
     # Debug serves the Sciter UI from ui/ next to the exe instead of the
@@ -221,6 +237,7 @@ VKey
   .\vkey.cmd local -Clean       ... after wiping the CMake cache
   .\vkey.cmd local -NoRun       ... build only, do not launch
   .\vkey.cmd local -FullLog     ... with the full CMake and MSBuild output
+  .\vkey.cmd local -Arch ARM64  ... for Windows on ARM, in build*-arm64
 
 local  builds on this machine. It uses the engine synced from the adjacent
        VKey-rs checkout by default, keeps the Release optimizer, and never

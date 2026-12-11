@@ -1,0 +1,8 @@
+VKEY-ENGINE-LOCK-V2
+abi_version=11
+target=windows-aarch64
+asset_name=vkey_engine.dll
+installed_name=vkey_engine.dll
+byte_len=633856
+sha256=cb835b06a8796e33112f21357de6e6d73d11b90ffc4a9c0a5329f319a3da28ab
+counter=1001001

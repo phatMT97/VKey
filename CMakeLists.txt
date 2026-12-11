@@ -59,9 +59,28 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Windows specific configurations
+# The prebuilt binaries this tree consumes (sciter.dll, vkey_engine.dll) exist
+# once per architecture, so everything that picks one keys off this name.
+set(VKEY_WIN_ARCH "x64")
+# x64 stamps 6.01 so the binaries still start on Windows 7. The linker refuses
+# that number for ARM64, whose floor is 6.02, and substitutes its own default
+# with LNK4010.
+set(VKEY_SUBSYSTEM_VERSION "6.01")
+if(MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64")
+    set(VKEY_WIN_ARCH "arm64")
+    set(VKEY_SUBSYSTEM_VERSION "6.02")
+endif()
+
 if(MSVC)
     add_compile_options(/MP /W4 /WX /permissive- /utf-8)
     add_definitions(-DUNICODE -D_UNICODE)
+    if(VKEY_WIN_ARCH STREQUAL "arm64")
+        # OutputDispatcher and TrayIcon, the classes that hold a
+        # std::atomic<std::shared_ptr<T>>, are padded on ARM64 and not on x64,
+        # so C4324 fires there only. The padding is harmless; under /WX the
+        # warning would stop the build.
+        add_compile_options(/wd4324)
+    endif()
     # Size shrink. Most flags here are already implicit in MSVC's /O2 Release
     # path (/Gy is implied by /O2; /OPT:REF and /OPT:ICF are on by default when
     # /INCREMENTAL:NO is set, which CMake Release defaults to). We restate them
@@ -233,7 +252,15 @@ if(VKEY_USE_RUST_ENGINE)
     set(VKEY_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/extern/vkey_engine" CACHE PATH
         "Directory holding the prebuilt engine: engine.lock, include/, lib/")
     set(VKEY_ENGINE_LOCK_PATH "${VKEY_ENGINE_ROOT}/engine.lock")
-    set(VKEY_ENGINE_DLL "${VKEY_ENGINE_ROOT}/lib/win-x64/vkey_engine.dll")
+    set(VKEY_ENGINE_DLL "${VKEY_ENGINE_ROOT}/lib/win-${VKEY_WIN_ARCH}/vkey_engine.dll")
+    # The lock names its architecture. Requiring the one being built means an x64
+    # lock beside an ARM64 build fails here, not as a silent C++ fallback at run
+    # time when the loader cannot map a DLL for the other machine.
+    if(VKEY_WIN_ARCH STREQUAL "arm64")
+        set(_vkey_engine_lock_target "windows-aarch64")
+    else()
+        set(_vkey_engine_lock_target "windows-x86_64")
+    endif()
     # The public key is committed here, never fetched: fetching the thing that
     # decides what to trust alongside the thing being trusted proves nothing.
     set(VKEY_ENGINE_PUBKEY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/extern/vkey_engine/engine.pub")
@@ -256,12 +283,14 @@ if(VKEY_USE_RUST_ENGINE)
     file(READ "${VKEY_ENGINE_LOCK_PATH}" _vkey_engine_lock LIMIT 1025)
     string(LENGTH "${_vkey_engine_lock}" _vkey_engine_lock_length)
     set(_vkey_engine_lock_pattern
-        "^VKEY-ENGINE-LOCK-V2\nabi_version=([0-9]+)\ntarget=windows-x86_64\nasset_name=vkey_engine[.]dll\ninstalled_name=vkey_engine[.]dll\nbyte_len=([0-9]+)\nsha256=([0-9a-f]+)\ncounter=([0-9]+)\n$")
+        "^VKEY-ENGINE-LOCK-V2\nabi_version=([0-9]+)\ntarget=${_vkey_engine_lock_target}\nasset_name=vkey_engine[.]dll\ninstalled_name=vkey_engine[.]dll\nbyte_len=([0-9]+)\nsha256=([0-9a-f]+)\ncounter=([0-9]+)\n$")
     string(REGEX MATCH "${_vkey_engine_lock_pattern}" _vkey_engine_lock_match
         "${_vkey_engine_lock}")
     if(_vkey_engine_lock_length GREATER 1024 OR
        NOT "${_vkey_engine_lock_match}" STREQUAL "${_vkey_engine_lock}")
-        message(FATAL_ERROR "extern/vkey_engine/engine.lock is not canonical V2")
+        message(FATAL_ERROR
+            "${VKEY_ENGINE_LOCK_PATH} is not a canonical V2 lock for "
+            "${_vkey_engine_lock_target}")
     endif()
     set(VKEY_ENGINE_LOCK_ABI "${CMAKE_MATCH_1}")
     set(VKEY_ENGINE_LOCK_BYTES "${CMAKE_MATCH_2}")
@@ -693,7 +722,7 @@ endif()
 target_include_directories(VKeyApp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>")
 set_target_properties(VKeyApp PROPERTIES OUTPUT_NAME "VKey")
 if(MSVC)
-    target_link_options(VKeyApp PRIVATE /SUBSYSTEM:WINDOWS,6.01)
+    target_link_options(VKeyApp PRIVATE /SUBSYSTEM:WINDOWS,${VKEY_SUBSYSTEM_VERSION})
 endif()
 endif()
 
@@ -841,7 +870,7 @@ if(VKEY_LITE_MODE AND WIN32)
     target_include_directories(VKeyLite PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>")
     set_target_properties(VKeyLite PROPERTIES OUTPUT_NAME "VKeyClassic")
     if(MSVC)
-        target_link_options(VKeyLite PRIVATE /SUBSYSTEM:WINDOWS,6.01)
+        target_link_options(VKeyLite PRIVATE /SUBSYSTEM:WINDOWS,${VKEY_SUBSYSTEM_VERSION})
     endif()
 endif()
 
@@ -852,9 +881,17 @@ if(WIN32)
         target_link_libraries(VKeyApp PRIVATE advapi32 user32 ole32 shell32 dwmapi uuid urlmon version comctl32 winmm bcrypt winhttp)
 
         # Copy sciter.dll to output directory
+        # x64 keeps its original path; packfolder.exe beside it is a build-time
+        # tool that always runs on the build host.
+        if(VKEY_WIN_ARCH STREQUAL "x64")
+            set(_vkey_sciter_dll "${CMAKE_CURRENT_SOURCE_DIR}/extern/sciter/bin/sciter.dll")
+        else()
+            set(_vkey_sciter_dll
+                "${CMAKE_CURRENT_SOURCE_DIR}/extern/sciter/bin/${VKEY_WIN_ARCH}/sciter.dll")
+        endif()
         add_custom_command(TARGET VKeyApp POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/extern/sciter/bin/sciter.dll"
+                "${_vkey_sciter_dll}"
                 "$<TARGET_FILE_DIR:VKeyApp>/sciter.dll"
             COMMENT "Copying sciter.dll to output directory"
         )

@@ -26,8 +26,9 @@ the committed lock, and a file that does not match both is deleted rather than
 installed. There is no `.sha256` sidecar fetched alongside the artifact: a digest
 from the same place as the file it describes proves nothing.
 
-Scope: the lock describes the Windows x86_64 DLL only (`target=windows-x86_64`),
-which is what CI builds. There is no lock entry for `libvkey_engine.so`, so this
+Scope: a lock describes one Windows DLL, `target=windows-x86_64` (installed
+under lib/win-x64) or `target=windows-aarch64` (lib/win-arm64); an engine release
+holds exactly one of them. There is no lock entry for `libvkey_engine.so`, so this
 script will not pretend to verify one — Linux developers keep using the VKey-rs
 sync script, whose output is trusted because it is produced locally.
 """
@@ -48,13 +49,20 @@ from pathlib import Path
 LOCK_PATTERN = re.compile(
     r"^VKEY-ENGINE-LOCK-V2\n"
     r"abi_version=(?P<abi>[0-9]+)\n"
-    r"target=(?P<target>windows-x86_64)\n"
+    r"target=(?P<target>windows-x86_64|windows-aarch64)\n"
     r"asset_name=(?P<asset>vkey_engine\.dll)\n"
     r"installed_name=vkey_engine\.dll\n"
     r"byte_len=(?P<bytes>[0-9]+)\n"
     r"sha256=(?P<sha>[0-9a-f]{64})\n"
     r"counter=(?P<counter>[0-9]+)\n$"
 )
+
+# Lock target -> lib/ subdirectory. CMake reads the same mapping from the
+# architecture it is building for, so a lock for the other one is never found.
+TARGET_LIB_DIRS = {
+    "windows-x86_64": "win-x64",
+    "windows-aarch64": "win-arm64",
+}
 
 MAX_LOCK_BYTES = 1024
 # The plan caps the engine artifact at 8 MiB; refuse anything larger before it
@@ -173,7 +181,7 @@ def main() -> int:
         print(f"fetch_engine: {error}", file=sys.stderr)
         return 1
 
-    dest_dir = args.dest / "lib" / "win-x64"
+    dest_dir = args.dest / "lib" / TARGET_LIB_DIRS[lock["target"]]
     dest_dir.mkdir(parents=True, exist_ok=True)
     final = dest_dir / lock["asset"]
     staging = dest_dir / f".{lock['asset']}.partial"
@@ -229,6 +237,10 @@ def main() -> int:
     if args.dest.resolve() != source_root:
         (args.dest / "engine.lock").write_bytes(args.lock.read_bytes())
         header = source_root / "include" / "vkey_engine.h"
+        if not header.exists():
+            # A per-architecture pin (extern/vkey_engine/arm64/) holds only its
+            # lock; the C ABI header is the same for every architecture.
+            header = Path(__file__).resolve().parents[1] / "extern" / "vkey_engine" / "include" / "vkey_engine.h"
         if header.exists():
             (args.dest / "include").mkdir(parents=True, exist_ok=True)
             (args.dest / "include" / "vkey_engine.h").write_bytes(header.read_bytes())
