@@ -3555,13 +3555,13 @@ NextKey::Pipeline::MacroOutcome HookEngine::HandleMacro(
     auto hotkeysSnap = hotkeys_.load(std::memory_order_acquire);
     const uint32_t currentMods = ComputeModMask(ctrl, shift, alt, win);
 
-    // Macro undo on Backspace (issues #264, #287): a single Backspace with
-    // nothing typed after the expansion left on screen restores the shortcut.
+    // Macro undo on Backspace (issues #264, #287): a single Backspace with the
+    // caret right after the expanded text restores the shortcut. The trigger
+    // character counts as typed after it, so its own Backspace comes first.
     if (vk == VK_BACK && !ctrl && !alt && !win && !isHeldBs_
         && macroUndoTail_.AtAnchor()
         && engine_ && engine_->Count() == 0 && previousComposition_.empty()) {
-        size_t pendingBs = macroUndoState_.expansionLength +
-                            (macroUndoTail_.HasTrailingTrigger() ? 1 : 0);
+        size_t pendingBs = macroUndoState_.expansionLength;
         std::wstring shortcut = std::move(macroUndoState_.shortcut);
         ClearMacroUndo();
         macroUndoGuard_.NoteUndone(shortcut);

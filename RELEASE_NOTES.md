@@ -6,7 +6,7 @@ Bản cập nhật tập trung vào **gõ tắt**, **khả năng tương thích 
 
 ### ✨ Tính năng mới
 
-- **Hoàn tác gõ tắt bằng Backspace:** gõ `bbh` → `bún bò Huế`, nhấn Backspace để trở về `bbh`, kể cả khi đã gõ tiếp vài từ rồi xoá ngược về. Bật trong phần **Gõ tắt**. ([#264](https://github.com/phatMT97/VKey/issues/264), [#287](https://github.com/phatMT97/VKey/issues/287))
+- **Hoàn tác gõ tắt bằng Backspace:** gõ `bbh` + Space → `bún bò Huế `. Backspace lần đầu xoá dấu cách (gõ nhầm dấu thì gõ lại dấu đúng là xong), Backspace lần hai trở về `bbh`, kể cả khi đã gõ tiếp vài từ rồi xoá ngược về. Bật trong phần **Gõ tắt**. ([#264](https://github.com/phatMT97/VKey/issues/264), [#287](https://github.com/phatMT97/VKey/issues/287))
 - **Viết hoa theo từ gõ tắt:** `BBH` → `BÚN BÒ HUẾ`, `Bbh` → `Bún bò Huế`. Muốn ra `Bún Bò Huế` như bản cũ thì bật **Viết hoa đầu từng từ**. ([#265](https://github.com/phatMT97/VKey/issues/265))
 - **Khởi động lại VKey** từ menu chuột phải ở khay hệ thống, dùng khi game hay phần mềm khác chiếm mất bàn phím. ([#274](https://github.com/phatMT97/VKey/issues/274))
 - **Trì hoãn khởi động cùng Windows** (0–60 giây, nên dùng 3–5 giây) trong tab **Hệ thống**. ([#274](https://github.com/phatMT97/VKey/issues/274))

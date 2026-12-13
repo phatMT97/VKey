@@ -1158,6 +1158,7 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
     const auto expected = Macro::ReplacementDocumentText(
         plan, previousComposition, macroCrossCommit_, triggerChar, committedMacroText_);
     std::wstring replacement = Macro::ExpandEscapesForClipboard(plan.expansion);
+    const std::size_t expansionLength = replacement.size();
     bool eatTrigger = plan.isPartOfMacro;
     if (!eatTrigger && (vkCode == VK_SPACE || triggerChar > L' ')) {
         replacement += (vkCode == VK_SPACE) ? L' ' : triggerChar;
@@ -1197,10 +1198,11 @@ EngineController::MacroResult EngineController::HandleMacroTrigger(
     if (activeConfig_.macroUndoOnBackspace && !plan.shortcut.empty() && !rearmBlocked
         && (vkCode == VK_SPACE || triggerChar > L' ')) {
         macroUndoState_.shortcut = std::move(plan.shortcut);
-        macroUndoState_.expansion = replacement;
-        macroUndoState_.expansionLength = replacement.size();
-        // The trigger character is part of `replacement`, so nothing trails it.
-        macroUndoTail_.Arm(/*hasTrailingTrigger=*/false);
+        // The trigger character went into the document with `replacement`, but
+        // the undo only covers the expansion: the trigger is deleted first.
+        macroUndoState_.expansion = replacement.substr(0, expansionLength);
+        macroUndoState_.expansionLength = expansionLength;
+        macroUndoTail_.Arm(/*hasTrailingTrigger=*/replacement.size() > expansionLength);
     } else {
         ResetMacroUndo();
     }

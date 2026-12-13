@@ -40,17 +40,44 @@ public:
     UndoTail tail;
 };
 
+/// Everything typed after the trigger is gone again. The trigger's own
+/// Backspace is what brings the undo back.
+void ExpectOnlyTriggerLeft(Typist& t) {
+    EXPECT_EQ(t.tail.Size(), 1u);
+    EXPECT_FALSE(t.tail.AtAnchor());
+    t.PlainBackspace();
+    EXPECT_TRUE(t.tail.AtAnchor());
+}
+
 TEST(MacroUndoTailTest, InactiveByDefault) {
     UndoTail tail;
     EXPECT_FALSE(tail.Active());
     EXPECT_FALSE(tail.AtAnchor());
 }
 
-TEST(MacroUndoTailTest, AtAnchorRightAfterExpansion) {
+TEST(MacroUndoTailTest, TriggerIsDeletedBeforeTheUndoIsOffered) {
     Typist t;
-    EXPECT_TRUE(t.tail.AtAnchor());
-    EXPECT_TRUE(t.tail.HasTrailingTrigger());
+    EXPECT_FALSE(t.tail.AtAnchor());
     EXPECT_EQ(t.tail.Size(), 1u);
+    t.PlainBackspace();
+    EXPECT_TRUE(t.tail.Active());
+    EXPECT_TRUE(t.tail.AtAnchor());
+}
+
+TEST(MacroUndoTailTest, AtAnchorRightAfterExpansionWithoutTrailingTrigger) {
+    Typist t(/*trailingTrigger=*/false);
+    EXPECT_TRUE(t.tail.AtAnchor());
+    EXPECT_EQ(t.tail.Size(), 0u);
+}
+
+// #264: "bb", Space, Backspace, comma fixes the delimiter and keeps the undo.
+TEST(MacroUndoTailTest, ReplacedDelimiterIsOrdinaryTail) {
+    Typist t;
+    t.PlainBackspace();
+    t.tail.OnKey({.kind = Kind::Comma, .delivered = true});
+    EXPECT_FALSE(t.tail.AtAnchor());
+    t.PlainBackspace();
+    EXPECT_TRUE(t.tail.AtAnchor());
 }
 
 TEST(MacroUndoTailTest, ExpandingKeyIsNotCountedTwice) {
@@ -82,7 +109,7 @@ TEST(MacroUndoTailTest, ReturnsToAnchorAfterTypingAndPlainBackspaces) {
         t.tail.OnKey({.kind = Kind::Backspace, .composedBefore = true});
     }
     t.PlainBackspace(8);
-    EXPECT_TRUE(t.tail.AtAnchor());
+    ExpectOnlyTriggerLeft(t);
 }
 
 TEST(MacroUndoTailTest, RevivedWordLeavesTheTail) {
@@ -91,7 +118,7 @@ TEST(MacroUndoTailTest, RevivedWordLeavesTheTail) {
     t.PlainBackspace();  // the space after the word
     t.tail.RemoveWord(3);
     t.tail.OnKey({.kind = Kind::Backspace, .revived = true});
-    EXPECT_TRUE(t.tail.AtAnchor());
+    ExpectOnlyTriggerLeft(t);
 }
 
 TEST(MacroUndoTailTest, RevivingMoreThanWasTypedClears) {
@@ -188,19 +215,18 @@ TEST(MacroUndoTailTest, WordOfPassedThroughLettersReturnsToAnchor) {
     t.tail.OnKey({.kind = Kind::Space, .delivered = true, .composedBefore = true});
     EXPECT_EQ(t.tail.Size(), 6u);
     t.PlainBackspace(5);
-    EXPECT_TRUE(t.tail.AtAnchor());
+    ExpectOnlyTriggerLeft(t);
 }
 
 // One passed-through letter, deleted again by the engine: nothing was added,
-// so the tail is back at the anchor without an extra Backspace.
-TEST(MacroUndoTailTest, SinglePassedThroughLetterDeletedByEngineStaysAtAnchor) {
+// so the tail holds what it held before the letter.
+TEST(MacroUndoTailTest, SinglePassedThroughLetterDeletedByEngineLeavesTheTailAsItWas) {
     Typist t;
     t.tail.OnKey({.kind = Kind::Letter,
                   .delivered = true,
                   .composing = Macro::IsComposedByEngine(Kind::Letter, false, 0, 1)});
     t.tail.OnKey({.kind = Kind::Backspace, .composedBefore = true});
-    EXPECT_TRUE(t.tail.AtAnchor());
-    EXPECT_EQ(t.tail.Size(), 1u);
+    ExpectOnlyTriggerLeft(t);
 }
 
 TEST(MacroUndoTailTest, RawLettersCountOneEach) {
@@ -208,7 +234,7 @@ TEST(MacroUndoTailTest, RawLettersCountOneEach) {
     for (int i = 0; i < 3; ++i) t.tail.OnKey({.kind = Kind::Letter, .delivered = true});
     EXPECT_EQ(t.tail.Size(), 4u);
     t.PlainBackspace(3);
-    EXPECT_TRUE(t.tail.AtAnchor());
+    ExpectOnlyTriggerLeft(t);
 }
 
 TEST(MacroUndoTailTest, RawLetterWhileComposingClears) {
@@ -264,7 +290,7 @@ TEST(MacroUndoTailTest, RetypedWordsDoNotUseUpTheLimit) {
         t.Word(2);
         t.PlainBackspace(3);
     }
-    EXPECT_TRUE(t.tail.AtAnchor());
+    ExpectOnlyTriggerLeft(t);
 }
 
 TEST(MacroUndoTailTest, OverflowClears) {
@@ -289,7 +315,7 @@ TEST(MacroUndoTailTest, ArmReplacesAnOlderTail) {
     t.Word(3);
     t.tail.Arm(false);
     EXPECT_TRUE(t.tail.AtAnchor());
-    EXPECT_FALSE(t.tail.HasTrailingTrigger());
+    EXPECT_EQ(t.tail.Size(), 0u);
 }
 
 TEST(UndoRearmGuardTest, BlocksOnlyTheSameShortcutOnce) {

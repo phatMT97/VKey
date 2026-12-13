@@ -178,8 +178,12 @@ VKey tích hợp sâu công nghệ TSF của Windows mang lại độ tương th
 - 💬 Hỗ trợ lưu trữ các đoạn gõ tắt dài tới **20.000 ký tự**, hỗ trợ xuống dòng thoải mái.
 - 🎯 Linh hoạt tùy chọn các phím để kích hoạt (trigger) gõ tắt như: phím Cách (`Space`), `Enter`, `Tab` hoặc các phím điều hướng.
 - 🔠 **Tự động viết hoa theo phím tắt:** Với `bbh = bún bò Huế`, gõ `bbh` giữ nguyên nội dung, `Bbh` ra `Bún bò Huế`, `BBH` ra `BÚN BÒ HUẾ`. Bật thêm **Viết hoa đầu từng từ** nếu muốn `Bbh` ra `Bún Bò Huế`. Chữ hoa do tùy chọn viết hoa đầu câu tự tạo chỉ nâng đầu cụm. Xem [quy tắc gõ tắt và viết hoa](MACRO_CASING.md).
-- ↩️ **Khôi phục từ gõ tắt khi nhấn Backspace:** Ngay sau khi bung nội dung đầy đủ (ví dụ `bbh` + Space ra `bún bò Huế `), nếu bạn nhấn Backspace thì VKey sẽ xoá toàn bộ cụm từ đã bung và khôi phục lại từ gõ tắt ban đầu (`bbh`) thay vì phải xoá lùi từng chữ. Bật/tắt trong tab **Gõ tắt** (mặc định tắt).
-  - Nhấn trong vòng 4 giây, trước khi gõ phím khác hoặc đổi vị trí nhập. Undo chỉ được giữ với trigger chèn chữ như Space/dấu câu, không áp dụng sau Enter/Tab/phím điều hướng. Với Hook, undo hỗ trợ macro Unicode một dòng gửi trực tiếp; macro gửi qua clipboard, bảng mã cũ hoặc ký tự tổ hợp/emoji vẫn dùng Backspace thông thường.
+- ↩️ **Khôi phục từ gõ tắt khi nhấn Backspace:** Sau khi bung nội dung đầy đủ (ví dụ `bbh` + Space ra `bún bò Huế `), Backspace hoạt động theo hai nấc, đúng với những gì đang hiện trên màn hình. Bật/tắt trong tab **Gõ tắt** (mặc định tắt).
+  - **Lần 1** xoá dấu cách hoặc dấu câu vừa gõ, còn lại `bún bò Huế`. Gõ nhầm dấu thì chỉ cần gõ lại dấu đúng: `bbh` + Space, Backspace, `,` ra `bún bò Huế,`.
+  - **Lần 2**, khi con trỏ nằm ngay sau nội dung đã bung, xoá cả cụm và khôi phục từ gõ tắt ban đầu (`bbh`) thay vì phải xoá lùi từng chữ. Sửa từ gõ tắt rồi nhấn phím kích hoạt thì bung lại (xoá `h`, gõ `m`, Space); để nguyên rồi gõ tiếp thì VKey giữ `bbh` như bạn đã gõ.
+  - Vẫn dùng được sau khi đã gõ thêm tối đa 12 từ (chữ, dấu cách, dấu phẩy, dấu chấm đơn): xoá ngược về tới nội dung đã bung rồi nhấn Backspace thêm một lần. Giữ Backspace, bấm chuột, dùng phím điều hướng hoặc gõ ký tự khác thì VKey thôi khôi phục, Backspace xoá như bình thường.
+  - Từ gõ tắt có dấu nằm sẵn trong nó (ví dụ `tks.`) không có dấu nào để xoá trước, nên một lần Backspace là khôi phục.
+  - Undo chỉ được giữ với trigger chèn chữ như Space/dấu câu, không áp dụng sau Enter/Tab/phím điều hướng. Với Hook, undo hỗ trợ macro Unicode một dòng gửi trực tiếp; macro gửi qua clipboard, bảng mã cũ hoặc ký tự tổ hợp/emoji vẫn dùng Backspace thông thường.
 
 ### <span id="watchdog">🔁 13. Tự khởi động lại (Watchdog)</span>
 - *Mặc định: Tắt.*

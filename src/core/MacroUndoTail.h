@@ -3,7 +3,12 @@
 //
 // Lets "Backspace restores the macro shortcut" survive typing after the
 // expansion: the tail is every character entered since the expansion, and the
-// undo is offered again once Backspace has removed all of it.
+// undo is offered once Backspace has removed all of it.
+//
+// The trigger character is the first of those characters (#264). One key press
+// cannot say both "wrong delimiter" and "wrong shortcut", so Backspace is not
+// asked to guess: it deletes the trigger like any other character, and only a
+// Backspace with the caret right after the expanded text restores the shortcut.
 //
 // Hook mode cannot read the document, so the undo there is a blind run of
 // backspaces — a tail that is off by one deletes the user's text. Hence the
@@ -63,15 +68,11 @@ public:
     static constexpr std::size_t kCapacity = 192;
 
     /// Start tracking right after an expansion. `hasTrailingTrigger` is true
-    /// when the trigger character follows the expansion in the document; the
-    /// undo then removes it together with the expansion.
+    /// when the trigger character follows the expansion in the document; it
+    /// then has to be deleted before the undo is offered.
     void Arm(bool hasTrailingTrigger) noexcept {
         size_ = 0;
-        anchor_ = 0;
-        if (hasTrailingTrigger) {
-            units_[size_++] = Unit::Trigger;
-            anchor_ = 1;
-        }
+        if (hasTrailingTrigger) units_[size_++] = Unit::Trigger;
         active_ = true;
         armedThisKey_ = true;
     }
@@ -80,7 +81,6 @@ public:
         active_ = false;
         armedThisKey_ = false;
         size_ = 0;
-        anchor_ = 0;
     }
 
     /// Call when a key starts on a front end that always finishes the key in
@@ -90,11 +90,9 @@ public:
 
     [[nodiscard]] bool Active() const noexcept { return active_; }
 
-    /// True when nothing typed after the expansion is left — the next single
+    /// True when the caret is right after the expanded text — the next single
     /// Backspace may restore the shortcut.
-    [[nodiscard]] bool AtAnchor() const noexcept { return active_ && size_ == anchor_; }
-
-    [[nodiscard]] bool HasTrailingTrigger() const noexcept { return active_ && anchor_ == 1; }
+    [[nodiscard]] bool AtAnchor() const noexcept { return active_ && size_ == 0; }
 
     /// Characters currently tracked after the expansion (trigger included).
     [[nodiscard]] std::size_t Size() const noexcept { return active_ ? size_ : 0; }
@@ -123,7 +121,7 @@ public:
     /// One plain Backspace reached the document.
     void RemoveLast() noexcept {
         if (!active_) return;
-        if (size_ <= anchor_) {
+        if (size_ == 0) {
             Clear();  // deleting into the expansion itself
             return;
         }
@@ -133,7 +131,7 @@ public:
     /// A committed word of `length` characters went back into composition.
     void RemoveWord(std::size_t length) noexcept {
         if (!active_) return;
-        if (length == 0 || length > size_ - anchor_) {
+        if (length == 0 || length > size_) {
             Clear();
             return;
         }
@@ -211,7 +209,6 @@ private:
 
     std::array<Unit, kCapacity> units_{};
     std::size_t size_ = 0;
-    std::size_t anchor_ = 0;
     bool active_ = false;
     bool armedThisKey_ = false;
 };
