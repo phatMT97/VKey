@@ -174,6 +174,15 @@ static LRESULT CALLBACK CheckboxSubclassProc(HWND hWnd, UINT msg, WPARAM wParam,
         EndPaint(hWnd, &ps);
         return 0; // Handled
     }
+    if (msg == WM_ENABLE && th) {
+        // The button class repaints itself straight to the window DC on
+        // WM_ENABLE, bypassing WM_PAINT, which leaves a native checkbox where
+        // DrawCheckbox's one should be (#266). The enabled state already lives
+        // in WS_DISABLED, so skipping the class proc loses nothing but that paint.
+        LRESULT result = DefWindowProcW(hWnd, msg, wParam, lParam);
+        InvalidateRect(hWnd, nullptr, FALSE);
+        return result;
+    }
     return DefSubclassProc(hWnd, msg, wParam, lParam);
 }
 

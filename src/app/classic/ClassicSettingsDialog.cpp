@@ -204,7 +204,7 @@ void ClassicSettingsDialog::CreateCompactControls() {
     int offset = Dpi(8);
     int gbX = Dpi(8);
 
-    CreateLabel(L"  Cơ bản", gbX + Dpi(6), Dpi(2) + offset, Dpi(90), Dpi(18), 2999);
+    CreateLabel(L"  Cơ bản", gbX + Dpi(6), Dpi(2) + offset, Dpi(90), Dpi(kLabelHeight), 2999);
 
     int x1 = Dpi(kPadding);
     int y = Dpi(kPadding + 8) + offset;
@@ -216,7 +216,7 @@ void ClassicSettingsDialog::CreateCompactControls() {
     // Row 1: "Kieu go" and "Bang ma" side by side
     CreateLabel(L"Kiểu gõ", x1, y, colW, Dpi(kLabelHeight), IDC_STATIC_METHOD);
     CreateLabel(L"Bảng mã", col2X, y, colW, Dpi(kLabelHeight), IDC_STATIC_ENCODING);
-    y += Dpi(kLabelHeight + kRowGap);
+    y += Dpi(kLabelHeight + kLabelGap);
 
     comboMethod_ = CreateCombo(x1, y, colW - Dpi(24), Dpi(kComboHeight + 120), IDC_COMBO_METHOD);
     ComboBox_AddString(comboMethod_, L"Telex");
@@ -241,7 +241,7 @@ void ClassicSettingsDialog::CreateCompactControls() {
 
     // Row 2: "Phim tat"
     CreateLabel(L"Phím chuyển (Việt/Anh)", x1, y, contentW, Dpi(kLabelHeight), IDC_STATIC_SWITCHKEY);
-    y += Dpi(kLabelHeight + kRowGap);
+    y += Dpi(kLabelHeight + kLabelGap);
 
     int btnW = Dpi(55);
     int cx = x1;
@@ -263,7 +263,8 @@ void ClassicSettingsDialog::CreateCompactControls() {
     // Render "Tiếng bíp khi chuyển" right after the hotkey edit textbox
     for (size_t i = 0; i < kSettingsCount && i < kMaxControls; ++i) {
         if (wcscmp(kSettings[i].id, L"beep-sound") == 0) {
-            checkControls_[i] = CreateCheck(kSettings[i].label, cx + editW + Dpi(18), y, Dpi(130), Dpi(kControlHeight), kSettings[i].win32Id);
+            const int beepX = cx + editW + Dpi(18);
+            checkControls_[i] = CreateCheck(kSettings[i].label, beepX, y, x1 + contentW - beepX, Dpi(kControlHeight), kSettings[i].win32Id);
             break;
         }
     }
@@ -558,7 +559,7 @@ void ClassicSettingsDialog::CreateAdvancedControls() {
         linkReportBug_ = CreateWindowExW(0, WC_LINK,
             L"<a href=\"https://github.com/phatMT97/VKey/issues\">Báo cáo lỗi</a>",
             WS_CHILD | WS_VISIBLE,
-            tcRc.right - Dpi(90), tcRc.bottom - Dpi(26), Dpi(80), Dpi(16),
+            tcRc.right - Dpi(90), tcRc.bottom - Dpi(26), Dpi(80), Dpi(kLabelHeight),
             hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LINK_REPORT_BUG)),
             hInstance_, nullptr);
     }

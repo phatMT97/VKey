@@ -108,7 +108,10 @@ private:
     static constexpr int kButtonHeight  = 32;
     static constexpr int kRowGap        = 5;
     static constexpr int kSectionGap    = 8;
-    static constexpr int kLabelHeight   = 16;
+    // The 10pt body font has an ~18-unit cell at every scale; a shorter label
+    // clips the descenders of "g" and "y" (#266).
+    static constexpr int kLabelHeight   = 20;
+    static constexpr int kLabelGap      = 1;
     static constexpr int kTabHeight     = 28;
 
     // -- State --
