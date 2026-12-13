@@ -7,6 +7,7 @@
 #include "core/Strings.h"
 #include "core/WinStrings.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/ImportModePrompt.h"
 #include "sciter-x-dom.hpp"
 #include <algorithm>
 #include <vector>
@@ -204,21 +205,16 @@ void MacroTableDialog::importMacros() {
     );
     if (path.empty()) return;
 
-    int msgboxID = MessageBoxW(
-        get_hwnd(),
-        S(StringId::IMPORT_KEEP_EXISTING),
-        L"VKey",
-        MB_ICONEXCLAMATION | MB_YESNO
-    );
-
-    bool append = (msgboxID == IDYES);
-    if (!append) {
-        macros_.clear();
-    }
+    const ImportMode mode = AskImportMode(get_hwnd());
+    if (mode == ImportMode::Cancel) return;
 
     // Read UTF-8 file
     std::ifstream infile(path);
     if (!infile.is_open()) return;
+
+    if (mode == ImportMode::Replace) {
+        macros_.clear();
+    }
 
     ParseConfigLines(infile, [&](const std::string& line) {
         // Split on first ':' (key:value format).

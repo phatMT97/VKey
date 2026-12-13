@@ -5,6 +5,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
+#include "app/helpers/ImportModePrompt.h"
 #include "app/helpers/ExcludedAppsStore.h"
 #include "core/PathUtil.h"
 
@@ -250,12 +251,8 @@ void ClassicExcludedAppsDialog::ImportFromFile() {
         L"Nhập danh sách ứng dụng");
     if (path.empty()) return;
 
-    // Ask replace or append
-    int choice = MessageBoxW(hwnd_,
-        L"Thay thế danh sách hiện tại hay thêm vào?",
-        L"Nhập file",
-        MB_YESNOCANCEL | MB_ICONQUESTION);
-    if (choice == IDCANCEL) return;
+    const ImportMode mode = AskImportMode(hwnd_);
+    if (mode == ImportMode::Cancel) return;
 
     std::ifstream file(path);
     if (!file.is_open()) {
@@ -263,7 +260,7 @@ void ClassicExcludedAppsDialog::ImportFromFile() {
         return;
     }
 
-    if (choice == IDYES) appList_.clear(); // Replace
+    if (mode == ImportMode::Replace) appList_.clear();
 
     ParseConfigLines(file, [&](const std::string& line) {
         MergeTaggedAppLine(appList_, line);

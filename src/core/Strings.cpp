@@ -68,7 +68,10 @@ static const wchar_t* const kVietnamese[] = {
     L"Không thể gỡ đăng ký TSF.\n"                   // TSF_UNREGISTER_FAILED
     L"Vui lòng chạy với quyền Administrator.",
     L"Không thể thêm VKey vào danh sách loại trừ.",  // EXCLUDED_CANNOT_SELF
-    L"Bạn có muốn giữ lại danh sách hiện tại không?",    // IMPORT_KEEP_EXISTING
+    L"Thêm vào danh sách hiện tại hay thay thế toàn bộ?", // IMPORT_MODE_PROMPT
+    L"Thêm vào",                                     // IMPORT_MODE_APPEND
+    L"Thay thế",                                     // IMPORT_MODE_REPLACE
+    L"Hủy",                                          // IMPORT_MODE_CANCEL
     L"Không thể mở file để nạp dữ liệu.",                // IMPORT_FILE_OPEN_FAILED
     L"Không thể ghi file để xuất dữ liệu.",              // EXPORT_FILE_WRITE_FAILED
     L"Không thể tự khởi động lại để bỏ quyền Admin.\n"   // ADMIN_DEELEVATION_FAILED
@@ -162,7 +165,10 @@ static const wchar_t* const kEnglish[] = {
     L"Unable to unregister TSF.\n"                   // TSF_UNREGISTER_FAILED
     L"Please run as Administrator.",
     L"Cannot add VKey to the exclusion list.",   // EXCLUDED_CANNOT_SELF
-    L"Keep the existing list?",                      // IMPORT_KEEP_EXISTING
+    L"Add to the current list, or replace it?",      // IMPORT_MODE_PROMPT
+    L"Add",                                          // IMPORT_MODE_APPEND
+    L"Replace",                                      // IMPORT_MODE_REPLACE
+    L"Cancel",                                       // IMPORT_MODE_CANCEL
     L"Could not open file for import.",              // IMPORT_FILE_OPEN_FAILED
     L"Could not write file for export.",             // EXPORT_FILE_WRITE_FAILED
     L"Could not auto-restart to drop admin rights.\n"  // ADMIN_DEELEVATION_FAILED

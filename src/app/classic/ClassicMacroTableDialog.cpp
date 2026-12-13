@@ -5,6 +5,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
+#include "app/helpers/ImportModePrompt.h"
 
 #include <windowsx.h>
 #include <algorithm>
@@ -322,11 +323,8 @@ void ClassicMacroTableDialog::ImportFromFile() {
         L"Nhập bảng gõ tắt");
     if (path.empty()) return;
 
-    int choice = MessageBoxW(hwnd_,
-        L"Thay thế bảng hiện tại hay thêm vào?",
-        L"Nhập file",
-        MB_YESNOCANCEL | MB_ICONQUESTION);
-    if (choice == IDCANCEL) return;
+    const ImportMode mode = AskImportMode(hwnd_);
+    if (mode == ImportMode::Cancel) return;
 
     std::ifstream file(path);
     if (!file.is_open()) {
@@ -334,7 +332,7 @@ void ClassicMacroTableDialog::ImportFromFile() {
         return;
     }
 
-    if (choice == IDYES) macros_.clear();
+    if (mode == ImportMode::Replace) macros_.clear();
 
     ParseConfigLines(file, [&](const std::string& line) {
         auto colonPos = line.find(':');

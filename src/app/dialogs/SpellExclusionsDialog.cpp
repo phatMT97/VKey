@@ -3,6 +3,7 @@
 
 #include "SpellExclusionsDialog.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/ImportModePrompt.h"
 #include "core/config/ConfigManager.h"
 #include "core/config/LexiconTransaction.h"
 #include "core/config/LexiconValidation.h"
@@ -283,14 +284,9 @@ void SpellExclusionsDialog::importEntries(int targetList) {
                          std::istreambuf_iterator<char>());
     file.close();
 
-    int choice = MessageBoxW(
-        get_hwnd(),
-        L"Bạn có muốn thêm tiếp vào danh sách hiện tại (Chọn YES) hay thay thế toàn bộ danh sách (Chọn NO)?",
-        L"Chế độ nhập dữ liệu",
-        MB_YESNOCANCEL | MB_ICONQUESTION
-    );
-    if (choice == IDCANCEL) return;
-    bool append = (choice == IDYES);
+    const ImportMode mode = AskImportMode(get_hwnd());
+    if (mode == ImportMode::Cancel) return;
+    const bool append = (mode == ImportMode::Append);
 
     if (targetList == 0) {
         auto res = LexiconValidator::ParseAndValidateUserDictText(content, append ? &userDictWords_ : nullptr, append);

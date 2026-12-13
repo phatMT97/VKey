@@ -5,6 +5,7 @@
 #include "DialogUtils.h"
 #include "core/config/ConfigManager.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/ImportModePrompt.h"
 #include "helpers/ExcludedAppsStore.h"
 #include "core/PathUtil.h"
 #include "core/Strings.h"
@@ -196,19 +197,13 @@ void ExcludedAppsDialog::importApps() {
     );
     if (path.empty()) return;
 
-    int msgboxID = MessageBoxW(
-        get_hwnd(),
-        L"B\u1EA1n c\u00F3 mu\u1ED1n gi\u1EEF l\u1EA1i danh s\u00E1ch hi\u1EC7n t\u1EA1i kh\u00F4ng?",
-        L"Danh s\u00E1ch lo\u1EA1i tr\u1EEB",
-        MB_ICONEXCLAMATION | MB_YESNO
-    );
-
-    bool append = (msgboxID == IDYES);
+    const ImportMode mode = AskImportMode(get_hwnd());
+    if (mode == ImportMode::Cancel) return;
 
     std::ifstream infile(path);
     if (!infile.is_open()) return;
 
-    if (!append) {
+    if (mode == ImportMode::Replace) {
         appList_.clear();
     }
 
