@@ -37,6 +37,17 @@ TEST(AdvancedEngineDownloadPolicyTest, UsesCurrentReleaseTagAndExactAssetName) {
                                                        VKEY_VERSION_WSTR);
 }
 
+TEST(AdvancedEngineDownloadPolicyTest, Arm64DownloadsItsOwnAssetAndSignature) {
+    // An ARM64 process cannot load the x64 DLL, and the baked lock length
+    // would reject it anyway; the ARM64 asset sits beside it under its own name.
+    const std::wstring base = std::wstring(L"https://github.com/phatMT97/VKey/releases/download/v") +
+                              VKEY_VERSION_WSTR + L"/vkey_engine";
+    EXPECT_EQ(BuildAdvancedEngineReleaseUrl(ReleaseArch::X64), base + L".dll");
+    EXPECT_EQ(BuildAdvancedEngineReleaseUrl(ReleaseArch::Arm64), base + L"-arm64.dll");
+    EXPECT_EQ(BuildAdvancedEngineSignatureUrl(ReleaseArch::Arm64), base + L"-arm64.dll.sig");
+    EXPECT_STREQ(kAdvancedEngineAssetName, L"vkey_engine.dll");
+}
+
 TEST(AdvancedEngineDownloadPolicyTest, AllowsOnlyRequiredHttpsOrigins) {
     EXPECT_TRUE(IsAllowedAdvancedEngineUrl(BuildAdvancedEngineReleaseUrl()));
     EXPECT_TRUE(IsAllowedAdvancedEngineUrl(BuildAdvancedEngineReleasePageUrl()));

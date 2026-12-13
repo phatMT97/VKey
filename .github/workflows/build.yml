@@ -336,13 +336,12 @@ jobs:
           path: unsigned-classic-binaries/
           retention-days: 7
 
-  # ARM64 is a test lane. It builds and runs the tests on a real ARM64 machine,
-  # because cross-compiling on x64 can prove the code compiles but not that the
-  # lock-free paths hold on a weakly ordered CPU. Its artifacts are never part
-  # of a tag release: no release job needs this one or downloads from it.
+  # Builds and tests on a real ARM64 machine, because cross-compiling on x64 can
+  # prove the code compiles but not that the lock-free paths hold on a weakly
+  # ordered CPU. Every tag release builds it; a manual build only on request.
   build-arm64:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' && inputs.include_arm64
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.include_arm64)
     runs-on: windows-11-arm
     strategy:
       fail-fast: false
@@ -394,11 +393,11 @@ jobs:
           cmake --build build --config Release --target VKeyBrowserHost --parallel
 
       - name: Build tests
-        if: inputs.include_tests
+        if: github.event_name != 'workflow_dispatch' || inputs.include_tests
         run: cmake --build build --config Release --target VKeyTests --parallel
 
       - name: Run tests natively on ARM64
-        if: inputs.include_tests
+        if: github.event_name != 'workflow_dispatch' || inputs.include_tests
         run: ctest --test-dir build --build-config Release --output-on-failure
 
       - name: Gather ARM64 binaries
@@ -441,13 +440,14 @@ jobs:
 
   package:
     name: Package without release-write permission
-    needs: [validate, build-sciter, build-classic]
+    needs: [validate, build-sciter, build-classic, build-arm64]
     if: >-
       always() &&
       needs.validate.result == 'success' &&
       (needs.build-sciter.result == 'success' || needs.build-classic.result == 'success') &&
       (needs.build-sciter.result == 'success' || needs.build-sciter.result == 'skipped') &&
-      (needs.build-classic.result == 'success' || needs.build-classic.result == 'skipped')
+      (needs.build-classic.result == 'success' || needs.build-classic.result == 'skipped') &&
+      (needs.build-arm64.result == 'success' || needs.build-arm64.result == 'skipped')
     runs-on: windows-2022
     outputs:
       release-assets-artifact-id: ${{ steps.upload-release-assets.outputs.artifact-id }}
@@ -693,6 +693,100 @@ jobs:
           }
           Compress-Archive -Path "dist-classic/*" -DestinationPath VKeyClassic-x64.zip
 
+      # --- ARM64 release assets ---
+      # Same packages and companions as x64, from the binaries build-arm64 built
+      # and tested natively. Every loose asset carries -arm64 because a release
+      # holds both architectures and x64 keeps the names older clients request.
+      - name: Download ARM64 Sciter binaries
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: VKey-Sciter-arm64
+          path: arm64-sciter-binaries
+
+      - name: Download ARM64 Classic binaries
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: VKey-Classic-arm64
+          path: arm64-classic-binaries
+
+      - name: Fetch prebuilt ARM64 engine
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          ENGINE_TOKEN: ${{ secrets.VKEY_ENGINE_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "${ENGINE_TOKEN}" ]; then
+            echo "VKEY_ENGINE_TOKEN is unset or empty; the engine release repository is private." >&2
+            exit 1
+          fi
+          python tools/fetch_engine.py \
+            --lock extern/vkey_engine/arm64/engine.lock \
+            --dest "${{ github.workspace }}/build-engine-arm64" \
+            --repo phatMT97/VKey-rs \
+            --tag "$(tr -d '[:space:]' < extern/vkey_engine/arm64/engine.release)" \
+            --token "${ENGINE_TOKEN}"
+
+      - name: Package ARM64 release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-arm64, dist-classic-arm64 | Out-Null
+          foreach ($name in @("VKey.exe", "VKeyTSF.dll", "sciter.dll")) {
+            Copy-Item "arm64-sciter-binaries/$name" "dist-arm64/" -Force
+          }
+          Copy-Item "THIRD_PARTY_NOTICES.txt" "dist-arm64/" -Force
+          # Each edition's companions keep their build bytes: the hashes embedded
+          # in that edition's executable have to keep matching after the rename.
+          Copy-Item "arm64-sciter-binaries/VKeyWatchdog.exe" "VKeyWatchdog-arm64.exe" -Force
+          Copy-Item "arm64-sciter-binaries/VKeyBrowserHost.exe" "VKeyBrowserHost-arm64.exe" -Force
+
+          foreach ($name in @("VKeyClassic.exe", "VKeyTSF.dll")) {
+            Copy-Item "arm64-classic-binaries/$name" "dist-classic-arm64/" -Force
+          }
+          Copy-Item "THIRD_PARTY_NOTICES.txt" "dist-classic-arm64/" -Force
+          Copy-Item "arm64-classic-binaries/VKeyWatchdog.exe" "VKeyClassicWatchdog-arm64.exe" -Force
+          Copy-Item "arm64-classic-binaries/VKeyBrowserHost.exe" "VKeyClassicBrowserHost-arm64.exe" -Force
+
+          $engine = "${{ github.workspace }}/build-engine-arm64/lib/win-arm64/vkey_engine.dll"
+          if (-not (Test-Path "$engine.sig")) {
+            throw "vkey_engine.dll.sig is missing from the pinned ARM64 engine release"
+          }
+          Copy-Item $engine "vkey_engine-arm64.dll" -Force
+          Copy-Item "$engine.sig" "vkey_engine-arm64.dll.sig" -Force
+
+          # Under one release an x64 file under an ARM64 name would be installed
+          # and run emulated, and nothing downstream would notice.
+          $binaries = @(Get-ChildItem dist-arm64, dist-classic-arm64 -File |
+            Where-Object { $_.Extension -in ".exe", ".dll" }) + @(
+            Get-Item "VKeyWatchdog-arm64.exe", "VKeyBrowserHost-arm64.exe",
+              "VKeyClassicWatchdog-arm64.exe", "VKeyClassicBrowserHost-arm64.exe",
+              "vkey_engine-arm64.dll")
+          foreach ($file in $binaries) {
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $pe = [System.BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [System.BitConverter]::ToUInt16($bytes, $pe + 4)
+            if ($machine -ne 0xAA64) {
+              throw ("{0} is not ARM64 (machine 0x{1:X4})" -f $file.Name, $machine)
+            }
+          }
+
+          $packages = @{
+            "dist-arm64" = @("THIRD_PARTY_NOTICES.txt", "VKey.exe", "VKeyTSF.dll", "sciter.dll")
+            "dist-classic-arm64" = @("THIRD_PARTY_NOTICES.txt", "VKeyClassic.exe", "VKeyTSF.dll")
+          }
+          foreach ($dir in $packages.Keys) {
+            $expected = @($packages[$dir] | Sort-Object)
+            $actual = @(Get-ChildItem $dir -File | Select-Object -ExpandProperty Name | Sort-Object)
+            if (@(Get-ChildItem $dir -Directory -Recurse).Count -ne 0 -or (Compare-Object $expected $actual)) {
+              $actual | Write-Output
+              throw "$dir differs from its package allowlist"
+            }
+          }
+          Compress-Archive -Path "dist-arm64/*" -DestinationPath VKey-arm64.zip
+          Compress-Archive -Path "dist-classic-arm64/*" -DestinationPath VKeyClassic-arm64.zip
+
       # --- SHA-256 checksums ---
       - name: Generate SHA-256 checksums
         if: startsWith(github.ref, 'refs/tags/')
@@ -713,6 +807,11 @@ jobs:
           }
           $files += "vkey_engine.dll"
           $files += "vkey_engine.dll.sig"
+          $files += @(
+            "VKey-arm64.zip", "VKeyWatchdog-arm64.exe", "VKeyBrowserHost-arm64.exe",
+            "VKeyClassic-arm64.zip", "VKeyClassicWatchdog-arm64.exe", "VKeyClassicBrowserHost-arm64.exe",
+            "vkey_engine-arm64.dll", "vkey_engine-arm64.dll.sig"
+          )
           foreach ($file in $files) {
             $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
             "$hash  $file" | Out-File -Encoding ascii "$file.sha256"
@@ -743,6 +842,22 @@ jobs:
             vkey_engine.dll.sig
             vkey_engine.dll.sig.sha256
             vkey_engine.LICENSE.txt
+            VKey-arm64.zip
+            VKey-arm64.zip.sha256
+            VKeyBrowserHost-arm64.exe
+            VKeyBrowserHost-arm64.exe.sha256
+            VKeyWatchdog-arm64.exe
+            VKeyWatchdog-arm64.exe.sha256
+            VKeyClassic-arm64.zip
+            VKeyClassic-arm64.zip.sha256
+            VKeyClassicBrowserHost-arm64.exe
+            VKeyClassicBrowserHost-arm64.exe.sha256
+            VKeyClassicWatchdog-arm64.exe
+            VKeyClassicWatchdog-arm64.exe.sha256
+            vkey_engine-arm64.dll
+            vkey_engine-arm64.dll.sha256
+            vkey_engine-arm64.dll.sig
+            vkey_engine-arm64.dll.sig.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -849,7 +964,23 @@ jobs:
             "vkey_engine.dll.sha256",
             "vkey_engine.dll.sig",
             "vkey_engine.dll.sig.sha256",
-            "vkey_engine.LICENSE.txt"
+            "vkey_engine.LICENSE.txt",
+            "VKey-arm64.zip",
+            "VKey-arm64.zip.sha256",
+            "VKeyBrowserHost-arm64.exe",
+            "VKeyBrowserHost-arm64.exe.sha256",
+            "VKeyWatchdog-arm64.exe",
+            "VKeyWatchdog-arm64.exe.sha256",
+            "VKeyClassic-arm64.zip",
+            "VKeyClassic-arm64.zip.sha256",
+            "VKeyClassicBrowserHost-arm64.exe",
+            "VKeyClassicBrowserHost-arm64.exe.sha256",
+            "VKeyClassicWatchdog-arm64.exe",
+            "VKeyClassicWatchdog-arm64.exe.sha256",
+            "vkey_engine-arm64.dll",
+            "vkey_engine-arm64.dll.sha256",
+            "vkey_engine-arm64.dll.sig",
+            "vkey_engine-arm64.dll.sig.sha256"
           ) | Sort-Object
           $actual = @(
             Get-ChildItem $root -File |
@@ -860,7 +991,7 @@ jobs:
           if ($directories.Count -ne 0 -or (Compare-Object $expected $actual)) {
             $directories.FullName | Write-Output
             $actual | Write-Output
-            throw "Release artifact differs from the eighteen-file allowlist"
+            throw "Release artifact differs from the thirty-four-file allowlist"
           }
 
           foreach ($name in @(
@@ -871,7 +1002,15 @@ jobs:
             "VKeyClassicBrowserHost.exe",
             "VKeyClassicWatchdog.exe",
             "vkey_engine.dll",
-            "vkey_engine.dll.sig"
+            "vkey_engine.dll.sig",
+            "VKey-arm64.zip",
+            "VKeyBrowserHost-arm64.exe",
+            "VKeyWatchdog-arm64.exe",
+            "VKeyClassic-arm64.zip",
+            "VKeyClassicBrowserHost-arm64.exe",
+            "VKeyClassicWatchdog-arm64.exe",
+            "vkey_engine-arm64.dll",
+            "vkey_engine-arm64.dll.sig"
           )) {
             $path = Join-Path $root $name
             $line = (Get-Content "$path.sha256" -Raw).Trim()
@@ -889,6 +1028,8 @@ jobs:
           $packageEntries = @{
             "VKey-x64.zip" = @("THIRD_PARTY_NOTICES.txt", "VKey.exe", "VKeyTSF.dll", "sciter.dll")
             "VKeyClassic-x64.zip" = @("THIRD_PARTY_NOTICES.txt", "VKeyClassic.exe", "VKeyTSF.dll")
+            "VKey-arm64.zip" = @("THIRD_PARTY_NOTICES.txt", "VKey.exe", "VKeyTSF.dll", "sciter.dll")
+            "VKeyClassic-arm64.zip" = @("THIRD_PARTY_NOTICES.txt", "VKeyClassic.exe", "VKeyTSF.dll")
           }
           foreach ($archiveName in $packageEntries.Keys) {
             $expectedEntries = @($packageEntries[$archiveName] | Sort-Object)
@@ -940,7 +1081,12 @@ jobs:
             $existing = @()
             if ($LASTEXITCODE -eq 0) { $existing = @(($releaseJson | ConvertFrom-Json).assets.name) }
             $global:LASTEXITCODE = 0
-            $packages = [ordered]@{ "VKey-x64.zip" = 1; "VKeyClassic-x64.zip" = 2 }
+            # The edition is the signed field; the architecture is chosen by the
+            # package name, and every binary in it was checked to be that architecture.
+            $packages = [ordered]@{
+              "VKey-x64.zip" = 1; "VKeyClassic-x64.zip" = 2
+              "VKey-arm64.zip" = 1; "VKeyClassic-arm64.zip" = 2
+            }
             foreach ($package in $packages.GetEnumerator()) {
               $name = $package.Key
               $digest = [Convert]::FromHexString((Get-FileHash (Join-Path $root $name) -Algorithm SHA256).Hash)
@@ -976,6 +1122,10 @@ jobs:
             ${{ runner.temp }}/release-assets/VKeyClassic-x64.zip
             ${{ runner.temp }}/release-assets/VKey-x64.zip.sig
             ${{ runner.temp }}/release-assets/VKeyClassic-x64.zip.sig
+            ${{ runner.temp }}/release-assets/VKey-arm64.zip
+            ${{ runner.temp }}/release-assets/VKeyClassic-arm64.zip
+            ${{ runner.temp }}/release-assets/VKey-arm64.zip.sig
+            ${{ runner.temp }}/release-assets/VKeyClassic-arm64.zip.sig
 
       - name: Attest edition-specific companions
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -985,6 +1135,10 @@ jobs:
             ${{ runner.temp }}/release-assets/VKeyBrowserHost.exe
             ${{ runner.temp }}/release-assets/VKeyClassicWatchdog.exe
             ${{ runner.temp }}/release-assets/VKeyClassicBrowserHost.exe
+            ${{ runner.temp }}/release-assets/VKeyWatchdog-arm64.exe
+            ${{ runner.temp }}/release-assets/VKeyBrowserHost-arm64.exe
+            ${{ runner.temp }}/release-assets/VKeyClassicWatchdog-arm64.exe
+            ${{ runner.temp }}/release-assets/VKeyClassicBrowserHost-arm64.exe
 
       - name: Attest external engine and detached signature
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -992,6 +1146,8 @@ jobs:
           subject-path: |
             ${{ runner.temp }}/release-assets/vkey_engine.dll
             ${{ runner.temp }}/release-assets/vkey_engine.dll.sig
+            ${{ runner.temp }}/release-assets/vkey_engine-arm64.dll
+            ${{ runner.temp }}/release-assets/vkey_engine-arm64.dll.sig
 
       - name: Stage draft without overwriting release assets
         id: stage-release
@@ -1058,7 +1214,25 @@ jobs:
             "VKeyClassic-x64.zip",
             "VKeyClassicBrowserHost.exe",
             "VKeyClassicWatchdog.exe",
-            "vkey_engine.dll"
+            "vkey_engine.dll",
+            "VKey-arm64.zip.sig",
+            "VKeyClassic-arm64.zip.sig",
+            "VKey-arm64.zip.sha256",
+            "VKeyBrowserHost-arm64.exe.sha256",
+            "VKeyWatchdog-arm64.exe.sha256",
+            "VKeyClassic-arm64.zip.sha256",
+            "VKeyClassicBrowserHost-arm64.exe.sha256",
+            "VKeyClassicWatchdog-arm64.exe.sha256",
+            "vkey_engine-arm64.dll.sha256",
+            "vkey_engine-arm64.dll.sig.sha256",
+            "vkey_engine-arm64.dll.sig",
+            "VKey-arm64.zip",
+            "VKeyBrowserHost-arm64.exe",
+            "VKeyWatchdog-arm64.exe",
+            "VKeyClassic-arm64.zip",
+            "VKeyClassicBrowserHost-arm64.exe",
+            "VKeyClassicWatchdog-arm64.exe",
+            "vkey_engine-arm64.dll"
           )
           $missingAssets = @()
           foreach ($asset in $assets) {
@@ -1130,6 +1304,9 @@ jobs:
             --pattern "VKey-x64.zip" `
             --pattern "VKeyClassic-x64.zip" `
             --pattern "vkey_engine.dll" `
+            --pattern "VKey-arm64.zip" `
+            --pattern "VKeyClassic-arm64.zip" `
+            --pattern "vkey_engine-arm64.dll" `
             --dir $root
           if ($LASTEXITCODE -ne 0) { throw "Failed to download assets for VirusTotal scanning" }
 
@@ -1181,7 +1358,7 @@ jobs:
           $tagSha = & git rev-list -n 1 "refs/tags/$env:RELEASE_TAG"
           if ($LASTEXITCODE -ne 0 -or $tagSha.Trim() -ne $env:EXPECTED_SHA) { throw "Release tag changed after staging" }
           $expected = $env:EXPECTED_ASSETS | ConvertFrom-Json -AsHashtable
-          if ($expected.Count -ne 19) { throw "Staged release manifest is incomplete" }
+          if ($expected.Count -ne 37) { throw "Staged release manifest is incomplete" }
           $root = Join-Path $env:RUNNER_TEMP "publication-check"
           & gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir $root
           if ($LASTEXITCODE -ne 0) { throw "Cannot download the staged release" }
@@ -1219,7 +1396,7 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # v2
         with:
           identifier: PhatMT97.VKey
-          installers-regex: '^VKey-x64\.zip$'
+          installers-regex: '^VKey-(x64|arm64)\.zip$'
           token: ${{ secrets.VKEY_STANDARD_WINGET_TOKEN }}
 
       - name: Report missing WinGet credential
@@ -1245,7 +1422,7 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # v2
         with:
           identifier: PhatMT97.VKey.Classic
-          installers-regex: '^VKeyClassic-x64\.zip$'
+          installers-regex: '^VKeyClassic-(x64|arm64)\.zip$'
           token: ${{ secrets.VKEY_STANDARD_WINGET_TOKEN }}
 
       - name: Report missing WinGet credential

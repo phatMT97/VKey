@@ -3,12 +3,16 @@
 
 #pragma once
 
+#include "core/ReleaseAssetName.h"
+
 #include <string>
 #include <string_view>
 #include <cstdint>
 
 namespace NextKey {
 
+// The name the engine is installed under. The release asset it is downloaded
+// from carries the architecture (see BuildAdvancedEngineReleaseUrl).
 inline constexpr wchar_t kAdvancedEngineAssetName[] = L"vkey_engine.dll";
 
 enum class AdvancedEngineDownloadAsset { Engine, Signature };
@@ -27,12 +31,12 @@ private:
     std::uint64_t received_ = 0;
 };
 
-[[nodiscard]] std::wstring BuildAdvancedEngineReleaseUrl();
+[[nodiscard]] std::wstring BuildAdvancedEngineReleaseUrl(ReleaseArch arch = kBuildReleaseArch);
 [[nodiscard]] std::wstring BuildAdvancedEngineReleasePageUrl();
 
 /// The detached signature published beside the engine. Release verifies this
 /// instead of a baked hash, so an engine downloaded without it is unloadable.
-[[nodiscard]] std::wstring BuildAdvancedEngineSignatureUrl();
+[[nodiscard]] std::wstring BuildAdvancedEngineSignatureUrl(ReleaseArch arch = kBuildReleaseArch);
 [[nodiscard]] bool IsAllowedAdvancedEngineUrl(std::wstring_view url) noexcept;
 
 } // namespace NextKey

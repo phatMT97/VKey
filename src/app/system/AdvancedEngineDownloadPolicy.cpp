@@ -41,9 +41,9 @@ bool AdvancedEngineDownloadBudget::AcceptChunk(std::uint64_t bytes) noexcept {
     return true;
 }
 
-std::wstring BuildAdvancedEngineReleaseUrl() {
+std::wstring BuildAdvancedEngineReleaseUrl(ReleaseArch arch) {
     return L"https://github.com/phatMT97/VKey/releases/download/"
-           L"v" VKEY_VERSION_WSTR L"/vkey_engine.dll";
+           L"v" VKEY_VERSION_WSTR L"/" + ArchReleaseAssetName(L"vkey_engine", L".dll", arch);
 }
 
 std::wstring BuildAdvancedEngineReleasePageUrl() {
@@ -51,8 +51,8 @@ std::wstring BuildAdvancedEngineReleasePageUrl() {
            L"v" VKEY_VERSION_WSTR;
 }
 
-std::wstring BuildAdvancedEngineSignatureUrl() {
-    return BuildAdvancedEngineReleaseUrl() + L".sig";
+std::wstring BuildAdvancedEngineSignatureUrl(ReleaseArch arch) {
+    return BuildAdvancedEngineReleaseUrl(arch) + L".sig";
 }
 
 bool IsAllowedAdvancedEngineUrl(std::wstring_view url) noexcept {

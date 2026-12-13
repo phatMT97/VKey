@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "system/ExtensionInstaller.h"
+#include "core/ReleaseAssetName.h"
 #include "core/Version.h"
 #include "core/Debug.h"
 #include "core/security/ExtensionTrust.h"
@@ -48,13 +49,14 @@ std::wstring ExtensionInstaller::GetExtensionPath(ExtensionType type) noexcept {
 
 std::wstring ExtensionInstaller::GetExtensionDownloadUrl(ExtensionType type) {
 #ifdef VKEY_LITE_MODE
-    const std::wstring assetName = type == ExtensionType::Watchdog
-        ? L"VKeyClassicWatchdog.exe" : L"VKeyClassicBrowserHost.exe";
+    const std::wstring_view stem = type == ExtensionType::Watchdog
+        ? L"VKeyClassicWatchdog" : L"VKeyClassicBrowserHost";
 #else
-    const std::wstring assetName = GetExtensionExeName(type);
+    const std::wstring_view stem = type == ExtensionType::Watchdog
+        ? L"VKeyWatchdog" : L"VKeyBrowserHost";
 #endif
     return L"https://github.com/phatMT97/VKey/releases/download/"
-           L"v" VKEY_VERSION_WSTR L"/" + assetName;
+           L"v" VKEY_VERSION_WSTR L"/" + ArchReleaseAssetName(stem, L".exe");
 }
 
 std::wstring ExtensionInstaller::GetReleasePageUrl() {

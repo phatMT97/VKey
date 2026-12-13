@@ -213,7 +213,13 @@ the Sciter tampered-engine rejection check, then publishes:
 - `VKeyClassicWatchdog.exe` and `VKeyClassicBrowserHost.exe` as separate assets,
   each with a SHA-256 sidecar;
 - `vkey_engine.dll`, its detached signature, both SHA-256 sidecars, and its
-  separate license notice.
+  separate license notice;
+- the same set for Windows on ARM, built and tested natively on an ARM64
+  runner: `VKey-arm64.zip`, `VKeyClassic-arm64.zip`, the four companions and
+  `vkey_engine-arm64.dll` (with its signature), every loose asset named with
+  `-arm64`. The ARM64 engine is pinned separately in
+  `extern/vkey_engine/arm64/` to the `-arm64` tag of the same engine version.
+  x64 keeps its unsuffixed names, which older clients request.
 
 The engine remains outside all application ZIPs. All four companion executables
 also receive GitHub attestations. The workflow creates one GitHub Release for

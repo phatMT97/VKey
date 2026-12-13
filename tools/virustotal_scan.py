@@ -379,6 +379,9 @@ def resolve_files_to_scan(
         "VKeyClassic.zip",
         "VKeyClassic.exe",
         "vkey_engine.dll",
+        "VKey-arm64.zip",
+        "VKeyClassic-arm64.zip",
+        "vkey_engine-arm64.dll",
     ]
 
     result: List[Tuple[str, str]] = []
