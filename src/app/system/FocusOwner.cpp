@@ -725,11 +725,13 @@ FocusClassification FocusOwner::Classify(HWND triggerHwnd,
     cls.targetCodeTable = ctx.globalCodeTable;
     cls.targetMethod    = ctx.globalInputMethod;
     // No skipAppTracking gate on the excluded / TSF resolution: those two decide
-    // which engine owns the app, and ApplyFocusOnHookThread publishes them for
-    // every focus event including helper windows (#242 — a skipped focus event
-    // used to leave TSF_ACTIVE pointing at the previous app). The per-app
-    // encoding / method overrides stay gated: they feed the typing state, which
-    // is exactly what must not flip on a transient helper.
+    // which engine owns the window, and ApplyFocusOnHookThread publishes that
+    // ownership for every focus event including helper windows (#242 — a
+    // skipped focus event used to leave TSF_ACTIVE pointing at the previous
+    // app). It does NOT adopt a helper's isExcluded / isForcedVietnamese as the
+    // V/E lock (#40). The per-app encoding / method overrides stay gated: they
+    // feed the typing state, which is exactly what must not flip on a
+    // transient helper.
     if (!cls.exeName.empty() && ctx.snap && ctx.cfg) {
         // Per-app mode lock (hard-E / hard-V) shares the excludeApps gate. The
         // two snapshot sets are disjoint (excluded wins, enforced at build time);

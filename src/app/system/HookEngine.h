@@ -673,6 +673,10 @@ private:
     // OnFocusChanged (main, via WinEventProc). Readers: ProcessKeyDown +
     // ProcessKeyUp early-return gates on the hook hot path.
     std::atomic<bool> isTsfApp_{false};       // cached: is current foreground app in TSF list?
+    // isTsfApp_ as of the last real (non-helper) window. isTsfApp_ itself
+    // follows helper windows too (#242); the icon must not, or the tray menu
+    // of a tsf_apps entry flips it to E and it stays there (#40).
+    std::atomic<bool> isRealAppTsf_{false};
     std::atomic<bool> tsfFeatureEnabled_{false}; // TIP is registered/enabled for domain routing
     // Browser extension overlay. The manager maps one fixed-size seqlock state;
     // the hook hot path normally reads only its 32-bit generation.

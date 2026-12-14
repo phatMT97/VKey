@@ -864,6 +864,7 @@ void HookEngine::ReloadFromToml() {
         newTsfApp = false;
     }
     isTsfApp_.store(newTsfApp, std::memory_order_release);
+    isRealAppTsf_.store(newTsfApp, std::memory_order_release);
     const bool newEffectiveTsf = ResolveEffectiveTsf(
         newTsfApp, newExcluded, config.tsfApps, browserRoute);
     HOOK_LOG(L"  Engine (config reload): %s for '%s' (tsf_feature=%d, in_tsf_list=%d, excluded=%d)",
@@ -2850,7 +2851,11 @@ void HookEngine::NotifyModeChange() noexcept {
         const bool excluded = isExcludedApp_.load(std::memory_order_acquire);
         const bool forcedV  = isForcedVnApp_.load(std::memory_order_acquire);
         const BrowserRoute browserRoute = browserRoute_.load(std::memory_order_acquire);
-        const bool isTsf    = IsEffectiveTsf();
+        // Not IsEffectiveTsf(): that describes whichever window has focus,
+        // helper windows included, and the icon describes the app.
+        const bool isTsf    = ResolveEffectiveTsf(
+            isRealAppTsf_.load(std::memory_order_acquire), excluded,
+            tsfFeatureEnabled_.load(std::memory_order_acquire), browserRoute);
         // sharedMode is the LOGICAL V/E persisted into SharedState. Excluded
         // apps show English (IME transparent); forced-V apps lock to V.
         const bool sharedMode = forcedV ||
