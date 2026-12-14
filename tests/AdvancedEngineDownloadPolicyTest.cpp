@@ -31,8 +31,11 @@ TEST(AdvancedEngineDownloadPolicyTest, DllKeepsItsOwnExactLengthAndRejectsTrunca
 }
 
 TEST(AdvancedEngineDownloadPolicyTest, UsesCurrentReleaseTagAndExactAssetName) {
-    EXPECT_EQ(BuildAdvancedEngineReleaseUrl(), std::wstring(L"https://github.com/phatMT97/VKey/releases/download/v") +
-                                                   VKEY_VERSION_WSTR + L"/vkey_engine.dll");
+    // Pinned to x64: the default argument is the build's own architecture, and
+    // CI runs this suite natively on ARM64 too.
+    EXPECT_EQ(BuildAdvancedEngineReleaseUrl(ReleaseArch::X64),
+              std::wstring(L"https://github.com/phatMT97/VKey/releases/download/v") +
+                  VKEY_VERSION_WSTR + L"/vkey_engine.dll");
     EXPECT_EQ(BuildAdvancedEngineReleasePageUrl(), std::wstring(L"https://github.com/phatMT97/VKey/releases/tag/v") +
                                                        VKEY_VERSION_WSTR);
 }
