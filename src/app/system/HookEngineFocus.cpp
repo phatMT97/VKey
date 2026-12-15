@@ -459,7 +459,7 @@ void HookEngine::ApplyFocusOnHookThread(std::shared_ptr<const FocusClassificatio
                      effectiveTsf ? L"true" : L"false");
         }
         tsfModeCallback_(effectiveTsf, tsfReadonly,
-                         shouldActivateTsfProfile);
+                         shouldActivateTsfProfile, !cls->skipAppTracking);
     }
 
     if (cls->skipAppTracking) {

@@ -881,7 +881,7 @@ void HookEngine::ReloadFromToml() {
                      newEffectiveTsf ? L"true" : L"false");
         }
         tsfModeCallback_(newEffectiveTsf, tsfReadonly,
-                         newEffectiveTsf && !wasEffectiveTsf);
+                         newEffectiveTsf && !wasEffectiveTsf, true);
     }
 
     // Re-apply per-app encoding override for current app. Encoding is a
@@ -4579,7 +4579,7 @@ void HookEngine::RefreshBrowserRouteOnHookThread(bool forceRead, bool notifyCall
              isEffective ? 1 : 0);
     if (routeChanged && notifyCallback && tsfModeCallback_) {
         tsfModeCallback_(isEffective, !isEffective && !excluded,
-                         isEffective && !wasEffective);
+                         isEffective && !wasEffective, true);
     }
     NotifyModeChange();
 }

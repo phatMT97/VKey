@@ -11,7 +11,7 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 ### 🛠️ Cải thiện và sửa lỗi
 
 - **Khôi phục từ gõ tắt bằng Backspace đi theo hai nấc:** sau `bbh` + Space → `bún bò Huế `, Backspace lần đầu chỉ xoá dấu cách hoặc dấu câu vừa gõ, Backspace lần hai mới trở về `bbh`. Nhờ vậy gõ nhầm dấu chỉ cần xoá rồi gõ lại: `bbh` + Space, Backspace, `,` → `bún bò Huế,` (trước đây ra `bbh,`). Từ gõ tắt có sẵn dấu ở cuối như `tks.` vẫn khôi phục bằng một lần Backspace. ([#264](https://github.com/phatMT97/VKey/issues/264))
-- **Biểu tượng V/E không còn tự đổi khi bấm vào khay hệ thống:** mở menu ở khay của một ứng dụng nằm trong danh sách loại trừ hoặc danh sách TSF không còn làm đổi chế độ V/E của ứng dụng đang gõ, và bấm vào biểu tượng VKey ngay sau đó đổi V/E đúng ngay lần đầu. ([#40](https://github.com/phatMT97/VKey/issues/40))
+- **Biểu tượng V/E không còn tự đổi khi bấm vào khay hệ thống:** mở menu ở khay của một ứng dụng nằm trong danh sách loại trừ hoặc danh sách TSF không còn làm đổi chế độ V/E của ứng dụng đang gõ, và bấm vào biểu tượng VKey ngay sau đó đổi V/E đúng ngay lần đầu. Icon chữ T (nếu bật) cũng không còn tắt/bật theo mỗi lần bấm vào khay. ([#40](https://github.com/phatMT97/VKey/issues/40))
 - **Nhập danh sách từ file hỏi rõ ràng hơn:** khi nhập bảng gõ tắt, danh sách ứng dụng, từ điển cá nhân hay ngoại lệ chính tả, VKey hỏi bằng ba nút **Thêm vào / Thay thế / Hủy** thay cho Yes/No. Mặc định là **Thêm vào**; Esc hoặc đóng hộp thoại thì không đổi gì. ([#288](https://github.com/phatMT97/VKey/issues/288))
 
 ## Riêng bản Classic

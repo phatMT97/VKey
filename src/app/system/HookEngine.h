@@ -173,13 +173,17 @@ public:
     }
 
     /// Callback fired when focus/config changes TSF ownership.
-    /// Args: (tsfActive, tsfReadonly, shouldActivateProfile).
+    /// Args: (tsfActive, tsfReadonly, shouldActivateProfile, isRealWindow).
     ///   tsfActive   = foreground app is in TSF list (full TIP consumes keys).
     ///   tsfReadonly = Hook handles keys; TSF DLL should publish doc anchor.
     ///   shouldActivateProfile = focus entered a new TSF HWND, or config made
     ///                           the current app a TSF target.
+    ///   isRealWindow = false for a helper window (tray, taskbar, a hidden
+    ///                  window owning a tray menu). Ownership still has to be
+    ///                  published for those (#242); anything that describes the
+    ///                  app to the user, like the tray "T", must skip them (#40).
     /// Fires on every applied focus change (SetOrClearFlag is idempotent).
-    using TsfModeCallback = std::function<void(bool, bool, bool)>;
+    using TsfModeCallback = std::function<void(bool, bool, bool, bool)>;
     void SetTsfModeCallback(TsfModeCallback callback) {
         tsfModeCallback_ = std::move(callback);
     }
