@@ -7,6 +7,7 @@ name: Build
 #   3. VKEY_UPDATE_PRIVATE_KEY is stored only in that environment.
 #   4. Environment vkey-release-publication gates final publication after scans.
 # WinGet submission is optional and needs VKEY_STANDARD_WINGET_TOKEN.
+# The website rebuild is optional and needs the VKEY_WEBSITE_DEPLOY_HOOK secret.
 
 on:
   push:
@@ -1429,3 +1430,27 @@ jobs:
         if: env.WINGET_TOKEN == ''
         shell: bash
         run: echo "WinGet submission skipped; configure VKEY_STANDARD_WINGET_TOKEN in vkey-standard-release." >> "$GITHUB_STEP_SUMMARY"
+
+  # The website is a static build that embeds the latest release notes and
+  # download links. finalize-release publishes with the workflow token, and
+  # events raised by that token never start an `on: release` workflow, so the
+  # rebuild has to be requested from here. The job gets no token permissions
+  # and no checkout: the hook URL is its only credential.
+  rebuild-website:
+    name: Rebuild the website with the new release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: finalize-release
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      DEPLOY_HOOK: ${{ secrets.VKEY_WEBSITE_DEPLOY_HOOK }}
+    steps:
+      - name: Request a Cloudflare Pages deployment
+        if: env.DEPLOY_HOOK != ''
+        shell: bash
+        run: curl --fail --silent --show-error --retry 3 --max-time 30 --output /dev/null -X POST "$DEPLOY_HOOK"
+
+      - name: Report missing deploy hook
+        if: env.DEPLOY_HOOK == ''
+        shell: bash
+        run: echo "Website rebuild skipped; configure the VKEY_WEBSITE_DEPLOY_HOOK repository secret." >> "$GITHUB_STEP_SUMMARY"
