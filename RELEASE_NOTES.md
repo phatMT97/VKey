@@ -8,6 +8,8 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 
 - **Bản dựng cho Windows on ARM (ARM64):** máy dùng chip ARM như Snapdragon tải `VKey-arm64.zip` (Sciter) hoặc `VKeyClassic-arm64.zip` (Classic) để chạy trực tiếp, không qua lớp giả lập x64. Cập nhật tự động, tiện ích kèm theo và engine kiểm tra chính tả nâng cao đều có bản ARM64 riêng, VKey tự tải đúng bản theo máy. Máy x64 vẫn dùng `VKey-x64.zip` / `VKeyClassic-x64.zip` như trước.
 
+- **Hỗ trợ trình duyệt nhận thêm Cốc Cốc:** extension [VKey Browser](https://github.com/phatMT97/VKey-Browser) giờ hoạt động trên Cốc Cốc như trên Chrome, tự nhớ V/E theo website và áp dụng rule **English** / **TSF tương thích** theo tên miền. Cài extension tại `coccoc://extensions`; Cốc Cốc dùng chung đăng ký của Chrome nên chỉ cần bật **Hỗ trợ trình duyệt** trong menu **Tiện ích mở rộng**. Cần bản VKey Browser mới nhất. Xem [hướng dẫn extension](https://github.com/phatMT97/VKey/blob/Main/docs/BROWSER_EXTENSION.md).
+
 ### 🛠️ Cải thiện và sửa lỗi
 
 - **Khôi phục từ gõ tắt bằng Backspace đi theo hai nấc:** sau `bbh` + Space → `bún bò Huế `, Backspace lần đầu chỉ xoá dấu cách hoặc dấu câu vừa gõ, Backspace lần hai mới trở về `bbh`. Nhờ vậy gõ nhầm dấu chỉ cần xoá rồi gõ lại: `bbh` + Space, Backspace, `,` → `bún bò Huế,` (trước đây ra `bbh,`). Từ gõ tắt có sẵn dấu ở cuối như `tks.` vẫn khôi phục bằng một lần Backspace. ([#264](https://github.com/phatMT97/VKey/issues/264))
@@ -23,6 +25,7 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 
 ## Lưu ý khi nâng cấp
 
+- Đang dùng VKey Browser trên Cốc Cốc: cập nhật cả VKey lẫn extension. Extension mới trên VKey cũ sẽ báo **VKey từ chối context**, còn extension cũ thì không nhận ra Cốc Cốc.
 - Đang bật **Khôi phục từ gõ tắt khi nhấn Backspace**: từ bản này cần nhấn Backspace thêm một lần (lần đầu xoá dấu cách hoặc dấu câu).
 - Máy Windows on ARM đang chạy bản x64: VKey tiếp tục tự cập nhật bản x64. Muốn chuyển sang bản ARM64, tải gói `-arm64` và cài thủ công một lần: thoát VKey, giải nén vào thư mục riêng rồi chạy file trong thư mục đó.
 

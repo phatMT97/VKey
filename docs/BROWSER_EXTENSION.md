@@ -44,7 +44,7 @@ chọn đang bật và file vẫn hợp lệ. Manifest trỏ tới ứng dụng 
 duyệt kết nối, VKey kiểm tra `VKeyBrowserHost.exe` rồi chuyển tiếp kết nối tới
 file đã xác thực.
 
-## Cài trên Chrome, Edge, Brave, Vivaldi hoặc Opera
+## Cài trên Chrome, Edge, Brave, Vivaldi, Opera hoặc Cốc Cốc
 
 1. Bật **Hỗ trợ trình duyệt** trong menu **Tiện ích mở rộng** của VKey; chấp
    nhận tải file nếu được hỏi.
@@ -54,6 +54,8 @@ file đã xác thực.
    - Brave: `brave://extensions`
    - Vivaldi: `vivaldi://extensions`
    - Opera: `opera://extensions`
+   - Cốc Cốc: `coccoc://extensions` (Cốc Cốc dùng chung đăng ký native
+     messaging của Chrome nên không cần đăng ký riêng)
 3. Bật **Developer mode**.
 4. Chọn **Load unpacked** và chọn thư mục VKey-Browser có `manifest.json`.
 5. Ghim VKey Browser lên toolbar để đổi route của trang hiện tại.
