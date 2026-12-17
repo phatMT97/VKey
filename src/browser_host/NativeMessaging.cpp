@@ -38,9 +38,12 @@ bool ReadLiteral(std::string_view text, std::size_t& pos, std::string_view liter
 }
 
 bool IsAllowedBrowser(std::string_view value) noexcept {
+    // "browser.exe" is Cốc Cốc. It reads Chrome's native-messaging registry
+    // key, so the Chrome registration already reaches it; only the foreground
+    // executable name differs.
     constexpr std::string_view browsers[] = {
         "chrome.exe", "msedge.exe", "brave.exe", "firefox.exe", "vivaldi.exe",
-        "opera.exe"
+        "opera.exe", "browser.exe"
     };
     return std::find(std::begin(browsers), std::end(browsers), value) != std::end(browsers);
 }
