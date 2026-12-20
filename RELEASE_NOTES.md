@@ -14,6 +14,7 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 
 - **Khôi phục từ gõ tắt bằng Backspace đi theo hai nấc:** sau `bbh` + Space → `bún bò Huế `, Backspace lần đầu chỉ xoá dấu cách hoặc dấu câu vừa gõ, Backspace lần hai mới trở về `bbh`. Nhờ vậy gõ nhầm dấu chỉ cần xoá rồi gõ lại: `bbh` + Space, Backspace, `,` → `bún bò Huế,` (trước đây ra `bbh,`). Từ gõ tắt có sẵn dấu ở cuối như `tks.` vẫn khôi phục bằng một lần Backspace. ([#264](https://github.com/phatMT97/VKey/issues/264))
 - **Biểu tượng V/E không còn tự đổi khi bấm vào khay hệ thống:** mở menu ở khay của một ứng dụng nằm trong danh sách loại trừ hoặc danh sách TSF không còn làm đổi chế độ V/E của ứng dụng đang gõ, và bấm vào biểu tượng VKey ngay sau đó đổi V/E đúng ngay lần đầu. Icon chữ T (nếu bật) cũng không còn tắt/bật theo mỗi lần bấm vào khay. ([#40](https://github.com/phatMT97/VKey/issues/40))
+- **Tùy chọn "BS giữ chữ khi có gợi ý" đổi tên thành "Không chèn ký tự mồi":** từ v4.4.0, ở chế độ Hook, Backspace trên thanh địa chỉ đang gợi ý luôn giữ chữ (gõ `face`, nhấn Backspace vẫn còn `face`) mà không cần bật gì. Tùy chọn này chỉ còn một việc: tránh mất ký tự trong ô Email, OTP, số điện thoại ở chế độ Hook, nên tên cũ gây hiểu nhầm. Chế độ TSF không còn đọc tùy chọn này. ([#277](https://github.com/phatMT97/VKey/discussions/277))
 - **Nhập danh sách từ file hỏi rõ ràng hơn:** khi nhập bảng gõ tắt, danh sách ứng dụng, từ điển cá nhân hay ngoại lệ chính tả, VKey hỏi bằng ba nút **Thêm vào / Thay thế / Hủy** thay cho Yes/No. Mặc định là **Thêm vào**; Esc hoặc đóng hộp thoại thì không đổi gì. ([#288](https://github.com/phatMT97/VKey/issues/288))
 
 ## Riêng bản Classic
@@ -26,6 +27,7 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 ## Lưu ý khi nâng cấp
 
 - Đang dùng VKey Browser trên Cốc Cốc: cập nhật cả VKey lẫn extension. Extension mới trên VKey cũ sẽ báo **VKey từ chối context**, còn extension cũ thì không nhận ra Cốc Cốc.
+- Đang bật **BS giữ chữ khi có gợi ý** từ bản cũ: nên tắt, trừ khi bạn bật vì ô Email/OTP bị mất ký tự. Tùy chọn này nay tên là **Không chèn ký tự mồi**; để bật thì đặt dấu trên thanh địa chỉ đang có gợi ý có thể sai (`naa` → `naâ`). Ở chế độ Hook, Backspace giữ chữ khi có gợi ý không cần tùy chọn nào. Xem [hướng dẫn](https://github.com/phatMT97/VKey/blob/Main/docs/GUIDE.md#backspace-suggest). ([#277](https://github.com/phatMT97/VKey/discussions/277))
 - Đang bật **Khôi phục từ gõ tắt khi nhấn Backspace**: từ bản này cần nhấn Backspace thêm một lần (lần đầu xoá dấu cách hoặc dấu câu).
 - Máy Windows on ARM đang chạy bản x64: VKey tiếp tục tự cập nhật bản x64. Muốn chuyển sang bản ARM64, tải gói `-arm64` và cài thủ công một lần: thoát VKey, giải nén vào thư mục riêng rồi chạy file trong thư mục đó.
 

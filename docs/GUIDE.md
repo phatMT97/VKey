@@ -15,7 +15,7 @@
    - [🌏 5. Tự tắt khi bàn phím CJK](#cjk-layout)
    - [🔠 6. Viết hoa chữ cái đầu câu](#auto-capitalize)
    - [✍️ 7. Gõ tự do](#free-typing)
-   - [⬅️ 8. BS giữ chữ khi có gợi ý](#backspace-suggest)
+   - [⬅️ 8. Không chèn ký tự mồi (ô Email, OTP)](#backspace-suggest)
    - [📝 9. Kiểm tra chính tả](#spellcheck)
    - [⚡ 10. Quản lý phím tắt](#hotkey-mgmt)
    - [🔗 11. Sử dụng TSF](#tsf-mode)
@@ -133,10 +133,13 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
 ### <span id="free-typing">✍️ 7. Gõ tự do</span>
 - Vô hiệu hóa toàn bộ cơ chế kiểm tra chính tả tiếng Việt và tiếng Anh. Giúp bạn thoải mái gõ code, viết tắt, hoặc nhập các ký tự đặc biệt mà không lo bị tự động sửa hay khôi phục từ 🆓.
 
-### <span id="backspace-suggest">⬅️ 8. Phím Backspace (BS) giữ chữ khi có gợi ý</span>
-- *Mặc định: Tắt.*
-- Khi bạn nhập liệu trên thanh tìm kiếm trình duyệt 🔍 hoặc ô nhập liệu có gợi ý tự động: thông thường phím `Backspace` sẽ xóa ký tự cuối cùng và làm mất ô gợi ý.
-- Nếu bật tính năng này, nhấn `Backspace` sẽ chỉ ẩn/tắt hộp gợi ý đi mà vẫn giữ nguyên chữ bạn đã gõ. *📌 Lưu ý:* Tính năng này đôi khi có thể gây lỗi hiển thị ký tự gõ tiếp theo trên một số trình duyệt.
+### <span id="backspace-suggest">⬅️ 8. Không chèn ký tự mồi (ô Email, OTP)</span>
+- *Mặc định: Tắt.* Chỉ áp dụng cho chế độ Hook. Tên cũ của tùy chọn là **BS giữ chữ khi có gợi ý**.
+- Khi sửa chữ trong trình duyệt (đặt dấu, tự khôi phục phím), VKey chèn một ký tự mồi (U+202F) rồi xoá ngay để đóng gợi ý tự điền 🔍 trước khi sửa. Một số ô nhập từ chối ký tự này nên bị mất chữ.
+- **Bật khi:** bị mất ký tự lúc đặt dấu trong ô Email, OTP, số điện thoại hoặc ô giới hạn số ký tự.
+- *📌 Hạn chế khi bật:* trên thanh địa chỉ hoặc ô tìm kiếm đang hiện gợi ý, đặt dấu có thể sai, ví dụ `naa` → `naâ`, `cuuwf` → `cuừu`. Gặp lỗi này thì tắt tùy chọn.
+- Ở chế độ Hook, nhấn `Backspace` khi thanh địa chỉ đang gợi ý (gõ `face`, trình duyệt gợi ý `facebook.com`) luôn chỉ tắt phần gợi ý và giữ nguyên `face`, không phụ thuộc tùy chọn này.
+- Ở chế độ [🔗 TSF](#tsf-mode), trên thanh địa chỉ Chrome/Edge `Backspace` xoá một ký tự (`face` → `fac`): lúc đang gõ, trình duyệt vẽ phần gợi ý bên ngoài ô nhập nên VKey không thấy nó. Muốn giữ chữ thì để trình duyệt chạy ở chế độ Hook.
 
 ### <span id="spellcheck">📝 9. Các tính năng kiểm tra chính tả</span>
 - ✅ **Khôi phục từ với phím sai:** *(Mặc định: Bật)* Khi bạn gõ sai chính tả tiếng Việt và nhấn phím `Space`, VKey sẽ tự động hoàn trả lại đúng các ký tự gốc đã nhập. Ví dụ: gõ nhầm `pềct` + `Space` → tự động khôi phục lại thành `perfect`.

@@ -119,13 +119,14 @@ struct TypingConfig {
     bool macroUndoOnBackspace = false; // Restore macro shortcut when Backspace is pressed right after expansion
     bool macroTitleCase = false;       // Abc: uppercase each word instead of only the first letter
     bool allowEnglishBypass = false;   // Cho phép gõ dấu tự do / Bypass English blocking (e.g. yes -> ýe)
-    // BS keeps typed chars when Chromium suggestion popup is showing.
-    // OFF (default): bait U+202F + extra BS on every Chromium replace, so BS
-    // forces a delete even if the popup tries to swallow it (engine stays in
-    // sync; trade-off: "face" + BS visually flickers to "fac"). ON: skip bait
-    // when text is empty, so BS only dismisses the popup ("face" preserved);
-    // engine/screen can desync after a popup-dismiss-BS, surfacing as wrong
-    // tone placement on the next key (e.g., "nex" + BS + 'x' → "neẽ").
+    // Hook only; UI label "Không chèn ký tự mồi". The name is historical: it
+    // used to gate "Backspace keeps typed chars on a suggestion". Hook now does
+    // that always (#280) and TSF no longer reads this flag. What is left is
+    // dropping the U+202F bait on transforms. Hook cannot see the field it
+    // types into, so this is a manual trade: it protects fields that reject
+    // the bait (email, OTP, maxlength) and breaks a transform typed over an
+    // inline autocomplete selection, where the first BS only clears the
+    // selection ("naa" → "naâ" in an address bar, discussion #277).
     bool suggestKeepChars = false;
     bool debugLogEnabled = false;      // System → "Bật debug log" — runtime-enable NextKey::Logger
     bool enableToast = true;           // System → "Hiển thị thông báo (toast)"

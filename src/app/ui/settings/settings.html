@@ -303,12 +303,11 @@
                                 </div>
                                 <input type="hidden" id="val-auto-caps" value="0">
                             </div>
-                            <!-- 3b. BS keeps chars when browser suggestion is showing -->
+                            <!-- 3b. Hook only: no U+202F bait on transforms (strict email/OTP fields) -->
                             <div class="setting-row group-last">
-                                <span class="setting-label" data-i18n="s.suggest_keep_chars">BS giữ chữ khi có gợi
-                                    ý</span>
+                                <span class="setting-label" data-i18n="s.suggest_keep_chars">Không chèn ký tự mồi</span>
                                 <span class="info-icon"
-                                    title="Tắt chèn ký tự mồi (U+202F) khi biến đổi dấu hoặc tự khôi phục phím trên trình duyệt. Bật tùy chọn này nếu bị mất ký tự khi gõ trong ô Email, OTP hoặc số điện thoại ở chế độ Hook."
+                                    title="Chỉ áp dụng cho chế độ Hook. Không chèn ký tự mồi (U+202F) khi đặt dấu hoặc tự khôi phục phím trên trình duyệt. Bật nếu bị mất ký tự trong ô Email, OTP hoặc số điện thoại. Hạn chế: khi bật, đặt dấu trên thanh địa chỉ đang hiện gợi ý có thể sai (naa → naâ)."
                                     data-i18n-title="s.suggest_keep_chars_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="suggest-keep-chars">
