@@ -103,11 +103,6 @@ public:
         return activeConfig_.escRestoreRawEnabled;
     }
 
-    /// Whether "BS keeps chars on suggest" is enabled in current config snapshot.
-    [[nodiscard]] bool IsSuggestKeepCharsEnabled() const noexcept {
-        return activeConfig_.suggestKeepChars;
-    }
-
     [[nodiscard]] bool HasNonEmptySelection(ITfContext* pContext);
     /// Commit-undo state machine for ESC-restore-raw post-BS (design 2026-05-17).
     /// Mirrors HookEngine's state machine but lighter — single-entry cache, no replay.

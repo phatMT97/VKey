@@ -423,9 +423,16 @@ HRESULT KeyEventSink::OnTestKeyDownCore(ITfContext* pContext, WPARAM wParam, LPA
         return S_OK;
     }
 
-    // Intercept VK_BACK for autocomplete suggestion dismissal
+    // Backspace over a non-empty selection belongs to the host: where an inline
+    // autocomplete suggestion is a real selection after the typed text, the
+    // host drops only the suggestion and "face" stays "face" (#196).
+    // This cannot fire in a Chromium address bar: while a composition is live
+    // the omnibox draws the suggestion in a separate view
+    // (OmniboxViewViews::OnInlineAutocompleteTextMaybeChanged ->
+    // SetImeInlineAutocompletion), so the document has no selection and
+    // Backspace edits the composition ("face" -> "fac"). Measured on Chrome,
+    // discussion #277; do not try to fix that from the TSF side.
     if (wParam == VK_BACK && pEngineController_->HasEngineBuffer() &&
-        pEngineController_->IsSuggestKeepCharsEnabled() &&
         pEngineController_->HasNonEmptySelection(pContext)) {
         TSF_LOG(L"OnTestKeyDown: backspace autocomplete suggestion detected -> commit and pass through");
         pEngineController_->Commit(pContext);
@@ -589,20 +596,10 @@ HRESULT KeyEventSink::OnTestKeyDownCore(ITfContext* pContext, WPARAM wParam, LPA
     }
 
     if (wParam == VK_BACK) {
-        bool suggestKeep = pEngineController_->IsSuggestKeepCharsEnabled();
-        bool notEmpty = false;
-        if (pContext != nullptr && suggestKeep) {
-            auto* pSession = new SelectionCheckEditSession(pContext, &notEmpty);
-            HRESULT hrSession = S_OK;
-            HRESULT hr = pContext->RequestEditSession(
-                pTextService_->GetClientId(), pSession, TF_ES_SYNC | TF_ES_READ, &hrSession);
-            pSession->Release();
-            if (SUCCEEDED(hr) && SUCCEEDED(hrSession) && notEmpty) {
-                wantKey = false;
-            }
-        }
-        TSF_LOG(L"OnTestKeyDown: VK_BACK wantKey=%d suggestKeep=%d notEmptySelection=%d",
-                wantKey, suggestKeep, notEmpty);
+        const bool notEmpty = wantKey && pEngineController_->HasNonEmptySelection(pContext);
+        if (notEmpty) wantKey = false;
+        TSF_LOG(L"OnTestKeyDown: VK_BACK wantKey=%d notEmptySelection=%d",
+                wantKey, notEmpty);
     }
 
     // Commit-undo BS detection (design 2026-05-17): Ready → Primed.
@@ -896,9 +893,8 @@ HRESULT KeyEventSink::OnKeyDownCore(ITfContext* pContext, WPARAM wParam, LPARAM 
         pEngineController_->ClearMacroTracking();
     }
 
-    // Intercept VK_BACK for autocomplete suggestion dismissal (Chromium fallback)
+    // Same rule as OnTestKeyDown; Chromium hosts skip the test phase.
     if (vk == VK_BACK && pEngineController_->HasEngineBuffer() &&
-        pEngineController_->IsSuggestKeepCharsEnabled() &&
         pEngineController_->HasNonEmptySelection(pContext)) {
         TSF_LOG(L"OnKeyDown: backspace autocomplete suggestion detected -> commit and pass through");
         pEngineController_->Commit(pContext);
@@ -990,16 +986,8 @@ HRESULT KeyEventSink::OnKeyDownCore(ITfContext* pContext, WPARAM wParam, LPARAM 
         wantKey = lastWantKeyResult_;
     } else {
         wantKey = pEngineController_->WantKey(vk, true);
-        if (pContext != nullptr && wantKey && vk == VK_BACK && pEngineController_->IsSuggestKeepCharsEnabled()) {
-            bool notEmpty = false;
-            auto* pSession = new SelectionCheckEditSession(pContext, &notEmpty);
-            HRESULT hrSession = S_OK;
-            HRESULT hr = pContext->RequestEditSession(
-                pTextService_->GetClientId(), pSession, TF_ES_SYNC | TF_ES_READ, &hrSession);
-            pSession->Release();
-            if (SUCCEEDED(hr) && SUCCEEDED(hrSession) && notEmpty) {
-                wantKey = false;
-            }
+        if (wantKey && vk == VK_BACK && pEngineController_->HasNonEmptySelection(pContext)) {
+            wantKey = false;
         }
     }
     if (vk == VK_BACK) {
