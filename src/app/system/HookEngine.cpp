@@ -17,6 +17,7 @@
 #include "core/config/ConfigSnapshotBuilder.h"
 #include "core/AutoCapDecision.h"
 #include "core/CjkSwitchDecision.h"
+#include "core/SharedModeSyncDecision.h"
 #include "core/CommitUndoExemption.h"
 #include "core/CommitUndoArmDecision.h"
 #include "core/DigitLedWordDecision.h"
@@ -2861,8 +2862,7 @@ void HookEngine::NotifyModeChange() noexcept {
             tsfFeatureEnabled_.load(std::memory_order_acquire), browserRoute);
         // sharedMode is the LOGICAL V/E persisted into SharedState. Excluded
         // apps show English (IME transparent); forced-V apps lock to V.
-        const bool sharedMode = forcedV ||
-                            (!excluded && vietnameseMode_.load(std::memory_order_acquire));
+        const bool sharedMode = EffectiveMode();
         // TSF display override: when the foreground app is a TSF app but the
         // VKey TIP is not the active input processor (user switched to US
         // keyboard via Win+Space, or ActivateProfile failed), force the ICON to
@@ -2888,7 +2888,26 @@ void HookEngine::NotifyModeChange() noexcept {
             }
         }
         modeChangeCallback_(sharedMode, displayMode);
+        // After the callback, which writes SharedState: see ShouldAdoptSharedMode.
+        publishedMode_.store(sharedMode ? 1 : 0, std::memory_order_release);
     }
+}
+
+bool HookEngine::EffectiveMode() const noexcept {
+    return isForcedVnApp_.load(std::memory_order_acquire) ||
+           (!isExcludedApp_.load(std::memory_order_acquire) &&
+            vietnameseMode_.load(std::memory_order_acquire));
+}
+
+bool HookEngine::AdoptSharedMode(uint32_t sharedFlags) noexcept {
+    const bool shared = (sharedFlags & SharedFlags::VIETNAMESE_MODE) != 0;
+    if (!ShouldAdoptSharedMode(shared, publishedMode_.load(std::memory_order_acquire),
+                               EffectiveMode())) {
+        return false;
+    }
+    vietnameseMode_.store(shared, std::memory_order_release);
+    NotifyModeChange();
+    return true;
 }
 
 
@@ -3122,13 +3141,10 @@ void HookEngine::OnTickPoll() noexcept {
                 const uint32_t prevFlags = lastFlags_.exchange(curFlags, std::memory_order_acq_rel);
 
                 // Sync vietnameseMode_ from SharedState — DLL may have toggled it
-                const bool sharedVn = (curFlags & SharedFlags::VIETNAMESE_MODE) != 0;
-                const bool localVn  = vietnameseMode_.load(std::memory_order_acquire);
-                if (sharedVn != localVn) {
-                    vietnameseMode_.store(sharedVn, std::memory_order_release);
+                if (AdoptSharedMode(curFlags)) {
                     NEXTKEY_LOG(L"OnTickPoll: synced vietnamese mode from SharedState (%s)",
-                                sharedVn ? L"Vietnamese" : L"English");
-                    NotifyModeChange();
+                                (curFlags & SharedFlags::VIETNAMESE_MODE) ? L"Vietnamese"
+                                                                          : L"English");
                 }
 
                 // TSF_TIP_ACTIVE transition → tray icon update (even if mode unchanged)
@@ -3366,13 +3382,7 @@ void HookEngine::MarkActivity() noexcept {
         // key already sees the right mode.
         if (sharedStatePtr_) {
             const SharedState st = sharedStatePtr_->Read();
-            if (st.IsValid()) {
-                const bool sharedVn = (st.flags & SharedFlags::VIETNAMESE_MODE) != 0;
-                if (sharedVn != vietnameseMode_.load(std::memory_order_acquire)) {
-                    vietnameseMode_.store(sharedVn, std::memory_order_release);
-                    NotifyModeChange();
-                }
-            }
+            if (st.IsValid()) (void)AdoptSharedMode(st.flags);
         }
         if (workerSignalFn_) workerSignalFn_();
     }

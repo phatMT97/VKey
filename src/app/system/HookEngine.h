@@ -471,6 +471,10 @@ private:
     // Wave 3 PR 3.2 — IsTrayOrTaskbarWindow + IsWebView2App migrated to
     // FocusOwner (focus-classification helpers; no engine state).
     void NotifyModeChange() noexcept;  // Fire modeChangeCallback_ with effective mode
+    /// The mode apps see: the user's own, unless the app is excluded or locked to V.
+    [[nodiscard]] bool EffectiveMode() const noexcept;
+    /// Take over a V/E change another process made in SharedState.
+    bool AdoptSharedMode(uint32_t sharedFlags) noexcept;
     bool VerifyExcludedState();        // Check if foreground is still excluded; clears stale flag if not
     // Wave 3 PR 3.6 — focus-classify routing under the worker-thread doctrine
     // (docs/CODING_RULES/12-worker-thread-doctrine.md §12.4).
@@ -593,6 +597,8 @@ private:
     // (ApplyConfig, ToggleVietnameseMode, SettingsDialog WM_VKEY_MODE_CHANGED
     // → HookEngine via callback) uses .store(release).
     std::atomic<bool> vietnameseMode_{true};
+    // Effective mode last written to SharedState; -1 before the first write.
+    std::atomic<int8_t> publishedMode_{-1};
     // #221: carries the definitive post-toggle mode from ToggleVietnameseMode()
     // (main/tray thread) to ApplyToggleVNOnHookThread's drain (hook thread).
     // -1 = no pending explicit toggle; 0/1 = target mode. Needed because the
