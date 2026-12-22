@@ -36,22 +36,29 @@ void BrowserExtensionController::Init(const SystemConfig& systemConfig) {
 
 void BrowserExtensionController::OfferReinstall(HWND notifyHwnd) {
     if (enabled_.load(std::memory_order_relaxed) ||
-        !ConfigManager::LoadSystemConfigOrDefault().browserExtensionEnabled ||
-        !ExtensionInstaller::EnsureInstalledWithUi(ExtensionType::BrowserHost, notifyHwnd)) {
+        !ConfigManager::LoadSystemConfigOrDefault().browserExtensionEnabled) {
+        return;
+    }
+    bool declined = false;
+    if (!ExtensionInstaller::EnsureInstalledWithUi(ExtensionType::BrowserHost, notifyHwnd, &declined)) {
+        // No means off. Left on, every later update would ask again.
+        if (declined) TurnOff();
         return;
     }
     enabled_.store(BrowserHost::RegisterNativeMessagingHost(), std::memory_order_relaxed);
 }
 
-void BrowserExtensionController::Toggle(HWND notifyHwnd) {
+void BrowserExtensionController::TurnOff() {
+    (void)BrowserHost::UnregisterNativeMessagingHost();
     auto cfg = ConfigManager::LoadSystemConfigOrDefault();
+    cfg.browserExtensionEnabled = false;
+    (void)ConfigManager::SaveSystemConfig(ConfigManager::GetConfigPath(), cfg);
+    enabled_.store(false, std::memory_order_relaxed);
+}
 
+void BrowserExtensionController::Toggle(HWND notifyHwnd) {
     if (enabled_.load(std::memory_order_relaxed)) {
-        (void)BrowserHost::UnregisterNativeMessagingHost();
-        cfg.browserExtensionEnabled = false;
-        (void)ConfigManager::SaveSystemConfig(ConfigManager::GetConfigPath(), cfg);
-        enabled_.store(false, std::memory_order_relaxed);
-
+        TurnOff();
         MessageBoxW(notifyHwnd,
                     S(StringId::BROWSER_EXT_STOPPED_BODY),
                     kAppTitle, MB_OK | MB_ICONINFORMATION);
@@ -61,6 +68,7 @@ void BrowserExtensionController::Toggle(HWND notifyHwnd) {
         }
 
         if (BrowserHost::RegisterNativeMessagingHost()) {
+            auto cfg = ConfigManager::LoadSystemConfigOrDefault();
             cfg.browserExtensionEnabled = true;
             (void)ConfigManager::SaveSystemConfig(ConfigManager::GetConfigPath(), cfg);
             enabled_.store(true, std::memory_order_relaxed);

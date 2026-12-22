@@ -35,7 +35,10 @@ public:
     /// download from official GitHub Releases, downloads to staging, verifies signature,
     /// and places it into the application directory.
     /// Returns true if the extension is ready and trusted to execute.
-    [[nodiscard]] static bool EnsureInstalledWithUi(ExtensionType type, HWND parentHwnd) noexcept;
+    /// `declined` is set when the user answered No to the download, which a
+    /// failed download is not.
+    [[nodiscard]] static bool EnsureInstalledWithUi(ExtensionType type, HWND parentHwnd,
+                                                    bool* declined = nullptr) noexcept;
 #endif
 };
 

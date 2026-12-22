@@ -51,6 +51,7 @@ public:
     }
 
 private:
+    void TurnOff();
     [[nodiscard]] static bool LaunchWatchdogProcess(HANDLE* processHandle = nullptr) noexcept;
     static void KillWatchdogProcess() noexcept;
 

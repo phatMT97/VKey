@@ -37,6 +37,7 @@ public:
     }
 
 private:
+    void TurnOff();
     std::atomic<bool> enabled_{false};
 };
 

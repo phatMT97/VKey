@@ -69,7 +69,9 @@ bool ExtensionInstaller::IsInstalledAndTrusted(ExtensionType type) noexcept {
 }
 
 #ifdef _WIN32
-bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHwnd) noexcept {
+bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHwnd,
+                                               bool* declined) noexcept {
+    if (declined) *declined = false;
     const std::wstring exeName = GetExtensionExeName(type);
     const std::wstring path = GetExtensionPath(type);
 
@@ -91,6 +93,7 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
         int choice = MessageBoxW(parentHwnd, warnMsg.c_str(), L"Cảnh báo an toàn VKey",
                                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1);
         if (choice != IDYES) {
+            if (declined) *declined = true;
             return false;
         }
     } else {
@@ -106,6 +109,7 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
         int choice = MessageBoxW(parentHwnd, promptMsg.c_str(), L"Tiện ích mở rộng VKey",
                                  MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1);
         if (choice != IDYES) {
+            if (declined) *declined = true;
             return false;
         }
     }
