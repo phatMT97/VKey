@@ -281,6 +281,8 @@ constexpr uint8_t kDiphthongModern[6][6] = {
     // Latin Extended-A
     if (ch == L'\x0102') return L'\x0103';  // Ă → ă
     if (ch == L'\x0110') return L'\x0111';  // Đ → đ
+    if (ch == L'\x0128') return L'\x0129';  // Ĩ → ĩ
+    if (ch == L'\x0168') return L'\x0169';  // Ũ → ũ
 
     // Latin Extended-B
     if (ch == L'\x01A0') return L'\x01A1';  // Ơ → ơ

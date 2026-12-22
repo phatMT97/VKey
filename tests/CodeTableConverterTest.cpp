@@ -528,6 +528,11 @@ TEST(CodeTableConverter, ToTitleCase_Vietnamese) {
     EXPECT_EQ(result, L"Vi\x1EC7t Nam \x0110\x1EB9p");
 }
 
+TEST(CodeTableConverter, LowercasesTildeIAndU) {
+    EXPECT_EQ(CodeTableConverter::ToLower(L"CŨNG NGHĨ VẬY"), L"cũng nghĩ vậy");
+    EXPECT_EQ(CodeTableConverter::ToTitleCase(L"CŨNG NGHĨ VẬY"), L"Cũng Nghĩ Vậy");
+}
+
 TEST(CodeTableConverter, ToTitleCase_Empty) {
     EXPECT_EQ(CodeTableConverter::ToTitleCase(L""), L"");
 }
