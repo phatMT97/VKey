@@ -552,8 +552,11 @@ std::wstring ConfigManager::GetAppDataDirectory() {
 
 bool ConfigManager::DirectoryWritable(const std::wstring& path) {
 #ifdef _WIN32
-    // Try to create a temp file
-    std::wstring testFile = path + L"\\__vkey_test_write__.tmp";
+    // The name is unique per caller. With a shared one, two processes probing at
+    // once made the loser look read-only and use the config in %APPDATA% instead.
+    std::wstring testFile = path + L"\\__vkey_test_write__" +
+        std::to_wstring(GetCurrentProcessId()) + L"_" +
+        std::to_wstring(GetCurrentThreadId()) + L".tmp";
     HANDLE hFile = CreateFileW(
         testFile.c_str(),
         GENERIC_WRITE,
