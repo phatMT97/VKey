@@ -92,6 +92,8 @@ TEST(NativeMessagingTest, ReadsAndSerializesOwnedModeEvent) {
     EXPECT_EQ(event.hostname, "example.com");
     EXPECT_EQ(SerializeModeEvent(event),
         R"({"ok":true,"protocol":2,"event":"mode-changed","hostname":"example.com","mode":"english"})");
+    EXPECT_EQ(SerializeModeEvent(event, true),
+        R"({"ok":true,"protocol":2,"event":"mode-changed","hostname":"example.com","mode":"english","push":true})");
     EXPECT_FALSE(TryReadModeEvent(state, 101, 1001, 7, event));
     EXPECT_FALSE(TryReadModeEvent(state, 202, 2002, 6, event));
 }

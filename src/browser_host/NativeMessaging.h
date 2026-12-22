@@ -39,6 +39,9 @@ struct NativeModeEvent {
                                     std::uint32_t lastSequence,
                                     NativeModeEvent& out) noexcept;
 
-[[nodiscard]] std::string SerializeModeEvent(const NativeModeEvent& event);
+/// `pushed` marks a frame sent on its own instead of as the reply to a context
+/// message, so the extension can keep pairing replies with what it sent.
+[[nodiscard]] std::string SerializeModeEvent(const NativeModeEvent& event,
+                                             bool pushed = false);
 
 } // namespace NextKey::BrowserHost

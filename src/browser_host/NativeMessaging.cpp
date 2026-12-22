@@ -180,12 +180,13 @@ bool TryReadModeEvent(const BrowserContextState& state,
     return true;
 }
 
-std::string SerializeModeEvent(const NativeModeEvent& event) {
+std::string SerializeModeEvent(const NativeModeEvent& event, bool pushed) {
     const char* mode = event.mode == BrowserMode::Vietnamese
         ? "vietnamese"
         : "english";
     return "{\"ok\":true,\"protocol\":2,\"event\":\"mode-changed\",\"hostname\":\""
-        + event.hostname + "\",\"mode\":\"" + mode + "\"}";
+        + event.hostname + "\",\"mode\":\"" + mode
+        + (pushed ? "\",\"push\":true}" : "\"}");
 }
 
 } // namespace NextKey::BrowserHost
