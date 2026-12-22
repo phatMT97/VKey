@@ -141,6 +141,15 @@ public:
     /// Load convert config with automatic path resolution
     [[nodiscard]] static ConvertConfig LoadConvertConfigOrDefault();
 
+    /// Limits count characters, as the edit boxes do, not UTF-8 bytes.
+    [[nodiscard]] static bool IsMacroWithinLimits(const std::wstring& key,
+                                                  const std::wstring& value) noexcept {
+        constexpr size_t kMaxKeyLength = 32;
+        constexpr size_t kMaxValueLength = 20480;
+        return !key.empty() && !value.empty() &&
+               key.size() <= kMaxKeyLength && value.size() <= kMaxValueLength;
+    }
+
     /// Load macro table (shorthand → expansion) from config
     [[nodiscard]] static std::unordered_map<std::wstring, std::wstring> LoadMacros(const std::wstring& path);
 

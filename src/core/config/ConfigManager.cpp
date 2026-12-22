@@ -299,8 +299,6 @@ bool WriteToml(const std::string& utf8Path, const toml::table& tbl) {
 }
 
 // Security limits — shared across all Load* functions
-constexpr size_t    kMaxMacroKeyLen         = 32;
-constexpr size_t    kMaxMacroValueLen       = 20480;
 constexpr size_t    kMaxPerAppEntries       = 256;
 constexpr size_t    kMaxAppListEntries      = 1000;
 
@@ -1424,12 +1422,14 @@ std::unordered_map<std::wstring, std::wstring> ConfigManager::LoadMacros(const s
                 auto str = val.value<std::string>();
                 if (!str) continue;
 
-                if (key.str().size() > kMaxMacroKeyLen || str->size() > kMaxMacroValueLen) {
+                std::wstring wideKey = Utf8ToWide(std::string(key.str()));
+                std::wstring wideValue = Utf8ToWide(*str);
+                if (!IsMacroWithinLimits(wideKey, wideValue)) {
                     NEXTKEY_LOG(L"[ConfigManager] Macro entry too long, skipping (key=%zu, value=%zu)",
-                                key.str().size(), str->size());
+                                wideKey.size(), wideValue.size());
                     continue;
                 }
-                data[Utf8ToWide(std::string(key.str()))] = Utf8ToWide(*str);
+                data[std::move(wideKey)] = std::move(wideValue);
             }
         }
     } catch (...) {}

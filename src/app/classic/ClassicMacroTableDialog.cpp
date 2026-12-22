@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicMacroTableDialog.h"
+#include "ClassicModal.h"
+#include "app/helpers/MacroTextFormat.h"
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
@@ -37,13 +39,7 @@ bool ClassicMacroTableDialog::Show(HINSTANCE hInstance, HWND parent, bool forceL
     ClassicMacroTableDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        if (!IsDialogMessageW(dlg.hwnd_, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
+    RunModalLoop(dlg.hwnd_, parent);
     return dlg.modified_;
 }
 
@@ -334,16 +330,7 @@ void ClassicMacroTableDialog::ImportFromFile() {
 
     if (mode == ImportMode::Replace) macros_.clear();
 
-    ParseConfigLines(file, [&](const std::string& line) {
-        auto colonPos = line.find(':');
-        if (colonPos == std::string::npos || colonPos == 0) return;
-
-        std::wstring k = Utf8ToWide(line.substr(0, colonPos));
-        std::wstring v = Utf8ToWide(line.substr(colonPos + 1));
-        if (!k.empty() && !v.empty() && k.size() <= 32 && v.size() <= 20480) {
-            macros_[k] = v;
-        }
-    });
+    ImportMacros(file, macros_);
 
     PopulateList();
     SaveData();
@@ -361,12 +348,7 @@ void ClassicMacroTableDialog::ExportToFile() {
         return;
     }
 
-    file << ";Compatible OpenKey Macro Data file*** version=1 ***\n";
-    std::vector<std::pair<std::wstring, std::wstring>> sorted(macros_.begin(), macros_.end());
-    std::sort(sorted.begin(), sorted.end());
-    for (auto& [k, v] : sorted) {
-        file << WideToUtf8(k) << ":" << WideToUtf8(v) << "\n";
-    }
+    file << ExportMacros(macros_);
 }
 
 // ════════════════════════════════════════════════════════════
@@ -485,7 +467,6 @@ LRESULT CALLBACK ClassicMacroTableDialog::WndProc(HWND hwnd, UINT msg, WPARAM wP
         case WM_DESTROY:
             self->theme_.Destroy();
             self->hwnd_ = nullptr;
-            PostQuitMessage(0);
             return 0;
     }
 
