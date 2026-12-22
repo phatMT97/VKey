@@ -1501,8 +1501,7 @@ bool EngineController::TryAttachUserDictionary() {
         || !EngineFactory::WillUseRustEngine(activeConfig_)) {
         return false;
     }
-    const bool attached = static_cast<RustInputEngine*>(engine_.get())
-                              ->SetUserDictionary(pendingUserDictionary_);
+    const bool attached = engine_->SetUserDictionary(pendingUserDictionary_);
     if (attached) {
         activeUserDictionary_ = std::move(pendingUserDictionary_);
         if (!pendingConfig_ && !userDictionaryNeedsReload_) {
@@ -1768,8 +1767,7 @@ bool EngineController::TryPromotePendingConfig() {
             const auto& snapshot = pendingUserDictionary_ ? pendingUserDictionary_
                                                           : activeUserDictionary_;
             if (snapshot) {
-                const bool attached = static_cast<RustInputEngine*>(engine_.get())
-                                          ->SetUserDictionary(snapshot);
+                const bool attached = engine_->SetUserDictionary(snapshot);
                 if (attached && pendingUserDictionary_) {
                     activeUserDictionary_ = std::move(pendingUserDictionary_);
                 }

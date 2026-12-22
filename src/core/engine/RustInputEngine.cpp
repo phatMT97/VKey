@@ -5,6 +5,7 @@
 #include "RustInputEngine.h"
 
 #include "RustEngineLoader.h"
+#include "core/Logger.h"
 #include "core/config/SpellExclusionCanonicalizer.h"
 
 #include "vkey_engine.h"  // vendored C ABI (extern/vkey_engine/include)
@@ -610,7 +611,21 @@ RustInputEngine::RustInputEngine(const TypingConfig& config) {
         std::vector<uint16_t> newExclusionsUnits;
         if (!config.spellExclusions.empty()) {
             auto canonical = SpellExclusionCanonicalizer::Canonicalize(config.spellExclusions);
-            const auto& srcList = canonical.Succeeded() ? canonical.entries : config.spellExclusions;
+            std::vector<std::wstring> accepted;
+            if (!canonical.Succeeded()) {
+                // The library refuses the whole list for one bad entry or too many
+                // of them, and without a list there is no engine to type with.
+                for (const auto& entry : config.spellExclusions) {
+                    accepted.push_back(entry);
+                    if (!SpellExclusionCanonicalizer::Canonicalize(accepted).Succeeded()) {
+                        accepted.pop_back();
+                    }
+                }
+                Logger::Log(L"[Engine] Spell exclusions: kept %zu of %zu entries",
+                            accepted.size(), config.spellExclusions.size());
+                canonical = SpellExclusionCanonicalizer::Canonicalize(accepted);
+            }
+            const auto& srcList = canonical.Succeeded() ? canonical.entries : accepted;
             for (size_t i = 0; i < srcList.size(); ++i) {
                 if (i > 0) newExclusionsUnits.push_back(static_cast<uint16_t>('\n'));
                 const auto& w = srcList[i];

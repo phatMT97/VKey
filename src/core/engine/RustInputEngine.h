@@ -114,7 +114,11 @@ public:
     /// Attach a precompiled immutable snapshot. Null clears protection. Returns
     /// false without changing the engine if composition is active.
     [[nodiscard]] bool SetUserDictionary(
-        const std::shared_ptr<const RustUserDictionarySnapshot>& snapshot);
+        const std::shared_ptr<const RustUserDictionarySnapshot>& snapshot) override;
+
+    /// False when the library loaded but refused to create an engine. Every
+    /// other call is then a no-op, so nothing can be typed with it.
+    [[nodiscard]] bool IsReady() const noexcept { return handle_ != nullptr; }
 
 private:
     void* handle_ = nullptr;  // opaque VKeyEngine*

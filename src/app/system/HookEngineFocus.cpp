@@ -604,7 +604,7 @@ void HookEngine::ApplyFocusOnHookThread(std::shared_ptr<const FocusClassificatio
             currentMethod_.store(targetMethod, std::memory_order_release);
             TypingConfig engineConfig = *config_.load(std::memory_order_acquire);
             engineConfig.inputMethod = targetMethod;
-            engine_ = EngineFactory::Create(engineConfig);
+            RecreateEngine(engineConfig);
             HOOK_LOG(L"  AppOverride: inputMethod=%d for '%s'",
                      static_cast<int>(targetMethod),
                      focus_.LastRealExe().c_str());

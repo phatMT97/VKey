@@ -33,6 +33,23 @@ TEST(RustInputEngineTrustTest, VendoredLibraryPassesTrustChecks) {
         << ::testing::PrintToString(RustInputEngine::UnavailableReason());
 }
 
+// The library rejects the whole list for one entry too many; that used to leave
+// an engine with no handle, which swallowed every letter.
+TEST(RustInputEngineTrustTest, OversizedExclusionListStillCreatesEngine) {
+    if (!RustInputEngine::LibraryAvailable()) GTEST_SKIP() << "engine library unavailable";
+    TypingConfig config;
+    config.spellSuggestEnabled = true;
+    for (wchar_t suffix = L'a'; suffix < L'm'; ++suffix) {
+        config.spellExclusions.push_back(std::wstring(L"hđ") + suffix);
+    }
+    RustInputEngine engine(config);
+    ASSERT_TRUE(engine.IsReady());
+    for (wchar_t key : std::wstring_view(L"tieengs")) engine.PushChar(key);
+    EXPECT_EQ(engine.Peek(), L"tiếng");
+    // Exclusions are process-global in the library.
+    RustInputEngine reset{TypingConfig{}};
+}
+
 class RustInputEngineTest : public ::testing::Test {
 protected:
     void SetUp() override {

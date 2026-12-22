@@ -4,11 +4,14 @@
 
 #pragma once
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <cstdint>
 
 namespace NextKey {
+
+class RustUserDictionarySnapshot;
 
 /// Abstract interface for input method engines (Telex, VNI, etc.)
 /// NFR7: No global state - all state is instance-based
@@ -112,6 +115,14 @@ public:
     /// restored to the intended Vietnamese word). Cleared by the next
     /// commit. Default false for engines without a correction concept.
     [[nodiscard]] virtual bool LastCommitWasCorrected() const { return false; }
+
+    /// Attach a precompiled user dictionary. Null clears it. Returns false when
+    /// the engine has no dictionary support or a word is being composed.
+    [[nodiscard]] virtual bool SetUserDictionary(
+        const std::shared_ptr<const RustUserDictionarySnapshot>& snapshot) {
+        (void)snapshot;
+        return false;
+    }
 };
 
 }  // namespace NextKey

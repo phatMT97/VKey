@@ -270,14 +270,7 @@ bool HookEngine::Start(HINSTANCE hInstance, const TypingConfig& config,
         }
     }
 #endif
-    engine_ = EngineFactory::Create(config);
-#ifdef VKEY_USE_RUST_ENGINE
-    if (userDictionary_ && EngineFactory::WillUseRustEngine(config)) {
-        const bool attached = static_cast<RustInputEngine*>(engine_.get())
-                                  ->SetUserDictionary(userDictionary_);
-        HOOK_LOG(L"  UserDictionary: initial attach %s", attached ? L"ok" : L"failed");
-    }
-#endif
+    RecreateEngine(config);
     vietnameseMode_.store(initialVietnamese, std::memory_order_release);
 
     // Create shared memory for smart switch and load persisted English-mode apps.
@@ -755,6 +748,16 @@ void HookEngine::QuickSyncFromSharedState() {
 
 void HookEngine::SyncConfigFromSharedState() {
     QuickSyncFromSharedState();
+}
+
+void HookEngine::RecreateEngine(const TypingConfig& config) {
+    engine_ = EngineFactory::Create(config);
+#ifdef VKEY_USE_RUST_ENGINE
+    if (userDictionary_ && EngineFactory::WillUseRustEngine(config)) {
+        const bool attached = engine_->SetUserDictionary(userDictionary_);
+        HOOK_LOG(L"  UserDictionary: attach %s", attached ? L"ok" : L"failed");
+    }
+#endif
 }
 
 void HookEngine::ReloadFromToml() {
@@ -4487,15 +4490,7 @@ void HookEngine::ApplyConfigOnHookThread() {
     currentMethod_.store(targetMethod, std::memory_order_release);
     TypingConfig engineConfig = *cfg;
     engineConfig.inputMethod = targetMethod;
-    engine_ = EngineFactory::Create(engineConfig);
-#ifdef VKEY_USE_RUST_ENGINE
-    if (userDictionary_ && EngineFactory::WillUseRustEngine(engineConfig)) {
-        const bool attached = static_cast<RustInputEngine*>(engine_.get())
-                                  ->SetUserDictionary(userDictionary_);
-        HOOK_LOG(L"  UserDictionary: config-boundary attach %s",
-                 attached ? L"ok" : L"failed");
-    }
-#endif
+    RecreateEngine(engineConfig);
 
     HOOK_LOG(L"  ApplyConfig: engine recreated (method=%d, modernOrtho=%d, allowZwjf=%d)",
              static_cast<int>(targetMethod),

@@ -34,7 +34,10 @@ std::unique_ptr<IInputEngine> EngineFactory::Create(const TypingConfig& config) 
 #ifdef VKEY_USE_RUST_ENGINE
     if (WillUseRustEngine(config)) {
         Logger::Log(L"[Engine] Using Rust engine");
-        return std::make_unique<RustInputEngine>(config);
+        auto engine = std::make_unique<RustInputEngine>(config);
+        if (engine->IsReady()) return engine;
+        Logger::Log(L"[Engine] Rust engine could not be created, falling back to TypingEngine");
+        return std::make_unique<TypingEngine>(config);
     }
     if (config.spellSuggestEnabled) {
         Logger::Log(L"[Engine] Rust engine unavailable (%ls), falling back to TypingEngine",

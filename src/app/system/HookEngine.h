@@ -974,6 +974,8 @@ private:
     std::atomic<uint8_t> lastInputMethod_{0};
     std::atomic<uint8_t> lastCodeTable_{0};
     void QuickSyncFromSharedState();
+    /// Every engine swap goes through here so the user dictionary follows it.
+    void RecreateEngine(const TypingConfig& config);
     void ReloadFromToml();  // Full TOML reload (macros, excluded apps, hotkeys, etc.)
     // Pre-T3 Minor 2 fix (Rule #11.3): atomic for lock-free hot-path read
     // in QuickSyncFromSharedState. Writer (slow path inside stateMutex_):
