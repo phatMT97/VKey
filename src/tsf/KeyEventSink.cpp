@@ -621,6 +621,9 @@ HRESULT KeyEventSink::OnTestKeyDownCore(ITfContext* pContext, WPARAM wParam, LPA
                 lastWantKeyResult_ = true;
                 return S_OK;
             }
+            // WantKey claimed the key for the undo that was just dropped. With
+            // nothing left to undo, eating it would swallow the Backspace.
+            wantKey = false;
         }
         if (pEngineController_->IsCommitUndoReady()
             && pEngineController_->WithinUndoWindow()) {
