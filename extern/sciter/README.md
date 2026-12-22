@@ -16,17 +16,18 @@ extern/sciter/
     └── sciter.lib
 ```
 
-## Vendored binaries (current: 6.0.5.4)
+## Vendored binaries (current: 6.0.5.6)
 
-Both files are copied unmodified from the official SDK
-<https://gitlab.com/sciter-engine/sciter-js-sdk>, release commit `d5f5fec4bc`
-("6.0.5.4"). VKey ships the **Direct2D** build (`bin/windows.d2d`), not the
+These files are copied unmodified from the official SDK
+<https://gitlab.com/sciter-engine/sciter-js-sdk>, release commit `2435dd0b`
+("6.0.5.6"). VKey ships the **Direct2D** build (`bin/windows.d2d`), not the
 default Skia build in `bin/windows/x64`, so its hash differs from that file.
 
 | File | Upstream path | SHA-256 |
 |---|---|---|
-| `bin/sciter.dll` | `bin/windows.d2d/x64/sciter.dll` | `da5355a85e94d802d5d482029dea208ac1743aae5c8b8b59ba9507135401bbb2` |
-| `bin/packfolder.exe` | `bin/windows/packfolder.exe` | `1fc129c5dd3ea614897e20234135e084b1699953ef7aa2c9322dfe44b9c74a60` |
+| `bin/sciter.dll` | `bin/windows.d2d/x64/sciter.dll` | `49e77231f96127caf2c868e6a84acfb4167bdb661accda0ef54e8143a6037d9f` |
+| `bin/arm64/sciter.dll` | `bin/windows.d2d/arm64/sciter.dll` | `d929da69b6ba63a25619ae6cc42bc1e14f84ac92fbe572198337232708ece795` |
+| `bin/packfolder.exe` | `bin/windows/packfolder.exe` | `a4f361de1a11f03598bec6a7ebcfdecfe879456cbfbfe67026e6174cad3ed7e4` |
 
-When bumping the SDK, update `VERSION`, `include/`, both binaries and this table
+When bumping the SDK, update `VERSION`, `include/`, the binaries and this table
 together.
