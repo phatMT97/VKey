@@ -528,6 +528,20 @@ TEST(CodeTableConverter, ToTitleCase_Vietnamese) {
     EXPECT_EQ(result, L"Vi\x1EC7t Nam \x0110\x1EB9p");
 }
 
+// The file converter narrows every table that is not Unicode text to one byte per
+// unit, which used to destroy the combining marks of Unicode Compound.
+TEST(CodeTableConverter, OnlyUnicodeTextTablesNeedMoreThanOneByte) {
+    const std::wstring text = L"Tiếng Việt đủ dấu: ẤẦẨẪẬ ấầẩẫậ ờỡ ỳỹ Đ";
+    for (CodeTable table : {CodeTable::Unicode, CodeTable::TCVN3, CodeTable::VNIWindows,
+                            CodeTable::UnicodeCompound, CodeTable::VietnameseLocale}) {
+        bool fitsByte = true;
+        for (wchar_t unit : CodeTableConverter::EncodeString(text, table)) {
+            fitsByte = fitsByte && unit <= 0xFF;
+        }
+        EXPECT_EQ(fitsByte, !CodeTableConverter::IsUnicodeText(table)) << static_cast<int>(table);
+    }
+}
+
 TEST(CodeTableConverter, LowercasesTildeIAndU) {
     EXPECT_EQ(CodeTableConverter::ToLower(L"CŨNG NGHĨ VẬY"), L"cũng nghĩ vậy");
     EXPECT_EQ(CodeTableConverter::ToTitleCase(L"CŨNG NGHĨ VẬY"), L"Cũng Nghĩ Vậy");

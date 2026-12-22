@@ -360,7 +360,7 @@ void ClassicConvertToolDialog::DoConvert() {
         }
         CloseHandle(hFile);
 
-        if (srcTable == CodeTable::Unicode) {
+        if (CodeTableConverter::IsUnicodeText(srcTable)) {
             int wideLen = MultiByteToWideChar(CP_UTF8, 0,
                 reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead), nullptr, 0);
             if (wideLen > 0) {
@@ -421,7 +421,7 @@ void ClassicConvertToolDialog::DoConvert() {
         }
         DWORD bytesWritten = 0;
         bool ok = false;
-        if (dstTable == CodeTable::Unicode) {
+        if (CodeTableConverter::IsUnicodeText(dstTable)) {
             int utf8Len = WideCharToMultiByte(CP_UTF8, 0, output.c_str(), static_cast<int>(output.size()),
                                               nullptr, 0, nullptr, nullptr);
             if (utf8Len > 0) {

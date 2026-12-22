@@ -353,7 +353,7 @@ std::wstring ConvertToolDialog::readFileContent(const std::wstring& path, CodeTa
     }
     CloseHandle(hFile);
 
-    if (sourceTable == CodeTable::Unicode) {
+    if (CodeTableConverter::IsUnicodeText(sourceTable)) {
         // Read as UTF-8
         int wideLen = MultiByteToWideChar(CP_UTF8, 0,
             reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead),
@@ -384,7 +384,7 @@ bool ConvertToolDialog::writeFileContent(const std::wstring& path, const std::ws
     DWORD bytesWritten = 0;
     bool ok = false;
 
-    if (destTable == CodeTable::Unicode) {
+    if (CodeTableConverter::IsUnicodeText(destTable)) {
         // Write as UTF-8
         int utf8Len = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
                                           nullptr, 0, nullptr, nullptr);

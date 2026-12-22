@@ -28,6 +28,12 @@ namespace CodeTableConverter {
 /// For non-Vietnamese characters (ASCII, spaces, digits), returns as-is in all tables.
 [[nodiscard]] EncodedChar ConvertChar(wchar_t ch, CodeTable table) noexcept;
 
+/// True when text in this table needs Unicode storage (a UTF-8 file). The other
+/// tables fit one byte per unit.
+[[nodiscard]] constexpr bool IsUnicodeText(CodeTable table) noexcept {
+    return table == CodeTable::Unicode || table == CodeTable::UnicodeCompound;
+}
+
 /// Decode an encoded string back to Unicode.
 [[nodiscard]] std::wstring DecodeString(const std::wstring& input, CodeTable from) noexcept;
 
