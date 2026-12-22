@@ -35,7 +35,7 @@ constexpr UINT WM_VKEY_TRAY_TSF_SYNC = WM_USER + 118;     // Deferred: sync tray
 constexpr UINT WM_VKEY_OPEN_ICON_SETTINGS = WM_USER + 119; // Deferred: open icon customization dialog
 constexpr UINT WM_VKEY_ICON_SETTINGS_CHANGED = WM_USER + 120; // Icon dialog → Settings: refresh cached SystemConfig only
 constexpr UINT WM_VKEY_TRAY_APP_SYNC = WM_USER + 121;     // Deferred: consume latest tray app-context snapshot
-constexpr UINT WM_VKEY_LEXICON_COMMITTED = WM_USER + 122; // Lexicon dialog → Main: publish wire, then signal generation
+constexpr UINT WM_VKEY_LEXICON_COMMITTED = WM_USER + 122; // Lexicon dialog → Main: publish wire, then signal generation; Main → Settings: re-read spellSuggestEnabled
 constexpr UINT WM_VKEY_FLUSH_CONFIG = WM_USER + 124;      // Main → Settings (sent): save pending edits before the tray changes the TOML
 constexpr UINT WM_VKEY_PARENT_PIN_CHANGED = WM_USER + 123; // Settings → subdialog: re-read parent pin (lParam: Settings HWND)
 

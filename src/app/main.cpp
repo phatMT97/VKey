@@ -570,6 +570,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         if (!committedConfig) return false;
         SignalConfigChange(false, committedConfig->GetSpellCheckLevel());
         g_mainThreadWorker.Signal();
+        // Its own copy of the Advanced checkbox is stale now and would be saved back.
+        if (HWND settingsWnd = GetSettingsHwnd()) {
+            PostMessageW(settingsWnd, WM_VKEY_LEXICON_COMMITTED, 0, 0);
+        }
         return true;
     });
 

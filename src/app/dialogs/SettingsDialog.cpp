@@ -322,6 +322,17 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
         return 0;
     }
 
+    // Only this field: a full reload would drop edits still waiting to be saved.
+    if (msg == WM_VKEY_LEXICON_COMMITTED) {
+        const auto disk = ConfigManager::LoadFromFile(ConfigManager::GetConfigPath());
+        if (s_instance && disk) {
+            s_instance->config_.spellSuggestEnabled = disk->spellSuggestEnabled;
+            s_instance->setDropdownValue(L"spell-check-level",
+                static_cast<int>(s_instance->config_.GetSpellCheckLevel()));
+        }
+        return 0;
+    }
+
     // Handle config changed from tray menu — reload TOML and refresh UI
     if (msg == WM_VKEY_CONFIG_CHANGED) {
         if (s_instance) {
