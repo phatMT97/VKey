@@ -39,8 +39,8 @@ private:
     static void SimulateCopy();
     static void SimulatePaste();
 
-    // Wait for clipboard to have Unicode text
-    bool WaitForClipboardUnicode(int maxWaitMs, int checkIntervalMs = 10);
+    // Wait for a clipboard write newer than previousSeq that has Unicode text
+    bool WaitForClipboardUnicode(DWORD previousSeq, int maxWaitMs, int checkIntervalMs = 10);
 
     // Get exact cursor/selection position (EM_GETSEL for Edit/RichEdit)
     SelectionAnchor GetSelectionAnchor(HWND hwnd);

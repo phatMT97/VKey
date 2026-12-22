@@ -97,8 +97,10 @@ void QuickConvert::Execute() {
         // bail-restore paths below can detect a third-party write (user
         // Ctrl+C, clipboard manager) between OUR last touch and the restore.
         DWORD ourLastSeq = GetClipboardSequenceNumber();
+        const DWORD initialSeq = ourLastSeq;
         auto restoreSavedClipboardIfSafe = [&]() {
-            if (savedClipboard.empty()) return;
+            // Untouched: rewriting it would strip images, files and rich text.
+            if (savedClipboard.empty() || ourLastSeq == initialSeq) return;
             if (GetClipboardSequenceNumber() != ourLastSeq) {
                 QC_LOG(L"Skip restore: clipboard touched by 3rd party since our last write");
                 return;
@@ -116,15 +118,12 @@ void QuickConvert::Execute() {
         if (!skipCopy) {
             // Try copy up to 2 times with backoff
             for (int attempt = 0; attempt < 2; ++attempt) {
-                if (OpenClipboardWithRetry()) {
-                    EmptyClipboard();
-                    CloseClipboard();
-                    ourLastSeq = GetClipboardSequenceNumber();
-                }
-
+                // The sequence number shows whether the copy happened. Emptying the
+                // clipboard first would destroy its images and files for nothing.
+                const DWORD beforeCopy = GetClipboardSequenceNumber();
                 SimulateCopy();
 
-                if (WaitForClipboardUnicode(150)) {
+                if (WaitForClipboardUnicode(beforeCopy, 150)) {
                     clipText = ReadClipboard();
                     if (!clipText.empty()) {
                         gotClip = true;
@@ -422,12 +421,13 @@ void QuickConvert::SimulatePaste() {
 }
 
 
-bool QuickConvert::WaitForClipboardUnicode(int maxWaitMs, int checkIntervalMs) {
+bool QuickConvert::WaitForClipboardUnicode(DWORD previousSeq, int maxWaitMs, int checkIntervalMs) {
     if (maxWaitMs <= 0) return false;
     
     int elapsedMs = 0;
     while (elapsedMs < maxWaitMs) {
-        if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
+        if (GetClipboardSequenceNumber() != previousSeq &&
+            IsClipboardFormatAvailable(CF_UNICODETEXT)) {
             return true;
         }
         Sleep(checkIntervalMs);
@@ -436,12 +436,21 @@ bool QuickConvert::WaitForClipboardUnicode(int maxWaitMs, int checkIntervalMs) {
     return false;
 }
 
+/// Edit, RichEdit*, WindowsForms10.EDIT.*, TEdit, ... Other windows answer
+/// EM_GETSEL with an empty range, which reads as "nothing selected".
+static bool SupportsEditSelection(HWND control) noexcept {
+    wchar_t className[128] = {};
+    if (GetClassNameW(control, className, 128) == 0) return false;
+    CharLowerW(className);
+    return wcsstr(className, L"edit") != nullptr;
+}
+
 SelectionAnchor QuickConvert::GetSelectionAnchor(HWND hwnd) {
     SelectionAnchor anchor;
     if (!hwnd) return anchor;
 
     HWND targetCtrl = NextKey::GetFocusedChildOrForeground(hwnd);
-    if (!targetCtrl) return anchor;
+    if (!targetCtrl || !SupportsEditSelection(targetCtrl)) return anchor;
 
     DWORD start = 0, end = 0;
     DWORD_PTR dummy = 0;
