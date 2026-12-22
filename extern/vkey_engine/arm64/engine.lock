@@ -4,5 +4,5 @@ target=windows-aarch64
 asset_name=vkey_engine.dll
 installed_name=vkey_engine.dll
 byte_len=653312
-sha256=c8bb390681ffc55593c261119a356c58990f8078f72c20d1881c03e2b30b0f83
+sha256=d50889d8f71e5fca2be93243ff2d137c7b0f089eab988cdac7f4666ce59de12d
 counter=1001002
