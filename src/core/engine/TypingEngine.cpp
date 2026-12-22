@@ -242,7 +242,12 @@ void TypingEngine::PushKeyImpl(wchar_t keyChar, bool uppercase) {
     // via ClassifyKey; stale customKeyMap entries left over from a previous
     // UserDefined session must not silently override the base.
     TypingAction action = ResolveKeyAction(lower);
-    if (isVniDigitSequence) action = TypingAction::None;
+    if (isVniDigitSequence) {
+        // `yen1` leaves a literal digit, so the circumflex key of `yen16` looks
+        // like a number sequence until the pending tone is considered.
+        if (CompletePendingYeTone(action)) return;
+        action = TypingAction::None;
+    }
 
     // W7.1+: PostClassify dispatch (Tone:10, Modifier:20, QuickEndConsonant:30).
     // Re-snapshot engine-local gate inputs in case PreClassify mutated them.
@@ -657,7 +662,9 @@ bool TypingEngine::CompletePendingYeTone(TypingAction action) {
     // Vietnamese intent, even when the coda was typed between the two marks.
     // Repeated/escaped actions never acquire that permission.
     const size_t count = states_.size();
-    if (action != TypingAction::CircumflexE || escape_.isEscaped() ||
+    const bool isCircumflexKey = action == TypingAction::CircumflexE ||
+                                 action == TypingAction::VniCircumflex;
+    if (!isCircumflexKey || escape_.isEscaped() ||
         count < 3 || count >= kVowelCap || rawInput_.size() != count + 1 ||
         states_[0].base != L'y' || states_[1].base != L'e') return false;
     size_t toneIndex = SIZE_MAX;

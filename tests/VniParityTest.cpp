@@ -873,5 +873,25 @@ TEST_F(VniParityTest, Stroke9_AbbrevChain_PLHD) {
     EXPECT_EQ(eng.Peek(), L"plhđ");
 }
 
+TEST_F(VniParityTest, YeToneBeforeCircumflex) {
+    struct Case { const wchar_t* keys; const wchar_t* expected; };
+    const Case cases[] = {{L"yen16", L"yến"}, {L"yeu16", L"yếu"}, {L"yet16", L"yết"},
+        {L"yen61", L"yến"}, {L"vien16", L"viến"}, {L"YEN16", L"YẾN"},
+        // Repeating the circumflex key escapes it, as in any other word.
+        {L"yen166", L"yén6"}, {L"vien166", L"vién6"},
+        // Still a number sequence, not a pending tone.
+        {L"yen11", L"yen11"}, {L"E747", L"E747"}};
+    for (const auto& item : cases) {
+        for (bool spell : {false, true}) {
+            TypingConfig config;
+            config.inputMethod = InputMethod::VNI;
+            config.spellCheckEnabled = spell;
+            TypingEngine engine(config);
+            TypeString(engine, item.keys);
+            EXPECT_EQ(engine.Peek(), item.expected) << "spell=" << spell;
+        }
+    }
+}
+
 }  // namespace
 }  // namespace NextKey
