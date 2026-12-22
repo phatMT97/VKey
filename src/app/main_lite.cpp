@@ -105,11 +105,27 @@ static void CleanupFloatingIcon() noexcept;
 
 /// ClassicSettingsDialog state — one instance at a time.
 /// Dialog runs its own modal message loop inside Show().
-static bool g_settingsOpen = false;
+static std::atomic<bool> g_settingsOpen{false};
+
+static HWND GetSettingsHwnd() noexcept {
+    HWND h = FindWindowW(L"VKeyClassicSettings", nullptr);
+    DWORD pid = 0;
+    if (h) GetWindowThreadProcessId(h, &pid);
+    return pid == GetCurrentProcessId() ? h : nullptr;
+}
+
+/// Settings saves on a 30 s deferred timer. Must run before the tray rewrites the
+/// TOML, and before exit, which kills the Settings thread.
+static void FlushSettings() noexcept {
+    if (HWND h = GetSettingsHwnd())
+        (void)SendMessageTimeoutW(h, WM_VKEY_FLUSH_CONFIG, 0, 0,
+                                  SMTO_NORMAL | SMTO_ABORTIFHUNG, 2000, nullptr);
+}
 
 static void SpawnSettingsDialog() {
     if (g_settingsOpen) {
-        FocusExistingWindow(FindWindowW(L"VKeyClassicSettings", nullptr));
+        // Settings is disabled while one of its dialogs is open; raise that instead.
+        if (HWND settings = GetSettingsHwnd()) FocusExistingWindow(GetLastActivePopup(settings));
         return;
     }
 
@@ -225,7 +241,7 @@ static void ApplyConfigChange(const TypingConfig& config) {
     }
 
     // Notify Classic settings dialog (if open) to refresh UI
-    if (HWND settingsWnd = FindWindowW(L"VKeyClassicSettings", nullptr)) {
+    if (HWND settingsWnd = GetSettingsHwnd()) {
         PostMessageW(settingsWnd, WM_VKEY_CONFIG_CHANGED, 0, 0);
     }
 
@@ -300,6 +316,7 @@ static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
 // ═══════════════════════════════════════════════════════════
 
 static void OnMenuCommand(TrayMenuId id) {
+    FlushSettings();
     switch (id) {
         case TrayMenuId::Settings:
             SpawnSettingsDialog();
@@ -427,6 +444,9 @@ static void OnMenuCommand(TrayMenuId id) {
                 auto config = ConfigManager::LoadOrDefault();
                 config.codeTable = ct;
                 (void)ConfigManager::SaveToFile(ConfigManager::GetConfigPath(), config);
+                if (HWND settingsWnd = GetSettingsHwnd()) {
+                    PostMessageW(settingsWnd, WM_VKEY_CONFIG_CHANGED, 0, 0);
+                }
             }
             break;
         }
@@ -905,6 +925,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
 
     // ── Cleanup ──
 
+    FlushSettings();
     // Catch graceful exits that didn't go through the tray-Exit branch (e.g.
     // WM_CLOSE from the updater handover) so the watchdog skips respawn.
     // Idempotent — safe even if SignalGracefulShutdown was already called.

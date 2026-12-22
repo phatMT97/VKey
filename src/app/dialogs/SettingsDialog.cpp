@@ -19,6 +19,7 @@
 #include "sciter/SciterHelper.h"
 #include "system/DarkModeHelper.h"
 #include "system/DebugLogWarning.h"
+#include "core/config/SettingsFieldOwnership.h"
 #include "core/config/ConfigManager.h"
 #include "core/Strings.h"
 #include "core/Debug.h"
@@ -309,6 +310,14 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
             // Force repaint — Sciter only repaints on mouse events by default,
             // so the DOM change is invisible until the cursor moves over the window.
             InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
+    }
+
+    if (msg == WM_VKEY_FLUSH_CONFIG) {
+        if (s_instance && s_instance->configDirty_) {
+            KillTimer(hwnd, TIMER_DEFERRED_SAVE);
+            s_instance->saveToToml();
         }
         return 0;
     }
@@ -1602,7 +1611,14 @@ void SettingsDialog::saveSettings() {
     SetTimer(get_hwnd(), TIMER_DEFERRED_SAVE, DEFERRED_SAVE_DELAY_MS, NULL);
 }
 
+void SettingsDialog::refreshFieldsEditedElsewhere() {
+    if (const auto disk = ConfigManager::LoadFromFile(ConfigManager::GetConfigPath())) {
+        TakeFieldsEditedElsewhere(config_, *disk);
+    }
+}
+
 void SettingsDialog::syncToSharedState() {
+    refreshFieldsEditedElsewhere();
     // Update SharedState so DLL picks up changes immediately (cached handles)
     if (sharedState_.IsConnected()) {
         SharedState state = sharedState_.Read();
@@ -1622,7 +1638,9 @@ void SettingsDialog::syncToSharedState() {
 
 void SettingsDialog::saveToToml() {
     std::wstring path = ConfigManager::GetConfigPath();
-    if (!ConfigManager::SaveToFile(path, config_)) {
+    refreshFieldsEditedElsewhere();
+    const bool saved = ConfigManager::SaveToFile(path, config_);
+    if (!saved) {
         OutputDebugStringW(L"VKey: Failed to save config file\n");
     }
 
@@ -1646,7 +1664,8 @@ void SettingsDialog::saveToToml() {
     }
     (void)ConfigManager::SaveHotkeyConfig(path, hotkeyConfig_);
 
-    configDirty_ = false;
+    configDirty_ = !saved;
+    if (!saved) SetTimer(get_hwnd(), TIMER_DEFERRED_SAVE, DEFERRED_SAVE_DELAY_MS, NULL);
 
     // Bump configGeneration again so HookEngine reloads TOML-only fields
     // (convert hotkey, macros, excluded/TSF apps, per-app code table).

@@ -1096,6 +1096,8 @@ set(NEXTKEY_TEST_SOURCES
     tests/HotkeyLabelTest.cpp
     tests/HotkeyConfigMigrationTest.cpp
     tests/ParseConfigLinesTest.cpp
+    tests/MacroTextFormatTest.cpp
+    tests/SettingsFieldOwnershipTest.cpp
     tests/pipeline/EnumsTest.cpp
     tests/pipeline/IntentTest.cpp
     tests/pipeline/IntentSinkTest.cpp

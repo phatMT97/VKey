@@ -75,6 +75,7 @@ private:
 
     void loadSettings();
     void saveSettings();       // Immediate SharedState + deferred TOML
+    void refreshFieldsEditedElsewhere();
     void syncToSharedState();  // Immediate: SharedState + ConfigEvent
     void saveToToml();         // Deferred: TOML file write
     void saveUISettings();

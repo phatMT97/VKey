@@ -14,6 +14,7 @@
 #include "ClassicConvertToolDialog.h"
 #include "ClassicHotkeysDialog.h"
 #include "ClassicIconColorDialog.h"
+#include "core/config/SettingsFieldOwnership.h"
 #include "core/config/ConfigManager.h"
 #include "core/ipc/SharedConstants.h"
 #include "core/Debug.h"
@@ -798,7 +799,20 @@ void ClassicSettingsDialog::SaveSettings() {
     SetTimer(hwnd_, kTimerDeferredSave, kDeferredSaveDelayMs, nullptr);
 }
 
+void ClassicSettingsDialog::RefreshFieldsEditedElsewhere() {
+    if (const auto disk = ConfigManager::LoadFromFile(ConfigManager::GetConfigPath())) {
+        TakeFieldsEditedElsewhere(config_, *disk);
+    }
+}
+
+void ClassicSettingsDialog::FlushPendingEdits() {
+    if (!configDirty_) return;
+    KillTimer(hwnd_, kTimerDeferredSave);
+    SaveToToml();
+}
+
 void ClassicSettingsDialog::SyncToSharedState() {
+    RefreshFieldsEditedElsewhere();
     if (sharedState_.IsConnected()) {
         SharedState state = sharedState_.Read();
         if (state.IsValid()) {
@@ -816,7 +830,9 @@ void ClassicSettingsDialog::SyncToSharedState() {
 
 void ClassicSettingsDialog::SaveToToml() {
     std::wstring path = ConfigManager::GetConfigPath();
-    if (!ConfigManager::SaveToFile(path, config_)) {
+    RefreshFieldsEditedElsewhere();
+    const bool saved = ConfigManager::SaveToFile(path, config_);
+    if (!saved) {
         NEXTKEY_LOG(L"[ClassicSettings] Failed to save typing config");
     }
     (void)ConfigManager::SaveHotkeyConfig(path, hotkeyConfig_);
@@ -824,17 +840,19 @@ void ClassicSettingsDialog::SaveToToml() {
     // SaveSystemConfig() writes the WHOLE [system] table. Everything in it is
     // ours: the metadata-driven fields were just collected from their controls,
     // and customColorV/E + floatingIconX/Y are set by this dialog's own
-    // sub-dialogs, which flush here immediately. The one exception is
-    // watchdogEnabled — toggled from the tray menu in the main process — so
-    // writing systemConfig_ straight through would silently revert that toggle
-    // whenever a Classic save lands after it. Re-read just that field.
+    // sub-dialogs, which flush here immediately. The exceptions are
+    // watchdogEnabled and browserExtensionEnabled — toggled from the tray menu in
+    // the main process — so writing systemConfig_ straight through would silently
+    // revert that toggle whenever a Classic save lands after it.
     SystemConfig systemToSave = systemConfig_;
     if (auto onDisk = ConfigManager::LoadSystemConfig(path)) {
         systemToSave.watchdogEnabled = onDisk->watchdogEnabled;
+        systemToSave.browserExtensionEnabled = onDisk->browserExtensionEnabled;
     }
     (void)ConfigManager::SaveSystemConfig(path, systemToSave);
 
-    configDirty_ = false;
+    configDirty_ = !saved;
+    if (!saved) SetTimer(hwnd_, kTimerDeferredSave, kDeferredSaveDelayMs, nullptr);
 
     if (sharedState_.IsConnected()) {
         SharedState state = sharedState_.Read();
@@ -914,6 +932,7 @@ void ClassicSettingsDialog::OnCommand(WPARAM wParam, LPARAM lParam) {
     switch (id) {
 
         case IDC_BTN_CLOSE:
+            FlushPendingEdits();
             DestroyWindow(hwnd_);
             return;
 
@@ -1119,6 +1138,8 @@ void ClassicSettingsDialog::OnCommand(WPARAM wParam, LPARAM lParam) {
 // ════════════════════════════════════════════════════════════════════
 
 void ClassicSettingsDialog::OnActionButton(uint16_t controlId) {
+    // Most of these open a dialog that edits the same TOML, and some reload it after.
+    FlushPendingEdits();
     switch (controlId) {
         case IDC_BTN_APP_OVERRIDES:
             ClassicAppOverridesDialog::Show(hInstance_, hwnd_, systemConfig_.forceLightTheme);
@@ -1677,6 +1698,10 @@ LRESULT CALLBACK ClassicSettingsDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPar
     switch (msg) {
         case WM_COMMAND:
             self->OnCommand(wParam, lParam);
+            return 0;
+
+        case WM_VKEY_FLUSH_CONFIG:
+            self->FlushPendingEdits();
             return 0;
 
         case WM_VKEY_CONFIG_CHANGED:

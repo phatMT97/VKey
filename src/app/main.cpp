@@ -93,22 +93,30 @@ void OnMenuCommand(TrayMenuId id);
 static HWND GetSettingsHwnd() noexcept {
     return FindWindowW(nullptr, L"VKey Settings");
 }
-// Settings persists to TOML only on a 30 s deferred timer or in its WM_CLOSE
-// handler, so it must close itself before TerminateAllSubprocesses() kills it.
-static void CloseSettingsAndFlush() noexcept {
+// The lookup is by title only; ignore a foreign window that happens to share it.
+static HWND GetOwnSettingsHwnd() noexcept {
     HWND h = GetSettingsHwnd();
-    if (!h) return;
-    // The lookup is by title only; never close a foreign window that happens
-    // to share it.
+    if (!h) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
     const auto& children = GetChildProcessHandles();
     const bool ours = std::any_of(children.begin(), children.end(),
         [pid](HANDLE child) { return child && GetProcessId(child) == pid; });
-    if (!ours) return;
+    return ours ? h : nullptr;
+}
+// Settings persists to TOML only on a 30 s deferred timer or in its WM_CLOSE
+// handler, so it must close itself before TerminateAllSubprocesses() kills it.
+static void CloseSettingsAndFlush() noexcept {
     // The handler ends in ExitProcess, so a failed return is expected.
-    (void)SendMessageTimeoutW(h, WM_CLOSE, 0, 0, SMTO_NORMAL | SMTO_ABORTIFHUNG,
-                              2000, nullptr);
+    if (HWND h = GetOwnSettingsHwnd())
+        (void)SendMessageTimeoutW(h, WM_CLOSE, 0, 0, SMTO_NORMAL | SMTO_ABORTIFHUNG,
+                                  2000, nullptr);
+}
+// Must run before the tray reads the TOML it is about to rewrite.
+static void FlushSettings() noexcept {
+    if (HWND h = GetOwnSettingsHwnd())
+        (void)SendMessageTimeoutW(h, WM_VKEY_FLUSH_CONFIG, 0, 0,
+                                  SMTO_NORMAL | SMTO_ABORTIFHUNG, 2000, nullptr);
 }
 static void NotifySettingsMode(bool vietnamese) noexcept {
     if (HWND h = GetSettingsHwnd()) {
@@ -867,6 +875,7 @@ static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
 }
 
 void OnMenuCommand(TrayMenuId id) {
+    FlushSettings();
     switch (id) {
         case TrayMenuId::Settings:
             SpawnSettingsSubprocess();

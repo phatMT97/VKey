@@ -53,6 +53,8 @@ private:
     // -- Settings I/O --
     void LoadSettings();
     void SaveSettings();
+    void RefreshFieldsEditedElsewhere();
+    void FlushPendingEdits();
     void SyncToSharedState();
     void SaveToToml();
     void PopulateControls();
