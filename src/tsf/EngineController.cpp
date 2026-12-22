@@ -1551,6 +1551,15 @@ void EngineController::ReloadMacros(uint8_t generation) {
     spaceMacroKeys_.clear();
     macroPrefixIndex_ = MacroPrefixIndex{};
     maxMacroKeyLen_ = 0;
+
+    // The custom keymap lives only in TOML too, and applies with macros off.
+    const TypingConfig& latestConfig = pendingConfig_ ? *pendingConfig_ : activeConfig_;
+    if (latestConfig.customKeyMap != diskConfig->customKeyMap) {
+        if (!pendingConfig_) pendingConfig_ = activeConfig_;
+        pendingConfig_->customKeyMap = diskConfig->customKeyMap;
+        engineNeedsRecreate_ = true;
+    }
+
     if (!activeConfig_.macroEnabled && (!pendingConfig_ || !pendingConfig_->macroEnabled)) return;
 
     // Trigger choices live only in TOML; SharedState carries feature bits.
@@ -1644,9 +1653,8 @@ void EngineController::ApplySharedState(const SharedState& state,
     vietnameseMode_ = (state.flags & SharedFlags::VIETNAMESE_MODE) != 0;
     convertConfig_ = state.GetConvertConfig();
 
-    // Validate inputMethod (valid range: 0–2) before casting to enum
     InputMethod newMethod = InputMethod::Telex;  // safe default
-    if (state.inputMethod <= 2) {
+    if (state.inputMethod <= static_cast<uint8_t>(InputMethod::UserDefined)) {
         newMethod = static_cast<InputMethod>(state.inputMethod);
     } else {
         TSF_LOG(L"[EngineController] Invalid inputMethod %d from shared state, using Telex",
