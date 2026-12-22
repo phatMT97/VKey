@@ -36,9 +36,12 @@ public:
     /// Download a file from URL to local path (synchronous)
     [[nodiscard]] static bool DownloadFile(const std::wstring& url, const std::wstring& localPath, std::atomic<bool>& cancelFlag) noexcept;
 
-    /// Download ZIP, verify hash, launch installer (synchronous — call from background thread).
-    /// Returns true if installer was launched. On failure, cleans up the downloaded file.
-    [[nodiscard]] static bool DownloadAndLaunchInstaller(const std::wstring& downloadUrl, std::atomic<bool>& cancelFlag, std::uint32_t expectedVersion) noexcept;
+    /// Download and verify the update ZIP (synchronous — call from background thread).
+    /// Returns its path, or an empty string after deleting whatever was downloaded.
+    [[nodiscard]] static std::wstring DownloadPackage(const std::wstring& downloadUrl, std::atomic<bool>& cancelFlag, std::uint32_t expectedVersion) noexcept;
+
+    /// Start the installer for a verified ZIP. It waits for this process to exit.
+    [[nodiscard]] static bool LaunchInstaller(const std::wstring& zipPath) noexcept;
 
     /// Parse version string (e.g. "v1.2.3-beta") into packed format (major<<16 | minor<<8 | patch)
     [[nodiscard]] static uint32_t ParseVersion(const std::wstring& versionStr) noexcept;

@@ -3,6 +3,7 @@
 
 #include "Registration.h"
 
+#include "core/NativeHostMarker.h"
 #include "core/config/ConfigManager.h"
 #include "core/security/ExtensionTrust.h"
 #include "core/SystemConfig.h"
@@ -136,6 +137,7 @@ bool IsNativeMessagingInvocation() noexcept {
 
 int RunTrustedNativeMessagingHost() noexcept {
     try {
+        const NativeHostMarker marker;
         if (!ConfigManager::LoadSystemConfigOrDefault().browserExtensionEnabled) return 1;
         const std::wstring moduleDir = ModuleDirectory();
         if (moduleDir.empty()) return 1;

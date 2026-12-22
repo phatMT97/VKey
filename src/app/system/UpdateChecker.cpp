@@ -348,35 +348,45 @@ bool UpdateChecker::ShowProgressDialog(HWND parent, const wchar_t* message,
     return doneFlag.load(std::memory_order_acquire);
 }
 
+static void DeletePackage(const std::wstring& zipPath) noexcept {
+    if (zipPath.empty()) return;
+    DeleteFileW(zipPath.c_str());
+    DeleteFileW((zipPath + L".sig").c_str());
+}
+
 bool UpdateChecker::DownloadWithProgress(HWND parent, const std::wstring& downloadUrl, std::uint32_t expectedVersion) {
     struct State {
         std::atomic<bool> done{false};
         std::atomic<bool> cancel{false};
-        bool success = false;
+        std::wstring zipPath;  // written before `done`
     };
     auto state = std::make_shared<State>();
 
     std::thread([state, downloadUrl, expectedVersion]() {
         try {
             CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-            state->success = DownloadAndLaunchInstaller(downloadUrl, state->cancel, expectedVersion);
+            state->zipPath = DownloadPackage(downloadUrl, state->cancel, expectedVersion);
             CoUninitialize();
         } catch (const std::exception& e) {
             CrashLog(L"UpdateChecker::DownloadWithProgress::thread", e.what());
         } catch (...) {
             CrashLog(L"UpdateChecker::DownloadWithProgress::thread", "(non-std exception)");
         }
-        state->done.store(true, std::memory_order_release);
+        // Cancel can land after the last check in DownloadPackage. Whichever of
+        // `done` and `cancel` is stored second deletes the package.
+        state->done.store(true);
+        if (state->cancel.load()) DeletePackage(state->zipPath);
     }).detach();
 
     bool completed = ShowProgressDialog(parent, S(StringId::UPDATE_DOWNLOADING), state->done);
 
     if (!completed) {
-        state->cancel.store(true, std::memory_order_release);
+        state->cancel.store(true);
+        if (state->done.load()) DeletePackage(state->zipPath);
         return false;  // User cancelled
     }
 
-    if (!state->success) {
+    if (state->zipPath.empty()) {
         if (!state->cancel.load(std::memory_order_acquire)) {
             ShowTopmostTaskDialog(parent, L"VKey", S(StringId::UPDATE_TITLE),
                                   S(StringId::UPDATE_DOWNLOAD_FAILED), TDCBF_OK_BUTTON, TD_WARNING_ICON);
@@ -384,7 +394,8 @@ bool UpdateChecker::DownloadWithProgress(HWND parent, const std::wstring& downlo
         return false;
     }
 
-    // Back up the current configuration file
+    // Back up the current configuration file. The installer starts only after this
+    // dialog closes, because its wait for this process to exit is limited.
     std::wstring backupPath;
     std::wstring activeConfig = ConfigManager::GetConfigPath();
     DWORD attrs = GetFileAttributesW(activeConfig.c_str());
@@ -412,52 +423,67 @@ bool UpdateChecker::DownloadWithProgress(HWND parent, const std::wstring& downlo
                               content, TDCBF_OK_BUTTON, TD_INFORMATION_ICON);
     }
 
+    if (!LaunchInstaller(state->zipPath)) {
+        DeletePackage(state->zipPath);
+        ShowTopmostTaskDialog(parent, L"VKey", S(StringId::UPDATE_TITLE),
+                              S(StringId::UPDATE_DOWNLOAD_FAILED), TDCBF_OK_BUTTON, TD_WARNING_ICON);
+        return false;
+    }
     return true;
 }
 
-bool UpdateChecker::DownloadAndLaunchInstaller(const std::wstring& downloadUrl, std::atomic<bool>& cancelFlag, std::uint32_t expectedVersion) noexcept {
+std::wstring UpdateChecker::DownloadPackage(const std::wstring& downloadUrl, std::atomic<bool>& cancelFlag, std::uint32_t expectedVersion) noexcept {
     try {
-        if (cancelFlag.load(std::memory_order_relaxed)) return false;
+        if (cancelFlag.load(std::memory_order_relaxed)) return {};
 
         wchar_t tempDir[MAX_PATH] = {};
         GetTempPathW(MAX_PATH, tempDir);
         wchar_t placeholder[MAX_PATH] = {};
-        if (!GetTempFileNameW(tempDir, L"VKU", 0, placeholder)) return false;
+        if (!GetTempFileNameW(tempDir, L"VKU", 0, placeholder)) return {};
         std::wstring zipPath = std::wstring(placeholder) + L".zip";
         DeleteFileW(placeholder);
         struct StagedPackage {
             std::wstring path;
-            bool handedOff = false;
+            bool verified = false;
             ~StagedPackage() {
-                if (!handedOff) {
+                if (!verified) {
                     DeleteFileW(path.c_str());
                     DeleteFileW((path + L".sig").c_str());
                 }
             }
         } staged{zipPath};
 
-        if (!DownloadFile(downloadUrl, zipPath, cancelFlag)) return false;
+        if (!DownloadFile(downloadUrl, zipPath, cancelFlag)) return {};
 
         if (cancelFlag.load(std::memory_order_relaxed)) {
             DeleteFileW(zipPath.c_str());
-            return false;
+            return {};
         }
 
         // SEC-001: Verify ZIP hash against .sha256 sidecar
         if (!VerifyDownloadedZip(downloadUrl, zipPath, cancelFlag)) {
             DeleteFileW(zipPath.c_str());
-            return false;
+            return {};
         }
 
         if (cancelFlag.load(std::memory_order_relaxed)) {
             DeleteFileW(zipPath.c_str());
-            return false;
+            return {};
         }
 
         if (!DownloadFile(downloadUrl + L".sig", zipPath + L".sig", cancelFlag) ||
             cancelFlag.load(std::memory_order_acquire) ||
-            !VerifySignedUpdateZip(zipPath, expectedVersion)) return false;
+            !VerifySignedUpdateZip(zipPath, expectedVersion)) return {};
 
+        staged.verified = true;
+        return zipPath;
+    } catch (...) {
+        return {};
+    }
+}
+
+bool UpdateChecker::LaunchInstaller(const std::wstring& zipPath) noexcept {
+    try {
         // Launch updater: self --install-update <zip>
         wchar_t exePath[MAX_PATH] = {};
         GetModuleFileNameW(nullptr, exePath, MAX_PATH);
@@ -485,7 +511,6 @@ bool UpdateChecker::DownloadAndLaunchInstaller(const std::wstring& downloadUrl, 
         }
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-        staged.handedOff = true;
         return true;
     } catch (...) {
         return false;

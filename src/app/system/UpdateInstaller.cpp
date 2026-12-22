@@ -4,6 +4,7 @@
 #include "UpdateInstaller.h"
 #include "UpdateSecurity.h"
 #include "core/Debug.h"
+#include "core/NativeHostMarker.h"
 
 #include <TlHelp32.h>
 #include <filesystem>
@@ -15,6 +16,8 @@
 namespace NextKey {
 
 namespace {
+
+constexpr const wchar_t* kBusyBackupPrefix = L"busy_";
 
 /// Get exe directory
 std::wstring GetExeDirectory() {
@@ -38,7 +41,9 @@ DWORD GetCurrentPID() {
     return GetCurrentProcessId();
 }
 
-/// Wait for all other instances of this app to exit (up to timeoutMs)
+/// Wait for all other instances of this app to exit (up to timeoutMs).
+/// Native-messaging processes live as long as the browser does and are not
+/// waited for: a running image can still be renamed out of the way.
 bool WaitForOtherProcesses(DWORD timeoutMs) {
     DWORD myPid = GetCurrentPID();
 
@@ -61,7 +66,8 @@ bool WaitForOtherProcesses(DWORD timeoutMs) {
         if (Process32FirstW(snap, &pe)) {
             do {
                 if (pe.th32ProcessID != myPid &&
-                    (_wcsicmp(pe.szExeFile, myName.c_str()) == 0)) {
+                    (_wcsicmp(pe.szExeFile, myName.c_str()) == 0) &&
+                    !IsNativeHostProcess(pe.th32ProcessID)) {
                     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
                     wchar_t otherPath[MAX_PATH] = {};
                     DWORD pathLength = MAX_PATH;
@@ -251,6 +257,35 @@ bool CopyDirectoryContents(const std::wstring& srcDir, const std::wstring& destD
     }
 }
 
+// Leave the failure receipt for the next start, bring the app back and exit.
+[[noreturn]] void MarkFailedAndRelaunch(const std::wstring& exeDir, const std::wstring& exePath) {
+    std::wstring markerPath = exeDir + L"\\_update_failed";
+    DeleteFileW((exeDir + L"\\_update_succeeded").c_str());
+    HANDLE hMarker = CreateFileW(markerPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hMarker != INVALID_HANDLE_VALUE) CloseHandle(hMarker);
+
+    if (!exePath.empty()) {
+        STARTUPINFOW si = { sizeof(si) };
+        PROCESS_INFORMATION pi = {};
+        std::wstring cmdLine = L"\"" + exePath + L"\"";
+        if (!CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
+                            CREATE_BREAKAWAY_FROM_JOB, nullptr, exeDir.c_str(), &si, &pi)) {
+            ZeroMemory(&pi, sizeof(pi));
+            if (CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
+                               0, nullptr, exeDir.c_str(), &si, &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            }
+        } else {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+    }
+
+    ExitProcess(1);
+}
+
 // Restore original binaries from _old_version/, mark the update failed, relaunch
 // the restored app, and exit. Shared by the extraction-failure and signature-
 // verification-failure paths so both recover identically.
@@ -264,7 +299,8 @@ bool CopyDirectoryContents(const std::wstring& srcDir, const std::wstring& destD
         for (const auto& entry : fs::directory_iterator(oldVersionDir, rollbackEc)) {
             if (!entry.is_regular_file()) continue;
             std::wstring name = entry.path().filename().wstring();
-            if (name.starts_with(std::wstring(TSF_DLL_FILENAME) + L"_")) continue;
+            if (name.starts_with(std::wstring(TSF_DLL_FILENAME) + L"_") ||
+                name.starts_with(kBusyBackupPrefix)) continue;
             std::wstring destPath = exeDir + L"\\" + name;
             const bool restored = MoveFileExW(entry.path().c_str(), destPath.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
             if (restored && (_wcsicmp(name.c_str(), L"VKey.exe") == 0 ||
@@ -284,31 +320,7 @@ bool CopyDirectoryContents(const std::wstring& srcDir, const std::wstring& destD
     DeleteFileW((exeDir + L"\\" + TSF_DLL_PENDING_MARKER).c_str());
     if (restoredExePath.empty() && fs::is_regular_file(GetExePath(), rollbackEc)) restoredExePath = GetExePath();
 
-    std::wstring markerPath = exeDir + L"\\_update_failed";
-    DeleteFileW((exeDir + L"\\_update_succeeded").c_str());
-    HANDLE hMarker = CreateFileW(markerPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hMarker != INVALID_HANDLE_VALUE) CloseHandle(hMarker);
-
-    if (!restoredExePath.empty()) {
-        STARTUPINFOW si = { sizeof(si) };
-        PROCESS_INFORMATION pi = {};
-        std::wstring cmdLine = L"\"" + restoredExePath + L"\"";
-        if (!CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
-                            CREATE_BREAKAWAY_FROM_JOB, nullptr, exeDir.c_str(), &si, &pi)) {
-            ZeroMemory(&pi, sizeof(pi));
-            if (CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
-                               0, nullptr, exeDir.c_str(), &si, &pi)) {
-                CloseHandle(pi.hThread);
-                CloseHandle(pi.hProcess);
-            }
-        } else {
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-        }
-    }
-
-    ExitProcess(1);
+    MarkFailedAndRelaunch(exeDir, restoredExePath);
 }
 
 }  // namespace
@@ -340,8 +352,7 @@ std::wstring MakeParkedDllTimestamp(const wchar_t* extraSuffix) noexcept {
     // 1. Wait for all other VKey.exe processes to exit (120s timeout)
     if (!WaitForOtherProcesses(120000)) {
         // Do not move live binaries after a failed handover.
-        std::ofstream(std::filesystem::path(exeDir) / kUpdateFailedMarker);
-        ExitProcess(1);
+        MarkFailedAndRelaunch(exeDir, GetExePath());
     }
 
     const std::wstring oldVersionDir = exeDir + L"\\_old_version";
@@ -417,7 +428,12 @@ std::wstring MakeParkedDllTimestamp(const wchar_t* extraSuffix) noexcept {
                     if (_wcsicmp(name.c_str(), TSF_DLL_FILENAME) == 0) continue;
 
                     std::wstring destPath = oldVersionDir + L"\\" + name;
-                    DeleteFileW(destPath.c_str());
+                    if (!DeleteFileW(destPath.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
+                        // Still running from an earlier update in this browser session.
+                        const std::wstring busy = oldVersionDir + L"\\" + kBusyBackupPrefix + name +
+                            MakeParkedDllTimestamp(nullptr);
+                        (void)MoveFileW(destPath.c_str(), busy.c_str());
+                    }
                     MoveFileW(entry.path().c_str(), destPath.c_str());
                 }
             }

@@ -13,6 +13,7 @@
 #include <TlHelp32.h>
 #include <string>
 
+#include "../core/NativeHostMarker.h"
 #include "../core/RestartThrottle.h"
 #include "../core/WatchdogEvents.h"
 
@@ -73,7 +74,11 @@ bool IsProcessAlive(const wchar_t* exeName) {
     bool found = false;
     if (Process32FirstW(snap, &pe)) {
         do {
-            if (_wcsicmp(pe.szExeFile, exeName) == 0) { found = true; break; }
+            if (_wcsicmp(pe.szExeFile, exeName) == 0 &&
+                !NextKey::IsNativeHostProcess(pe.th32ProcessID)) {
+                found = true;
+                break;
+            }
         } while (Process32NextW(snap, &pe));
     }
     CloseHandle(snap);
