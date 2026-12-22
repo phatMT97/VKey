@@ -323,13 +323,14 @@ def resolve_files_to_scan(
 ) -> List[Tuple[str, str]]:
     """
     Resolve file paths and display names.
-    Automatically extracts VKey.exe / VKeyClassic.exe from zip archives if missing.
+    Automatically extracts VKey.exe / VKeyClassic.exe from the x64 and ARM64 archives.
     Order matches canonical VKey release notes:
       1. VKey-x64.zip
       2. VKey.exe
       3. VKeyClassic-x64.zip
       4. VKeyClassic.exe
       5. vkey_engine.dll
+      6. The same five for ARM64
     Legacy un-suffixed VKey.zip / VKeyClassic.zip are still accepted for
     rescanning releases older than v4.3.2.
     """
@@ -347,28 +348,26 @@ def resolve_files_to_scan(
         for entry in os.listdir(dir_path):
             add_candidate(os.path.join(dir_path, entry))
 
-    # Auto-extract executables from archives if needed
-    sciter_zip = candidates.get("VKey-x64.zip") or candidates.get("VKey.zip")
-    if "VKey.exe" not in candidates and sciter_zip:
+    # Auto-extract executables from archives if needed. Both architectures use
+    # the same file name inside the archive, so each gets its own folder and label.
+    executables = [
+        ("VKey.exe", "VKey.exe", ("VKey-x64.zip", "VKey.zip")),
+        ("VKeyClassic.exe", "VKeyClassic.exe", ("VKeyClassic-x64.zip", "VKeyClassic.zip")),
+        ("VKey.exe (ARM64)", "VKey.exe", ("VKey-arm64.zip",)),
+        ("VKeyClassic.exe (ARM64)", "VKeyClassic.exe", ("VKeyClassic-arm64.zip",)),
+    ]
+    for label, member, archives in executables:
+        archive = next((candidates[name] for name in archives if name in candidates), None)
+        if label in candidates or not archive:
+            continue
         try:
-            with zipfile.ZipFile(sciter_zip, "r") as z:
-                if "VKey.exe" in z.namelist():
-                    extracted_path = z.extract("VKey.exe", temp_dir)
-                    candidates["VKey.exe"] = extracted_path
-                    print(f"[*] Auto-extracted VKey.exe from {sciter_zip}")
+            with zipfile.ZipFile(archive, "r") as z:
+                if member in z.namelist():
+                    folder = os.path.join(temp_dir, os.path.basename(archive))
+                    candidates[label] = z.extract(member, folder)
+                    print(f"[*] Auto-extracted {label} from {archive}")
         except Exception as e:
-            print(f"Warning: Failed to extract VKey.exe: {e}")
-
-    classic_zip = candidates.get("VKeyClassic-x64.zip") or candidates.get("VKeyClassic.zip")
-    if "VKeyClassic.exe" not in candidates and classic_zip:
-        try:
-            with zipfile.ZipFile(classic_zip, "r") as z:
-                if "VKeyClassic.exe" in z.namelist():
-                    extracted_path = z.extract("VKeyClassic.exe", temp_dir)
-                    candidates["VKeyClassic.exe"] = extracted_path
-                    print(f"[*] Auto-extracted VKeyClassic.exe from {classic_zip}")
-        except Exception as e:
-            print(f"Warning: Failed to extract VKeyClassic.exe: {e}")
+            print(f"Warning: Failed to extract {label}: {e}")
 
     # Canonical order
     canonical_order = [
@@ -380,7 +379,9 @@ def resolve_files_to_scan(
         "VKeyClassic.exe",
         "vkey_engine.dll",
         "VKey-arm64.zip",
+        "VKey.exe (ARM64)",
         "VKeyClassic-arm64.zip",
+        "VKeyClassic.exe (ARM64)",
         "vkey_engine-arm64.dll",
     ]
 
