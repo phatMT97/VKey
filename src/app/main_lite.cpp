@@ -285,8 +285,8 @@ static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
                                CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si, &pi)) {
                 CloseHandle(pi.hProcess);
                 CloseHandle(pi.hThread);
+                PostMessageW(g_trayIcon.GetMessageWindow(), WM_CLOSE, 0, 0);
             }
-            PostMessageW(g_trayIcon.GetMessageWindow(), WM_CLOSE, 0, 0);
             return;
         }
     }
