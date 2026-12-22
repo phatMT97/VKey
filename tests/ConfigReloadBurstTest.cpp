@@ -196,6 +196,9 @@ TEST(ConfigReloadBurst, BurstRepublishUnderHeavyReadLoad) {
         });
     }
 
+    // An optimized build finishes every store before the first reader is scheduled.
+    while (loads.load() == 0 && torn.load() == 0) std::this_thread::yield();
+
     // Single writer (matches HookEngine's RebuildSnapshotFromToml
     // single-producer contract — worker thread).
     for (std::uint32_t g = 2; g <= kCycles + 1; ++g) {
