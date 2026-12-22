@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicUserDefinedDialog.h"
+#include "ClassicModal.h"
 #include "core/config/ConfigManager.h"
 #include "app/helpers/AppHelpers.h"
 
@@ -88,14 +89,7 @@ bool ClassicUserDefinedDialog::Show(HINSTANCE hInstance, HWND parent, bool force
     ClassicUserDefinedDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        if (!IsDialogMessageW(dlg.hwnd_, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        if (!IsWindow(dlg.hwnd_)) break;
-    }
+    RunModalLoop(dlg.hwnd_, parent);
     return dlg.modified_;
 }
 
@@ -460,11 +454,6 @@ LRESULT CALLBACK ClassicUserDefinedDialog::WndProc(HWND hwnd, UINT msg, WPARAM w
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
-            // Do NOT PostQuitMessage here. Show()'s pump exits via the
-            // IsWindow(dlg.hwnd_) check after WM_DESTROY runs synchronously
-            // inside DispatchMessage. Posting WM_QUIT would shortcircuit the
-            // pump but leave WM_QUIT in the thread queue for the parent
-            // settings dialog's pump to consume — closing the parent too.
             self->hwnd_ = nullptr;
             return 0;
     }

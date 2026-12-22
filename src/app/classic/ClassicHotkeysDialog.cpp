@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicHotkeysDialog.h"
+#include "ClassicModal.h"
 
 #ifdef _WIN32
 
@@ -138,13 +139,7 @@ bool ClassicHotkeysDialog::Show(HINSTANCE hInstance, HWND parent, bool forceLigh
     ClassicHotkeysDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        if (!IsDialogMessageW(dlg.hwnd_, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
+    RunModalLoop(dlg.hwnd_, parent);
     return dlg.modified_;
 }
 
@@ -470,6 +465,7 @@ LRESULT CALLBACK ClassicHotkeysDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPara
         case IDC_RESET_CANCEL: self->OnResetClicked(Intent::CancelComposition); return 0;
         case IDC_RESET_SKIP:   self->OnResetClicked(Intent::SkipMacro);         return 0;
         case IDC_RESET_TOGGLE: self->OnResetClicked(Intent::ToggleEnabled);     return 0;
+        case IDC_RESET_GAME:   self->OnResetClicked(Intent::ToggleGameMode);    return 0;
         case IDC_BTN_CLOSE_HK: self->OnCloseClicked(); return 0;
         }
         break;
@@ -542,7 +538,6 @@ LRESULT CALLBACK ClassicHotkeysDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPara
     case WM_DESTROY:
         self->theme_.Destroy();
         self->hwnd_ = nullptr;
-        PostQuitMessage(0);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);

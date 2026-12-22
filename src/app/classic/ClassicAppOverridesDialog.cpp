@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicAppOverridesDialog.h"
+#include "ClassicModal.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
 
@@ -29,13 +30,7 @@ bool ClassicAppOverridesDialog::Show(HINSTANCE hInstance, HWND parent, bool forc
     ClassicAppOverridesDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        if (!IsDialogMessageW(dlg.hwnd_, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
+    RunModalLoop(dlg.hwnd_, parent);
     return dlg.modified_;
 }
 
@@ -381,7 +376,6 @@ LRESULT CALLBACK ClassicAppOverridesDialog::WndProc(HWND hwnd, UINT msg, WPARAM 
         case WM_DESTROY:
             self->theme_.Destroy();
             self->hwnd_ = nullptr;
-            PostQuitMessage(0);
             return 0;
     }
 

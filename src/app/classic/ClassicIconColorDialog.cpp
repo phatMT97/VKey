@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicIconColorDialog.h"
+#include "ClassicModal.h"
 #include "helpers/AppHelpers.h"
 #include "core/CrashLog.h"
 #include <commdlg.h>
@@ -27,13 +28,7 @@ IconColorResult ClassicIconColorDialog::Show(HINSTANCE hInstance, HWND parent,
         return {initialV, initialE, false};
     }
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        if (!IsDialogMessageW(dlg.hwnd_, &msg)) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    }
+    RunModalLoop(dlg.hwnd_, parent);
 
     return {dlg.colorV_, dlg.colorE_, dlg.colorPicked_};
 }
@@ -259,7 +254,6 @@ LRESULT CALLBACK ClassicIconColorDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPa
             if (self->previewFont_) { DeleteObject(self->previewFont_); self->previewFont_ = nullptr; }
             self->theme_.Destroy();
             self->hwnd_ = nullptr;
-            PostQuitMessage(0);
             return 0;
     }
 
