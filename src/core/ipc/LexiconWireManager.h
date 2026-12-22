@@ -60,6 +60,12 @@ public:
         bool spellSuggestEnabled,
         std::string* outError = nullptr);
 
+    /// True when the mapping already holds exactly this lexicon at the current generation.
+    [[nodiscard]] bool IsPublished(
+        const std::vector<std::wstring>& spellExclusions,
+        const std::vector<std::wstring>& userDictionary,
+        bool spellSuggestEnabled) const;
+
     /// Publishes using LexiconWireSerializeParams.
     bool Publish(
         const LexiconWireSerializeParams& params,

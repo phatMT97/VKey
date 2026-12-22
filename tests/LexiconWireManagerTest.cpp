@@ -54,6 +54,25 @@ TEST(LexiconWireManagerTest, ManagerLifecycleAndCreation) {
     EXPECT_EQ(manager.GetHeader(), nullptr);
 }
 
+TEST(LexiconWireManagerTest, IsPublishedOnlyForTheLiveContent) {
+    std::vector<uint64_t> storage(WIRE_TOTAL_SIZE / sizeof(uint64_t));
+    LexiconWireManager manager;
+    EXPECT_FALSE(manager.IsPublished({}, {}, true));
+    manager.SetMockStorage(reinterpret_cast<uint8_t*>(storage.data()), WIRE_TOTAL_SIZE);
+    EXPECT_FALSE(manager.IsPublished({}, {}, true));
+
+    const std::vector<std::wstring> words{L"vkey", L"telex"};
+    ASSERT_TRUE(manager.Publish({L"hđ"}, words, 7, true));
+    EXPECT_TRUE(manager.IsPublished({L"hđ"}, words, true));
+    EXPECT_FALSE(manager.IsPublished({L"hđ"}, words, false));
+    EXPECT_FALSE(manager.IsPublished({}, words, true));
+    EXPECT_FALSE(manager.IsPublished({L"hđ"}, {L"vkey"}, true));
+
+    // A generation loaded from disk but never published is not live yet.
+    manager.SetWireGeneration(8);
+    EXPECT_FALSE(manager.IsPublished({L"hđ"}, words, true));
+}
+
 TEST(LexiconWireManagerTest, ReaderLifecycleBeforeAndAfterManager) {
     LexiconWireReader reader;
     // Reader cannot open when manager has not created mapping

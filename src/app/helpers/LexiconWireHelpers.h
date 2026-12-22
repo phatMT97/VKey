@@ -33,6 +33,12 @@ inline bool PublishCurrentLexiconToWire(Wire::LexiconWireManager& wireManager) {
 
     uint64_t wireGen = ConfigManager::LoadWireGeneration(configPath);
     if (wireGen <= wireManager.GetWireGeneration()) {
+        // Runs on every focus change, where a new generation costs a config.toml
+        // rewrite and makes every TSF host reload the lexicon.
+        if (wireManager.IsPublished(diskConfig->spellExclusions, dictWords,
+                                    diskConfig->spellSuggestEnabled)) {
+            return true;
+        }
         wireGen = wireManager.GetWireGeneration() + 1;
         if (!ConfigManager::SaveWireGeneration(configPath, wireGen)) {
             NEXTKEY_LOG(L"PublishCurrentLexiconToWire: failed to persist generation");

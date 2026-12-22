@@ -7,6 +7,8 @@
 #include "core/config/SpellExclusionCanonicalizer.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -328,11 +330,12 @@ bool LexiconWireManager::Publish(
     return Publish(spellExclusions, userDictionary, nextGen, spellSuggestEnabled, outError);
 }
 
-bool LexiconWireManager::Publish(
+static bool BuildWireParams(
     const std::vector<std::wstring>& spellExclusions,
     const std::vector<std::wstring>& userDictionary,
     uint64_t generation,
     bool spellSuggestEnabled,
+    LexiconWireSerializeParams& params,
     std::string* outError) {
     std::vector<std::wstring> canonExcl;
     if (!spellExclusions.empty()) {
@@ -363,7 +366,6 @@ bool LexiconWireManager::Publish(
         canonDict.push_back(std::move(norm));
     }
 
-    LexiconWireSerializeParams params;
     params.generation = generation;
     params.spellSuggestEnabled = spellSuggestEnabled;
     params.spellExclusions.reserve(canonExcl.size());
@@ -374,7 +376,40 @@ bool LexiconWireManager::Publish(
     for (const auto& w : canonDict) {
         params.userDictionary.push_back(WStringToU16(w));
     }
-    return Publish(params, outError);
+    return true;
+}
+
+bool LexiconWireManager::Publish(
+    const std::vector<std::wstring>& spellExclusions,
+    const std::vector<std::wstring>& userDictionary,
+    uint64_t generation,
+    bool spellSuggestEnabled,
+    std::string* outError) {
+    LexiconWireSerializeParams params;
+    return BuildWireParams(spellExclusions, userDictionary, generation,
+                           spellSuggestEnabled, params, outError) &&
+           Publish(params, outError);
+}
+
+bool LexiconWireManager::IsPublished(
+    const std::vector<std::wstring>& spellExclusions,
+    const std::vector<std::wstring>& userDictionary,
+    bool spellSuggestEnabled) const {
+    if (!IsWritable()) return false;
+    LexiconWireSerializeParams params;
+    alignas(8) uint8_t staged[WIRE_TOTAL_SIZE];
+    if (!BuildWireParams(spellExclusions, userDictionary, pImpl_->wireGeneration,
+                         spellSuggestEnabled, params, nullptr) ||
+        !LexiconWireSerializer::Serialize(params, staged, WIRE_TOTAL_SIZE)) {
+        return false;
+    }
+    // This process is the mapping's only writer, so no seqlock is needed here.
+    constexpr size_t kPrefix = offsetof(LexiconWireHeader, seqlock);
+    constexpr size_t kContent = offsetof(LexiconWireHeader, generation);
+    const auto* live = const_cast<const uint8_t*>(
+        reinterpret_cast<const volatile uint8_t*>(pImpl_->pMapping));
+    return std::memcmp(live, staged, kPrefix) == 0 &&
+           std::memcmp(live + kContent, staged + kContent, WIRE_TOTAL_SIZE - kContent) == 0;
 }
 
 bool LexiconWireManager::Publish(
