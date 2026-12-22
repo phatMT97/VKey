@@ -84,5 +84,20 @@ namespace sciter {
 
   };
 
+  #define GL_VIDEO_DESTINATION_INAME "gl.destination.video.sciter.com"
+
+  typedef void texture_release_f(void* context);
+
+  struct gl_video_destination : public fragmented_video_destination
+  {
+    // render GL/GLES texture, returns false - video_destination is not available ( isn't alive, document unloaded etc.) 
+    // texture_type is either GL_TEXTURE_2D or GL_TEXTURE_EXTERNAL_OES
+    virtual bool render_texture(unsigned texture_id, 
+                                unsigned texture_type,  // e.g. GL_TEXTURE_2D
+                                unsigned texture_format, // e.g. GL_RGBA8
+                                int texture_width, int texture_height, texture_release_f* prelease, void* context) = 0;
+
+  };
+
 
 }

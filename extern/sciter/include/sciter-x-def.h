@@ -533,7 +533,7 @@ typedef enum SCITER_RT_OPTIONS
    SCITER_APP_RUN  = 4,     /// scapp mode: load JS and run message pump loop until SCITER_APP_STOP or main window closure, p1 - JS url, p2 - 0 or SciterPrimordialLoader; 
    SCITER_APP_LOOP_ITERATION = 6, /// does single message pump loop iteration, SCITER_APP_LOOP is essentially this:
                                   /// while( SciterExec(SCITER_APP_LOOP_ITERATION,0,0) );
-   SCITER_APP_LOOP_HEARTBIT = 7,  /// checks outstanding tasks and timers,
+   SCITER_APP_LOOP_HEARTBEAT = 7, /// checks outstanding tasks and timers,
                                   /// like SCITER_APP_LOOP_ITERATION but without message processing 
  } SCITER_APP_CMD;
 

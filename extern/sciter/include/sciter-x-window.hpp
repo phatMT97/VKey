@@ -56,7 +56,7 @@ namespace sciter
     inline bool request_quit(int rv) { return SciterExec(SCITER_APP_STOP, rv, 0) == 0; }
     inline void shutdown() { SciterExec(SCITER_APP_SHUTDOWN, 0, 0); }
     inline bool run_iteration() { return (bool)SciterExec(SCITER_APP_LOOP_ITERATION, 0, 0); }
-    inline bool run_heartbit() { return (bool)SciterExec(SCITER_APP_LOOP_HEARTBIT, 0, 0); }
+    inline bool run_heartbeat() { return (bool)SciterExec(SCITER_APP_LOOP_HEARTBEAT, 0, 0); }
   }
 
   class window : public sciter::event_handler
