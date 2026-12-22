@@ -436,13 +436,16 @@ bool QuickConvert::WaitForClipboardUnicode(DWORD previousSeq, int maxWaitMs, int
     return false;
 }
 
-/// Edit, RichEdit*, WindowsForms10.EDIT.*, TEdit, ... Other windows answer
-/// EM_GETSEL with an empty range, which reads as "nothing selected".
+/// Windows that do not know EM_GETSEL still answer, with an undefined range. The
+/// real class also covers controls built on Edit under another name (Delphi, VB6).
 static bool SupportsEditSelection(HWND control) noexcept {
+    const auto isEditor = [](wchar_t* className) {
+        CharLowerW(className);
+        return wcsstr(className, L"edit") != nullptr || wcscmp(className, L"scintilla") == 0;
+    };
     wchar_t className[128] = {};
-    if (GetClassNameW(control, className, 128) == 0) return false;
-    CharLowerW(className);
-    return wcsstr(className, L"edit") != nullptr;
+    if (GetClassNameW(control, className, 128) != 0 && isEditor(className)) return true;
+    return RealGetWindowClassW(control, className, 128) != 0 && isEditor(className);
 }
 
 SelectionAnchor QuickConvert::GetSelectionAnchor(HWND hwnd) {
