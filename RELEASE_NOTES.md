@@ -20,11 +20,11 @@ Bản cập nhật cải thiện **gõ tắt**, sửa lỗi giao diện **Classi
 - **Chế độ V/E sau ứng dụng loại trừ:** rời một ứng dụng trong danh sách loại trừ, VKey trả lại đúng chế độ đang dùng trước đó, không còn bị giữ ở E.
 - **Chế độ TSF:** kiểu gõ **Telex + VNI** và **Tự định nghĩa** hoạt động đúng, trước đây bị chuyển về Telex; Backspace ngay sau khi gõ tắt không còn bị nuốt.
 - **Ngoại lệ chính tả và từ điển cá nhân:** danh sách ngoại lệ quá dài hoặc có mục không hợp lệ không còn làm mất chữ khi gõ; từ điển cá nhân vẫn có tác dụng sau khi chuyển sang ứng dụng có kiểu gõ riêng.
-- **Cài đặt không còn ghi đè lẫn nhau:** thay đổi trong bảng gõ tắt, phím tắt, ngoại lệ chính tả, kiểu gõ tự định nghĩa hay từ menu khay được giữ nguyên khi cửa sổ Cài đặt đang mở.
+- **Cài đặt không còn ghi đè lẫn nhau:** thay đổi trong bảng gõ tắt, phím tắt, ngoại lệ chính tả, kiểu gõ tự định nghĩa hay từ menu khay, cùng ô **Kiểm tra chính tả nâng cao** trong cửa sổ từ điển, được giữ nguyên khi cửa sổ Cài đặt đang mở.
 - **Ít ghi ổ đĩa hơn:** VKey không còn ghi lại `config.toml` mỗi lần chuyển cửa sổ.
 - **Chuyển mã:** Chuyển nhanh nhận đúng phần đang bôi đen trên trình duyệt và ứng dụng không dùng ô nhập chuẩn của Windows, đồng thời không xoá ảnh hoặc file trong clipboard khi chưa bôi đen gì; chuyển file sang **Unicode tổ hợp** không còn hỏng chữ.
 - **Bảng gõ tắt:** từ gõ tắt có dấu `:` hoặc bắt đầu bằng `;`, `#` không còn mất khi xuất rồi nhập lại; nội dung tiếng Việt dài không còn bị bỏ qua do tính nhầm giới hạn.
-- **Cập nhật khi trình duyệt đang mở:** từ bản này VKey cập nhật được mà không cần đóng trình duyệt có extension. Nếu cập nhật không tiếp tục được, VKey tự mở lại bản đang dùng. Sau khi cập nhật, nếu **Tự khởi động lại khi crash** hoặc **Hỗ trợ trình duyệt** cần tệp kèm theo mới, VKey hỏi để tải lại, và menu hiện đúng trạng thái thật.
+- **Cập nhật khi trình duyệt đang mở:** từ bản này VKey cập nhật được mà không cần đóng trình duyệt có extension. Nếu cập nhật không tiếp tục được, VKey tự mở lại bản đang dùng. Sau khi cập nhật, nếu **Tự khởi động lại khi crash** hoặc **Hỗ trợ trình duyệt** cần tệp kèm theo mới, VKey hỏi để tải lại (chọn **Không** thì tính năng đó được tắt và không hỏi lại), và menu hiện đúng trạng thái thật.
 
 ## Riêng bản Classic
 
