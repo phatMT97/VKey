@@ -26,11 +26,7 @@ WatchdogController::~WatchdogController() {
 }
 
 void WatchdogController::Init(const SystemConfig& systemConfig) {
-    enabled_.store(systemConfig.watchdogEnabled, std::memory_order_relaxed);
-
-    if (!systemConfig.watchdogEnabled) {
-        return;
-    }
+    if (!systemConfig.watchdogEnabled) return;
 
     // Watchdog has its own single-instance mutex — duplicate launch is a
     // no-op. Re-launch on every startup means the user doesn't have to log
@@ -39,13 +35,24 @@ void WatchdogController::Init(const SystemConfig& systemConfig) {
         NEXTKEY_LOG(L"HeartbeatPublisher start failed — watchdog auto-respawn disabled");
         return;
     }
-    (void)LaunchWatchdogProcess(&watchdogProcess_);
+    // The tray menu must not claim protection that is not running: after an
+    // update the companion on disk no longer matches this build's pinned hash.
+    enabled_.store(LaunchWatchdogProcess(&watchdogProcess_), std::memory_order_relaxed);
+}
+
+void WatchdogController::OfferReinstall(HWND notifyHwnd) {
+    if (enabled_.load(std::memory_order_relaxed) ||
+        !ConfigManager::LoadSystemConfigOrDefault().watchdogEnabled ||
+        !ExtensionInstaller::EnsureInstalledWithUi(ExtensionType::Watchdog, notifyHwnd)) {
+        return;
+    }
+    enabled_.store(LaunchWatchdogProcess(&watchdogProcess_), std::memory_order_relaxed);
 }
 
 void WatchdogController::Toggle(HWND notifyHwnd) {
     auto cfg = ConfigManager::LoadSystemConfigOrDefault();
 
-    if (cfg.watchdogEnabled) {
+    if (enabled_.load(std::memory_order_relaxed)) {
         heartbeat_.SignalGracefulShutdown();
         KillWatchdogProcess();
         if (watchdogProcess_) {

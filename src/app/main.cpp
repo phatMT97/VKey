@@ -73,6 +73,13 @@ static HotkeyManager g_hotkeyManager;
 static WatchdogController g_watchdog;  // Owns heartbeat + Task Scheduler entry + VKeyWatchdog.exe lifecycle
 static BrowserExtensionController g_browserExtension;  // Owns browser native-messaging registration
 
+/// One-shot timer on the main thread, armed when an update has just been installed.
+static void CALLBACK OfferCompanionReinstall(HWND, UINT, UINT_PTR timerId, DWORD) {
+    KillTimer(nullptr, timerId);
+    g_watchdog.OfferReinstall(g_trayIcon.GetMessageWindow());
+    g_browserExtension.OfferReinstall(g_trayIcon.GetMessageWindow());
+}
+
 static HookEngine g_hookEngine;
 static MainThreadWorker g_mainThreadWorker;  // Sprint 1 D9: drain config-change work off main thread
 static std::unique_ptr<QuickConvert> g_quickConvert;
@@ -680,6 +687,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
 
     // Show post-update notification (after tray icon is ready)
     if (updateJustCompleted) {
+        SetTimer(nullptr, 0, 4500, OfferCompanionReinstall);  // after the toast below
         std::thread([]() {
             try {
                 Sleep(1000);

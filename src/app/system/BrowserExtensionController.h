@@ -24,6 +24,10 @@ public:
     /// registers native-messaging manifests.
     void Init(const SystemConfig& systemConfig);
 
+    /// After an update: offer to download the matching companion if the user had
+    /// this feature on and it could not be registered.
+    void OfferReinstall(HWND notifyHwnd);
+
     /// Flip on/off in response to user click: if enabling and binary is missing,
     /// prompts user to download. Updates registry manifests and persists to TOML.
     void Toggle(HWND notifyHwnd);

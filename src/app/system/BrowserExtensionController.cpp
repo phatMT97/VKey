@@ -34,6 +34,15 @@ void BrowserExtensionController::Init(const SystemConfig& systemConfig) {
     }
 }
 
+void BrowserExtensionController::OfferReinstall(HWND notifyHwnd) {
+    if (enabled_.load(std::memory_order_relaxed) ||
+        !ConfigManager::LoadSystemConfigOrDefault().browserExtensionEnabled ||
+        !ExtensionInstaller::EnsureInstalledWithUi(ExtensionType::BrowserHost, notifyHwnd)) {
+        return;
+    }
+    enabled_.store(BrowserHost::RegisterNativeMessagingHost(), std::memory_order_relaxed);
+}
+
 void BrowserExtensionController::Toggle(HWND notifyHwnd) {
     auto cfg = ConfigManager::LoadSystemConfigOrDefault();
 

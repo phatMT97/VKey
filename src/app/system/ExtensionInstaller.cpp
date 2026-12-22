@@ -85,7 +85,7 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
         (void)Security::VerifyExtensionBinary(path, TrustKind(type), &reason);
 
         const std::wstring warnMsg = L"Tệp " + exeName +
-            L" hiện có trong thư mục ứng dụng nhưng không vượt qua kiểm tra an toàn:\n" +
+            L" hiện có không khớp với phiên bản VKey này (thường gặp ngay sau khi cập nhật):\n" +
             reason + L"\n\nBạn có muốn tải lại phiên bản chính thức từ GitHub Release không?";
 
         int choice = MessageBoxW(parentHwnd, warnMsg.c_str(), L"Cảnh báo an toàn VKey",
@@ -146,6 +146,14 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
              L"\n\nĐã hủy cài đặt để bảo vệ máy tính của bạn.").c_str(),
             L"Xác thực thất bại", MB_OK | MB_ICONERROR);
         return false;
+    }
+
+    // The browser can still be running the previous companion. A running image can
+    // be renamed but not replaced; CleanupOldUpdateFiles() deletes "*_old.exe".
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        !DeleteFileW(path.c_str())) {
+        const std::wstring parked = path.substr(0, path.size() - 4) + L"_old.exe";
+        (void)MoveFileExW(path.c_str(), parked.c_str(), MOVEFILE_REPLACE_EXISTING);
     }
 
     // 5. Activate staging file into destination

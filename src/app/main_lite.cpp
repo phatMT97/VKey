@@ -83,6 +83,13 @@ static HotkeyManager::SlotId g_toggleHotkeySlot = 0;
 static HotkeyManager::SlotId g_convertHotkeySlot = 0;
 static WatchdogController g_watchdog;  // Owns heartbeat + Task Scheduler entry + VKeyWatchdog.exe lifecycle
 static BrowserExtensionController g_browserExtension;  // Owns browser native-messaging registration
+
+/// One-shot timer on the main thread, armed when an update has just been installed.
+static void CALLBACK OfferCompanionReinstall(HWND, UINT, UINT_PTR timerId, DWORD) {
+    KillTimer(nullptr, timerId);
+    g_watchdog.OfferReinstall(g_trayIcon.GetMessageWindow());
+    g_browserExtension.OfferReinstall(g_trayIcon.GetMessageWindow());
+}
 static HINSTANCE g_hInstance = nullptr;
 
 // Forward declarations
@@ -831,6 +838,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
     // ── Post-update notifications ──
 
     if (updateJustCompleted) {
+        SetTimer(nullptr, 0, 4500, OfferCompanionReinstall);  // after the toast below
         std::thread([]() {
             try {
                 Sleep(1000);

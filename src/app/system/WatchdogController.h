@@ -30,6 +30,10 @@ public:
     /// entry is assumed to exist from a prior Toggle ON).
     void Init(const SystemConfig& systemConfig);
 
+    /// After an update: offer to download the matching companion if the user had
+    /// this feature on and it could not start.
+    void OfferReinstall(HWND notifyHwnd);
+
     /// Flip on/off in response to a user click: persist to TOML, manage
     /// Task Scheduler entry, child process, and heartbeat.
     /// @param notifyHwnd Parent HWND for the confirm MessageBox (may be NULL).
