@@ -6436,5 +6436,38 @@ TEST_F(AutoRestoreTest, Issue268_AbbreviationsAndCompleteRhymesStayComposed) {
     EXPECT_TRUE(HasIntentionalStrokeD(std::wstring(L"vddeef"), L"vđề"));
 }
 
+TEST_F(AutoRestoreTest, ToneEscapeAfterBackspaceKeepsRetypedKeys) {
+    // '<' is Backspace. The first tone key outlived the letter Backspace removed,
+    // so escaping it on the retype lost the last key: "pins" committed as "pin".
+    struct Case { const wchar_t* keys; const wchar_t* expected; };
+    const Case cases[] = {{L"pins<ns", L"pins"}, {L"cats<ts", L"cats"},
+        {L"gets<ts", L"gets"}, {L"bans<ngs", L"bangs"}, {L"pinss", L"pins"}};
+    for (const auto& item : cases) {
+        TypingEngine engine(config_);
+        for (const wchar_t* key = item.keys; *key; ++key) {
+            if (*key == L'<') engine.Backspace();
+            else engine.PushChar(*key);
+        }
+        EXPECT_EQ(engine.Peek(), item.expected);
+        EXPECT_EQ(engine.Commit(), item.expected);
+    }
+}
+
+TEST_F(AutoRestoreTest, NgoaoTriphthongTakesTone) {
+    for (const wchar_t* keys : {L"ngoaos", L"ngoaso"}) {
+        TypingEngine engine(config_);
+        TypeString(engine, keys);
+        EXPECT_EQ(engine.Commit(), L"ngoáo");
+    }
+}
+
+TEST_F(AutoRestoreTest, SeedAcceptsUppercaseTildeVowels) {
+    for (const wchar_t* word : {L"CŨNG", L"NGHĨA"}) {
+        TypingEngine engine(config_);
+        EXPECT_TRUE(engine.SeedFromText(word));
+        EXPECT_EQ(engine.Peek(), word);
+    }
+}
+
 }  // namespace
 }  // namespace NextKey

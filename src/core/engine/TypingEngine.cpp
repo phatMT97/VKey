@@ -2047,6 +2047,14 @@ void TypingEngine::Backspace() {
     states_.pop_back();
     if (rawInput_.size() > rawTarget) {
         rawInput_.resize(rawTarget);
+        // A tone typed after the removed letter sat on an earlier vowel. Its raw
+        // slot is gone; keeping the index would let a later tone escape write
+        // past the end of rawInput_ and drop that key on commit.
+        for (CharState& state : states_) {
+            if (state.toneRawIdx != SIZE_MAX && state.toneRawIdx >= rawTarget) {
+                state.toneRawIdx = SIZE_MAX;
+            }
+        }
     }
     // escRawHistory tracks keystrokes 1:1. Normal BS pops 1 entry — matches
     // a user BS removing 1 displayed char. When the composition fully empties
