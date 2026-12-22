@@ -85,6 +85,7 @@ constexpr VowelEntry kVowelTable[] = {
     { Key3(VowelSlot(kO, kNone), VowelSlot(kA, kNone), VowelSlot(kI, kNone)), false },  // oai
     { Key3(VowelSlot(kO, kNone), VowelSlot(kA, kNone), VowelSlot(kY, kNone)), false },  // oay
     { Key3(VowelSlot(kO, kNone), VowelSlot(kE, kNone), VowelSlot(kO, kNone)), false },  // oeo
+    { Key3(VowelSlot(kO, kNone), VowelSlot(kA, kNone), VowelSlot(kO, kNone)), false },  // oao (ngoáo)
     { Key3(VowelSlot(kU, kNone), VowelSlot(kA, kCirc), VowelSlot(kY, kNone)), false },  // uây
     { Key3(VowelSlot(kU, kNone), VowelSlot(kO, kCirc), VowelSlot(kI, kNone)), false },  // uôi
     { Key3(VowelSlot(kU, kNone), VowelSlot(kY, kNone), VowelSlot(kA, kNone)), false },  // uya (khuya)
