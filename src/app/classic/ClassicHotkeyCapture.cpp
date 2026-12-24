@@ -128,7 +128,7 @@ struct CaptureOverlay {
             if (GetAsyncKeyState(VK_MENU)    & 0x8000) mods |= kModAlt;
             if ((GetAsyncKeyState(VK_LWIN)   & 0x8000)
              || (GetAsyncKeyState(VK_RWIN)   & 0x8000)) mods |= kModWin;
-            if (mods == 0 && !self->opts.allowBareModifier && !IsFunctionKey(vk)) {
+            if ((mods & ~kModShift) == 0 && !self->opts.allowBareModifier && !IsFunctionKey(vk)) {
                 SetWindowTextW(self->preview, WaitingText());
                 return 0;
             }

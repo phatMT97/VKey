@@ -78,6 +78,31 @@ function testBareKeyIsRefusedWhenModifierIsRequired() {
     });
 }
 
+// Shift+A is the capital letter A.
+function testShiftAloneIsNotEnough() {
+    ["KeyA", "Digit5", "Quote", "Insert"].forEach(function (code) {
+        const box = openCapture(false);
+        box.press(code, { shiftKey: true });
+        assert.equal(box.preview(), "—", code);
+        assert.equal(box.canSave(), false, code);
+    });
+
+    const withCtrl = openCapture(false);
+    withCtrl.press("KeyA", { ctrlKey: true, shiftKey: true });
+    withCtrl.save();
+    assert.deepEqual(withCtrl.committed, { vk: 0x41, mods: 0x03 });
+
+    const functionKey = openCapture(false);
+    functionKey.press("F5", { shiftKey: true });
+    functionKey.save();
+    assert.deepEqual(functionKey.committed, { vk: 0x74, mods: 0x02 });
+
+    const hotkeysDialog = openCapture(true);
+    hotkeysDialog.press("KeyA", { shiftKey: true });
+    hotkeysDialog.save();
+    assert.deepEqual(hotkeysDialog.committed, { vk: 0x41, mods: 0x02 });
+}
+
 function testRefusedKeyDropsThePreviousCombination() {
     const box = openCapture(false);
     box.press("KeyC", { ctrlKey: true, shiftKey: true });
@@ -113,6 +138,7 @@ function testHotkeysDialogStillAcceptsBareKeys() {
 }
 
 testBareKeyIsRefusedWhenModifierIsRequired();
+testShiftAloneIsNotEnough();
 testRefusedKeyDropsThePreviousCombination();
 testCombinationsAndFunctionKeysAreAccepted();
 testHotkeysDialogStillAcceptsBareKeys();

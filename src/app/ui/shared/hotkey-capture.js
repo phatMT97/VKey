@@ -241,8 +241,9 @@
             }
 
             // The bound key is swallowed in every app, so a plain letter would
-            // become untypeable. Only F1-F24 may stand alone.
-            if (!allowBareModifier && !mods && !(vk >= 0x70 && vk <= 0x87)) {
+            // become untypeable, and with Shift its capital. Only F1-F24 may do
+            // without Ctrl, Alt and Win.
+            if (!allowBareModifier && !(mods & ~MOD.SHIFT) && !(vk >= 0x70 && vk <= 0x87)) {
                 resetPending();
                 evt.preventDefault();
                 evt.stopPropagation();

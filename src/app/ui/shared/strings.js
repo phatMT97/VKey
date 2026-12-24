@@ -250,7 +250,7 @@ var STRINGS = {
         "ct.hotkey_hint": "Click to record",
         "ct.hotkey_clear": "Clear",
         "ct.capture_prompt": "Press the conversion hotkey\u2026",
-        "ct.capture_hint": "Press a key with Ctrl/Shift/Alt/Win. F1-F12 also work.",
+        "ct.capture_hint": "Press a key with Ctrl, Alt or Win. F1-F24 also work on their own.",
         "ct.enable_log": "Enable debug log",
         "ct.enable_log_tooltip": "Write a detailed log of the convert tool for troubleshooting.",
         "ct.encoding": "Code Table",

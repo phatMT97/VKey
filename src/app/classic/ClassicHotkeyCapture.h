@@ -26,8 +26,8 @@ struct HotkeyCaptureOptions {
 
     /// Allow "Ctrl alone" / "Ctrl+Shift" modifier-only triggers. HotkeysDialog:
     /// true. ConvertTool: false — convert hotkey requires a non-modifier key, and
-    /// a modifier with it unless the key is F1-F24: a letter bound on its own
-    /// would be swallowed in every application.
+    /// Ctrl, Alt or Win with it unless the key is F1-F24: a letter bound on its own
+    /// or with Shift could no longer be typed in any application.
     bool allowBareModifier = true;
 
     /// Optional UI overrides — if null, uses the default Vietnamese strings.

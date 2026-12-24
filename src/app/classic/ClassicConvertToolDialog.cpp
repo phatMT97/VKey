@@ -482,8 +482,8 @@ LRESULT CALLBACK ClassicConvertToolDialog::WndProc(HWND hwnd, UINT msg, WPARAM w
                         .allowBareModifier = false,
                         .titleText  = Localized(L"Ghi nhận phím chuyển mã", L"Record conversion hotkey"),
                         .promptText = Localized(
-                            L"Nhấn phím tắt chuyển mã (kèm Ctrl/Shift/Alt/Win). F1-F12 đều dùng được.",
-                            L"Press the conversion hotkey (with Ctrl/Shift/Alt/Win). F1-F12 also work."),
+                            L"Nhấn phím tắt chuyển mã, kèm Ctrl, Alt hoặc Win. Riêng F1-F24 dùng một mình cũng được.",
+                            L"Press the conversion hotkey with Ctrl, Alt or Win. F1-F24 also work on their own."),
                     };
                     if (auto r = ShowHotkeyCaptureDialog(
                             self->hInstance_, hwnd, self->theme_, self->dpi_, opts)) {
