@@ -108,6 +108,53 @@ TEST(RtfConverter, UnicodeLettersInAnOldDocumentStayUnicodeWithoutAConversion) {
     EXPECT_EQ(ConvertBody(R"(\f2 Vie\'e4t \f0 Vi\u7879?t)", config), R"(\f2 VIE\u196?T \f0 VI\u7878?T)");
 }
 
+// Old documents often hold a line of Unicode text, and Unicode ones a paragraph in ".VnTime".
+TEST(RtfConverter, OnlyTextInFontsOfTheSourceTableIsConverted) {
+    const auto fromTcvn3 = Tables(CodeTable::TCVN3, CodeTable::Unicode);
+    EXPECT_EQ(ConvertBody(R"(\f0 l\'e0 c\'e1 2 \'d7 3 \'a9\- \f2 Vie\'e4t \f4 Vi\'d6t)", fromTcvn3),
+              R"(\f0 l\'e0 c\'e1 2 \'d7 3 \'a9\- \f2 Vie\'e4t \f4 Vi\u7879?t)");
+    EXPECT_EQ(ConvertBody(R"(\f0 c\'f3 h\'f4m \f2 Vie\'e4t)", Tables(CodeTable::VNIWindows, CodeTable::Unicode)),
+              R"(\f0 c\'f3 h\'f4m \f2 Vi\u7879?t)");
+
+    size_t lostCount = 0;
+    EXPECT_EQ(ConvertBody(R"(\f0 l\'e0 \f4 Vi\'d6t\-)", Tables(CodeTable::Unicode, CodeTable::TCVN3), &lostCount),
+              R"(\f0 l\u181? \f4 Vi\'d6t\-)");
+    EXPECT_EQ(lostCount, 0u);
+
+    // Fonts that were switched already leave nothing to go by.
+    EXPECT_EQ(ConvertBody(R"(\f0 Vi\'d6t \f4 Nam)", fromTcvn3), R"(\f0 Vi\u7879?t \f4 Nam)");
+    // Unicode letters in an old font: an earlier conversion, before its fonts were switched.
+    EXPECT_EQ(ConvertBody(R"(\f2 Vi\u7879?t l\'e0)", Tables(CodeTable::Unicode, CodeTable::TCVN3)),
+              R"(\f2 Vi\u214?t l\u181?)");
+    // Word can give plain letters another font than the marks.
+    EXPECT_EQ(ConvertBody(R"({\loch\f0 Vie\hich\f2 \'e4\loch\f0 t})", Tables(CodeTable::VNIWindows, CodeTable::Unicode)),
+              R"({\loch\f0 Vi\u7879?\hich\f2 \loch\f0 t})");
+}
+
+TEST(RtfConverter, TextOptionsReachEveryTable) {
+    ConvertConfig config = Tables(CodeTable::TCVN3, CodeTable::Unicode);
+    config.allCaps = true;
+    EXPECT_EQ(ConvertBody(R"(\f0 l\'e0 \f1 l\'ea\'f2 \f2 la\'f8 \f4 l\'b5)", config),
+              R"(\f0 L\u192? \f1 L\u7878? \f2 LA\u216? \f4 L\u192?)");
+    config = Unchanged();
+    config.removeMark = true;
+    EXPECT_EQ(ConvertBody(R"(\f0 l\'e0 \f2 la\'f8 \f4 l\'b5\-)", config), R"(\f0 la \f2 la \f4 lau)");
+}
+
+TEST(RtfConverter, TellsWhenNoTextIsInTheSourceTable) {
+    const auto wrongSource = [](std::string_view body, CodeTable from, CodeTable to) {
+        const auto result = RtfConverter::Convert(Document(body), Tables(from, to));
+        return result.has_value() && result->wrongSource;
+    };
+    const char* const tcvn3 = R"(\f0 Nam \f4 Vi\'d6t)";
+    EXPECT_TRUE(wrongSource(tcvn3, CodeTable::Unicode, CodeTable::VNIWindows));
+    EXPECT_TRUE(wrongSource(tcvn3, CodeTable::VNIWindows, CodeTable::Unicode));
+    EXPECT_FALSE(wrongSource(tcvn3, CodeTable::TCVN3, CodeTable::Unicode));
+    EXPECT_FALSE(wrongSource(tcvn3, CodeTable::Unicode, CodeTable::Unicode));
+    EXPECT_FALSE(wrongSource(R"(\f0 l\'e0 \f4 Vi\'d6t)", CodeTable::Unicode, CodeTable::VNIWindows));
+    EXPECT_FALSE(wrongSource(R"(\f4 plain \'93text\'94)", CodeTable::Unicode, CodeTable::VNIWindows));
+}
+
 TEST(RtfConverter, KeepsControlWordsAndEscapesApart) {
     ConvertConfig config = Unchanged();
     config.removeMark = true;

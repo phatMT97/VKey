@@ -67,6 +67,9 @@ inline void ConvertFile(HWND owner, const std::wstring& source,
     size_t lostCount = 0;
     if (isRtf) {
         if (auto converted = RtfConverter::Convert(input, config)) {
+            if (converted->wrongSource) {
+                return show(S(StringId::CONVERT_RTF_WRONG_SOURCE), MB_ICONWARNING);
+            }
             output = std::move(converted->bytes);
             lostCount = converted->lostCount;
         }

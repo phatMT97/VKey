@@ -83,6 +83,7 @@ static const wchar_t* const kVietnamese[] = {
     L"Đã chuyển mã, nhưng %u ký tự không có trong bảng mã đích nên được ghi thành dấu \"?\".", // CONVERT_CHARS_LOST
     L"VKey chỉ chuyển mã được file văn bản thường (.txt) và file .rtf.\nVới file Word, hãy lưu thành .rtf rồi chuyển mã.", // CONVERT_NOT_TEXT
     L"\n\nĐịnh dạng được giữ nguyên, kể cả font. Hãy mở file và đổi sang font của bảng mã đích (Unicode: Times New Roman, VNI: VNI-Times, TCVN3: .VnTime).", // CONVERT_RTF_FONT_HINT
+    L"File không có chữ nào thuộc bảng mã nguồn đã chọn.\nTrong file .rtf, chữ dùng font .Vn… là TCVN3, font VNI-… là VNI, các font khác là Unicode.", // CONVERT_RTF_WRONG_SOURCE
     L"Chọn file nguồn",                              // CONVERT_SOURCE_TITLE
     L"Chọn file đích",                               // CONVERT_DEST_TITLE
     L"Đã đăng ký TSF thành công.\n"                  // TSF_REGISTER_SUCCESS
@@ -248,6 +249,7 @@ static const wchar_t* const kEnglish[] = {
     L"Converted, but %u character(s) do not exist in the target encoding and were written as \"?\".", // CONVERT_CHARS_LOST
     L"VKey can only convert plain text (.txt) and .rtf files.\nSave a Word document as .rtf first.", // CONVERT_NOT_TEXT
     L"\n\nAll formatting is kept, fonts included. Open the file and switch the text to a font of the target code table (Unicode: Times New Roman, VNI: VNI-Times, TCVN3: .VnTime).", // CONVERT_RTF_FONT_HINT
+    L"No text in this file uses the selected source encoding.\nIn an .rtf file, text in .Vn… fonts is TCVN3, text in VNI-… fonts is VNI, and all other text is Unicode.", // CONVERT_RTF_WRONG_SOURCE
     L"Select source file",                           // CONVERT_SOURCE_TITLE
     L"Select destination file",                      // CONVERT_DEST_TITLE
     L"TSF registered successfully.\n"                // TSF_REGISTER_SUCCESS

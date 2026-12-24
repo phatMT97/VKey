@@ -38,6 +38,8 @@ struct Character {
     bool fixed = false;             // never rewritten: a break, a symbol, a foreign code page
     bool afterControlWord = false;  // directly behind a control word that has no space
     bool capitalFont = false;       // in a TCVN3 font that draws every letter as a capital
+    bool optionalHyphen = false;    // spelled "\-"
+    CodeTable table = CodeTable::UnicodeCompound;  // the table to read it with
 };
 
 using Flow = std::vector<Character>;
@@ -126,10 +128,28 @@ wchar_t FromCodePage(uint8_t byte, int64_t codePage) noexcept {
     }
 }
 
+/// TCVN3 and VNI only read right in a font made for them.
+constexpr bool NeedsOwnFont(CodeTable table) noexcept {
+    return table == CodeTable::TCVN3 || table == CodeTable::VNIWindows;
+}
+
+/// The table that a font draws: ".VnTime" is TCVN3, "VNI-Times" is VNI. Every other font
+/// holds Unicode characters: code page 1258 arrives as letters and combining marks, just
+/// like Unicode Compound, and writers use it for plain Unicode text too.
+CodeTable TableOfFont(std::string_view name) noexcept {
+    const auto startsWith = [name](std::string_view lowerPrefix) noexcept {
+        return name.size() >= lowerPrefix.size() &&
+               std::equal(lowerPrefix.begin(), lowerPrefix.end(), name.begin(),
+                          [](char lower, char ch) { return lower == (ch >= 'A' && ch <= 'Z' ? ch + 32 : ch); });
+    };
+    if (startsWith(".vn")) return CodeTable::TCVN3;
+    if (startsWith("vni")) return CodeTable::VNIWindows;
+    return CodeTable::UnicodeCompound;
+}
+
 class Reader {
 public:
-    /// `table`: TCVN3, VNI, or UnicodeCompound for every other document.
-    Reader(std::string_view rtf, CodeTable table) : rtf_(rtf), table_(table) {}
+    explicit Reader(std::string_view rtf) : rtf_(rtf) {}
 
     /// The body first, then every header, footnote and text box on its own: a footnote
     /// must not end the sentence it stands in.
@@ -203,8 +223,7 @@ private:
                 groups_.back().optional = true;
                 return;
             case '-':
-                // An optional hyphen, but WordPad also writes the TCVN3 letter "ư" (0xAD) like this.
-                if (table_ == CodeTable::TCVN3) Add(begin, 0x00AD, false);
+                Add(begin, 0x00AD, false, true);
                 return;
             case '~':
                 Add(begin, L' ', true);
@@ -349,19 +368,19 @@ private:
         return it == fonts_.end() ? kUnlistedFont : it->second;
     }
 
-    void Add(size_t begin, wchar_t value, bool fixed) {
+    void Add(size_t begin, wchar_t value, bool fixed, bool optionalHyphen = false) {
         const Group& group = groups_.back();
         if (group.skipped) return;
         const Font& font = FontOf(group);
+        const CodeTable table = TableOfFont(font.name);
         // The ABC font family names its capital fonts with a final H: .VnTime, .VnTimeH
-        const bool capitalFont = font.name.starts_with(".Vn") && font.name.ends_with('H');
+        const bool capitalFont = table == CodeTable::TCVN3 && font.name.ends_with('H');
         flows_[group.flow].push_back({begin, position_, value, group.fallbackCount,
                                       fixed || font.charset == kSymbolCharset,
-                                      afterControlWord_, capitalFont});
+                                      afterControlWord_, capitalFont, optionalHyphen, table});
     }
 
     std::string_view rtf_;
-    CodeTable table_;
     size_t position_ = 0;
     size_t openWordEnd_ = std::string_view::npos;  // end of the last control word without a space
     bool afterControlWord_ = false;                // the current token starts there
@@ -374,30 +393,78 @@ private:
     bool expectTrailByte_ = false;
 };
 
+bool IsVietnameseLetter(wchar_t value) noexcept {
+    return value >= 0x80 && CodeTableConverter::HasCode(value, CodeTable::VNIWindows);
+}
+
+/// Corrects the tables that the fonts gave:
+/// - Without a single `source` letter in a font of that table, the fonts were switched or
+///   never named, and the other fonts hold text in the table.
+/// - Letters beyond a byte in a TCVN3 or VNI font are Unicode text, left by a conversion
+///   whose fonts were not switched yet.
+void SettleTables(std::vector<Flow>& flows, CodeTable source) {
+    const auto sourceCodes = CodeTableConverter::LetterCodes(source);
+    bool hasSourceFont = false;
+    std::array<bool, 5> holdsUnicode{};  // by CodeTable
+    for (const Flow& flow : flows) {
+        for (const Character& character : flow) {
+            if (character.fixed || !NeedsOwnFont(character.table)) continue;
+            if (character.value > 0xFF) {
+                const bool isMark = character.value >= 0x0300 && character.value <= 0x0323;
+                if (isMark || IsVietnameseLetter(character.value)) {
+                    holdsUnicode[static_cast<size_t>(character.table)] = true;
+                }
+            } else if (character.table == source && sourceCodes[character.value]) {
+                hasSourceFont = true;
+            }
+        }
+    }
+    for (Flow& flow : flows) {
+        for (Character& character : flow) {
+            if (character.table == source) continue;
+            if (!NeedsOwnFont(character.table)) {
+                if (!hasSourceFont) character.table = source;
+            } else if (holdsUnicode[static_cast<size_t>(character.table)]) {
+                character.table = CodeTable::UnicodeCompound;
+            }
+        }
+        // WordPad also writes the TCVN3 letter "ư" (0xAD) as an optional hyphen.
+        std::erase_if(flow, [](const Character& character) {
+            return character.optionalHyphen && character.table != CodeTable::TCVN3;
+        });
+    }
+}
+
 /// A Vietnamese letter or any other character; some tables spell a letter with two.
 struct Letter {
     size_t first = 0;  // index in the flow
     size_t count = 1;
     wchar_t value = 0;
+    CodeTable table = CodeTable::UnicodeCompound;
 };
 
-std::vector<Letter> DecodeLetters(const Flow& flow, CodeTable table) {
+std::vector<Letter> DecodeLetters(const Flow& flow) {
     std::vector<Letter> letters;
     letters.reserve(flow.size());
     for (size_t i = 0; i < flow.size();) {
-        Letter letter{i, 1, flow[i].value};
+        Letter letter{i, 1, flow[i].value, flow[i].table};
         if (!flow[i].fixed) {
             std::wstring decoded;
             if (i + 1 < flow.size() && !flow[i + 1].fixed) {
-                decoded = CodeTableConverter::DecodeString({flow[i].value, flow[i + 1].value}, table);
+                // Word can keep plain letters in a font of their own, so the mark decides.
+                const CodeTable table = flow[i + 1].table;
+                if (table == letter.table || flow[i].value < 0x80) {
+                    decoded = CodeTableConverter::DecodeString({flow[i].value, flow[i + 1].value}, table);
+                }
             }
             if (decoded.size() == 1) {
                 letter.count = 2;
+                letter.table = flow[i + 1].table;
             } else {
-                decoded = CodeTableConverter::DecodeString({flow[i].value}, table);
+                decoded = CodeTableConverter::DecodeString({flow[i].value}, letter.table);
             }
             letter.value = decoded.front();
-            if (table == CodeTable::TCVN3 && flow[i].capitalFont) {
+            if (letter.table == CodeTable::TCVN3 && flow[i].capitalFont) {
                 letter.value = ToUpperVietnamese(letter.value);
             }
         }
@@ -457,20 +524,20 @@ bool IsRtf(std::string_view bytes) noexcept {
 std::optional<Result> Convert(std::string_view rtf, const ConvertConfig& config) {
     const auto from = static_cast<CodeTable>(config.sourceEncoding);
     const auto to = static_cast<CodeTable>(config.destEncoding);
-    const auto isLegacyFont = [](CodeTable table) noexcept {
-        return table == CodeTable::TCVN3 || table == CodeTable::VNIWindows;
-    };
-    // RTF text is characters, not bytes: code page 1258 arrives as letters and combining
-    // marks, just like Unicode Compound, and writers use it for plain Unicode text too.
-    const CodeTable source = isLegacyFont(from) ? from : CodeTable::UnicodeCompound;
+    const CodeTable source = NeedsOwnFont(from) ? from : CodeTable::UnicodeCompound;
     const CodeTable target = to == CodeTable::VietnameseLocale ? CodeTable::UnicodeCompound : to;
     const auto letterCodes = CodeTableConverter::LetterCodes(target);
+
+    std::vector<Flow> flows = Reader(rtf).Read();
+    SettleTables(flows, source);
 
     Result result;
     std::vector<Edit> edits;
     bool hasText = false;
-    for (const Flow& flow : Reader(rtf, source).Read()) {
-        const std::vector<Letter> letters = DecodeLetters(flow, source);
+    bool hasSourceLetter = false;
+    bool hasOtherLetter = false;
+    for (const Flow& flow : flows) {
+        const std::vector<Letter> letters = DecodeLetters(flow);
         std::wstring text;
         text.reserve(letters.size());
         for (const Letter& letter : letters) text += letter.value;
@@ -481,13 +548,19 @@ std::optional<Result> Convert(std::string_view rtf, const ConvertConfig& config)
             const Character& first = flow[letter.first];
             if (first.fixed) continue;
             hasText = true;
-            if (from == to && converted[i] == text[i]) continue;
+            const bool inSource = letter.table == source;
+            if (IsVietnameseLetter(letter.value)) (inSource ? hasSourceLetter : hasOtherLetter) = true;
+            const bool converts = inSource && from != to;
+            if (!converts && converted[i] == text[i]) continue;
 
-            // Without a conversion, Unicode letters in an old document stay Unicode.
-            const bool wasUnicode = from == to && first.value > 0xFF;
-            EncodedChar code = CodeTableConverter::ConvertChar(
-                converted[i], wasUnicode ? CodeTable::Unicode : target);
-            if (converted[i] < 0x100 && letterCodes[converted[i]] &&
+            // The text options change letters, not tables. Unicode letters stay Unicode even
+            // in a document that is otherwise TCVN3 or VNI.
+            CodeTable table = inSource ? target : letter.table;
+            if (!converts && (first.value > 0xFF || (!inSource && !NeedsOwnFont(table)))) {
+                table = CodeTable::Unicode;
+            }
+            EncodedChar code = CodeTableConverter::ConvertChar(converted[i], table);
+            if (converts && converted[i] < 0x100 && letterCodes[converted[i]] &&
                 !CodeTableConverter::HasCode(converted[i], target)) {
                 code = {{L'?', 0}, 1};
                 ++result.lostCount;
@@ -508,6 +581,7 @@ std::optional<Result> Convert(std::string_view rtf, const ConvertConfig& config)
         }
     }
     if (!hasText) return std::nullopt;
+    result.wrongSource = from != to && hasOtherLetter && !hasSourceLetter;
     result.bytes = ApplyEdits(rtf, edits);
     return result;
 }

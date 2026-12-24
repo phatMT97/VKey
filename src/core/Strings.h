@@ -96,6 +96,7 @@ enum class StringId : uint16_t {
     CONVERT_CHARS_LOST,
     CONVERT_NOT_TEXT,
     CONVERT_RTF_FONT_HINT,       // appended to the result of a .rtf conversion
+    CONVERT_RTF_WRONG_SOURCE,
     CONVERT_SOURCE_TITLE,
     CONVERT_DEST_TITLE,
 
