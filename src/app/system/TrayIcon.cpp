@@ -440,12 +440,14 @@ void TrayIcon::ShowContextMenu() {
             UINT flags = MF_STRING | (state.spellCheckLevel == level ? MF_CHECKED : 0);
             AppendMenuW(hSpellCheckMenu, flags, static_cast<UINT>(id), label);
         };
-        addSC(SpellCheckLevel::Off, TrayMenuId::SpellCheckOff, L"Tắt");
-        addSC(SpellCheckLevel::Standard, TrayMenuId::SpellCheckStandard, L"Cơ bản");
+        addSC(SpellCheckLevel::Off, TrayMenuId::SpellCheckOff, S(StringId::SPELL_CHECK_OFF));
+        addSC(SpellCheckLevel::Standard, TrayMenuId::SpellCheckStandard,
+              S(StringId::SPELL_CHECK_STANDARD));
 #if defined(VKEY_USE_RUST_ENGINE)
         // Official Classic is compiled without this definition. The item stays
         // available to Sciter and the explicit Classic + Rust dev variant.
-        addSC(SpellCheckLevel::Advanced, TrayMenuId::SpellCheckAdvanced, L"Nâng cao");
+        addSC(SpellCheckLevel::Advanced, TrayMenuId::SpellCheckAdvanced,
+              S(StringId::SPELL_CHECK_ADVANCED));
 #endif
         AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hSpellCheckMenu), S(StringId::MENU_SPELL_CHECK));
     }
@@ -484,7 +486,7 @@ void TrayIcon::ShowContextMenu() {
         addRadio(1, TrayMenuId::InputVNI, L"VNI");
         addRadio(2, TrayMenuId::InputSimpleTelex, L"Simple Telex");
         addRadio(3, TrayMenuId::InputCombined, L"Telex + VNI");
-        addRadio(4, TrayMenuId::InputUserDefined, L"Tự định nghĩa");
+        addRadio(4, TrayMenuId::InputUserDefined, S(StringId::INPUT_METHOD_USER_DEFINED));
         AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hInputMenu), S(StringId::MENU_INPUT_METHOD));
     }
 

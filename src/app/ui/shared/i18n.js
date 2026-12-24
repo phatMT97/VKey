@@ -47,6 +47,13 @@ function buildViDict() {
             vi["_title:" + key] = val;
         }
     });
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) {
+        var key = el.getAttribute("data-i18n-label");
+        var val = el.getAttribute("label") || "";
+        if (key && !vi["_label:" + key]) {
+            vi["_label:" + key] = val;
+        }
+    });
 }
 
 function applyTranslations() {
@@ -73,6 +80,12 @@ function applyTranslations() {
         var key = el.getAttribute("data-i18n-title");
         var text = (dict && dict[key]) || (vi && vi["_title:" + key]);
         if (text) el.setAttribute("title", text);
+    });
+
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) {
+        var key = el.getAttribute("data-i18n-label");
+        var text = (dict && dict[key]) || (vi && vi["_label:" + key]);
+        if (text) el.setAttribute("label", text);
     });
 
     var titleEl = document.querySelector("title[data-i18n]");

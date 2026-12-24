@@ -66,22 +66,4 @@ std::vector<QuickConvertOption> GetEnabledQuickConvertOptions(
     return options;
 }
 
-const wchar_t* GetQuickConvertOptionName(QuickConvertOption option) noexcept {
-    switch (option) {
-        case QuickConvertOption::Encoding:
-            return L"\x2192 Chuy\x1EC3n m\x00E3";
-        case QuickConvertOption::Upper:
-            return L"\x2192 ch\x1EEF HOA";
-        case QuickConvertOption::Lower:
-            return L"\x2192 ch\x1EEF th\x01B0\x1EDDng";
-        case QuickConvertOption::SentenceCase:
-            return L"\x2192 Hoa \x0111\x1EA7u c\x00E2u";
-        case QuickConvertOption::TitleCase:
-            return L"\x2192 Hoa T\x1EEBng Ch\x1EEF";
-        case QuickConvertOption::RemoveDiacritics:
-            return L"\x2192 B\x1ECF d\x1EA5u";
-    }
-    return L"\x2192 Chuy\x1EC3n m\x00E3 xong";
-}
-
 }  // namespace NextKey

@@ -7,6 +7,7 @@
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
 #include "app/helpers/ImportModePrompt.h"
+#include "core/Strings.h"
 
 #include <windowsx.h>
 #include <algorithm>
@@ -57,7 +58,7 @@ bool ClassicSpellExclusionsDialog::Init(HINSTANCE hInstance, HWND parent, bool f
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName,
-        L"Loại trừ kiểm tra chính tả",
+        Localized(L"Loại trừ kiểm tra chính tả", L"Spell Check Exclusions"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 300, 250,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -111,7 +112,8 @@ void ClassicSpellExclusionsDialog::CreateControls() {
 
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Viết tắt (tối thiểu 2 ký tự)");
+    col.pszText = const_cast<wchar_t*>(
+        Localized(L"Viết tắt (tối thiểu 2 ký tự)", L"Abbreviation (at least 2 characters)"));
     col.cx = cw - Dpi(24);
     ListView_InsertColumn(listView_, 0, &col);
     y += listH + gap;
@@ -125,25 +127,25 @@ void ClassicSpellExclusionsDialog::CreateControls() {
     SendMessageW(editEntry_, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(L"hđ"));
     theme_.ApplyModernEntryStyle(editEntry_);
 
-    btnAdd_ = CreateWindowExW(0, L"BUTTON", L"Thêm",
+    btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + editW + gap, y, Dpi(60), editH,
         hwnd_, reinterpret_cast<HMENU>(IDC_SPELL_BTN_ADD), hInstance_, nullptr);
     y += editH + gap * 2;
 
     // Delete button
-    btnDelete_ = CreateWindowExW(0, L"BUTTON", L"Xoá",
+    btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, Dpi(80), btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_SPELL_BTN_DELETE), hInstance_, nullptr);
 
     int btnW2 = Dpi(75);
-    btnImport_ = CreateWindowExW(0, L"BUTTON", L"Nhập",
+    btnImport_ = CreateWindowExW(0, L"BUTTON", Localized(L"Nhập", L"Import"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + cw - btnW2 * 2 - gap, y, btnW2, btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_SPELL_BTN_IMPORT), hInstance_, nullptr);
 
-    btnExport_ = CreateWindowExW(0, L"BUTTON", L"Xuất",
+    btnExport_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xuất", L"Export"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + cw - btnW2, y, btnW2, btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_SPELL_BTN_EXPORT), hInstance_, nullptr);
@@ -170,8 +172,10 @@ void ClassicSpellExclusionsDialog::AddEntry(const std::wstring& text) {
     while (s < e && text[s] == L' ') ++s;
     while (e > s && text[e - 1] == L' ') --e;
     if (e - s < 2) {
-        MessageBoxW(hwnd_, L"Viết tắt phải có ít nhất 2 ký tự.",
-            L"Lỗi", MB_ICONWARNING);
+        MessageBoxW(hwnd_,
+            Localized(L"Viết tắt phải có ít nhất 2 ký tự.",
+                      L"An abbreviation must have at least 2 characters."),
+            S(StringId::ERROR_TITLE), MB_ICONWARNING);
         return;
     }
 
@@ -199,7 +203,8 @@ void ClassicSpellExclusionsDialog::DeleteSelected() {
 }
 
 void ClassicSpellExclusionsDialog::ImportFromFile() {
-    std::wstring path = OpenFileDialog(hwnd_, L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0", L"Nhập danh sách loại trừ");
+    std::wstring path = OpenFileDialog(hwnd_, L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0",
+        Localized(L"Nhập danh sách loại trừ", L"Import exclusion list"));
     if (path.empty()) return;
 
     const ImportMode mode = AskImportMode(hwnd_);
@@ -240,23 +245,25 @@ void ClassicSpellExclusionsDialog::ImportFromFile() {
     PopulateList();
     if (added > 0 || mode == ImportMode::Replace) SaveData();
 
-    MessageBoxW(hwnd_,
-        (L"Đã nhập " + std::to_wstring(added) + L" từ mới.").c_str(),
-        L"Kết quả", MB_OK);
+    wchar_t message[64];
+    swprintf_s(message, Localized(L"Đã nhập %d từ mới.", L"Imported %d new word(s)."), added);
+    MessageBoxW(hwnd_, message, Localized(L"Kết quả", L"Result"), MB_OK);
 }
 
 void ClassicSpellExclusionsDialog::ExportToFile() {
     if (entries_.empty()) {
-        MessageBoxW(hwnd_, L"Danh sách trống.", L"Thông báo", MB_ICONINFORMATION);
+        MessageBoxW(hwnd_, Localized(L"Danh sách trống.", L"The list is empty."),
+            Localized(L"Thông báo", L"Notice"), MB_ICONINFORMATION);
         return;
     }
 
-    std::wstring path = SaveFileDialog(hwnd_, L"Text Files (*.txt)\0*.txt\0", L"Xuất danh sách loại trừ", L"txt");
+    std::wstring path = SaveFileDialog(hwnd_, L"Text Files (*.txt)\0*.txt\0",
+        Localized(L"Xuất danh sách loại trừ", L"Export exclusion list"), L"txt");
     if (path.empty()) return;
 
     std::ofstream file(path, std::ios::binary);
     if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể tạo file.", L"Lỗi", MB_ICONERROR);
+        MessageBoxW(hwnd_, S(StringId::EXPORT_FILE_WRITE_FAILED), S(StringId::ERROR_TITLE), MB_ICONERROR);
         return;
     }
 
@@ -269,7 +276,7 @@ void ClassicSpellExclusionsDialog::ExportToFile() {
         file.write("\r\n", 2);
     }
 
-    MessageBoxW(hwnd_, L"Đã xuất danh sách thành công.", L"Thành công", MB_OK);
+    MessageBoxW(hwnd_, S(StringId::LEXICON_EXPORT_DONE), S(StringId::LEXICON_DONE_TITLE), MB_OK);
 }
 
 // ════════════════════════════════════════════════════════════

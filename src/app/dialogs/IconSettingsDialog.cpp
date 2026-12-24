@@ -9,6 +9,7 @@
 #include <string>
 
 #include "core/Debug.h"
+#include "core/Strings.h"
 #include "core/config/ConfigManager.h"
 #include "core/UIConfig.h"
 #include "core/ipc/SharedConstants.h"
@@ -44,7 +45,7 @@ SubDialogConfig MakeIconSettingsConfig(HWND parent) {
     const bool custom = config.iconStyle == static_cast<uint8_t>(IconStyle::Custom);
     return {
         L"this://app/iconsettings/iconsettings.html",
-        L"VKey - Tùy chỉnh icon",
+        S(StringId::ICON_SETTINGS_WINDOW_TITLE),
         430, custom ? kCustomColorsHeight : kBaseHeight,
         parent, false, 36, 40, true
     };

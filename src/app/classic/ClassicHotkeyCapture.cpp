@@ -6,6 +6,7 @@
 #ifdef _WIN32
 
 #include "core/CrashLog.h"
+#include "core/Strings.h"
 #include "core/hotkey/HotkeyLabel.h"
 #include "core/hotkey/HotkeyRegistry.h"  // kMod* constants
 #include "app/helpers/AppHelpers.h"
@@ -42,19 +43,20 @@ constexpr DWORD kDoubleTapWindowMs = 400;
     if (mods == 0 && IsModifierVk(vk)) {
         // Modifier-alone (only reachable when allowBareModifier=true).
         switch (vk) {
-        case VK_CONTROL: return L"Ctrl (giữ-thả)";
-        case VK_MENU:    return L"Alt (giữ-thả)";
-        case VK_SHIFT:   return L"Shift (giữ-thả)";
-        case VK_LWIN:    return L"Win (giữ-thả)";
+        case VK_CONTROL: return std::wstring(L"Ctrl") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case VK_MENU:    return std::wstring(L"Alt") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case VK_SHIFT:   return std::wstring(L"Shift") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case VK_LWIN:    return std::wstring(L"Win") + S(StringId::HOTKEY_MODIFIER_TAP);
         }
     }
     return FormatHotkeyLabel(vk, mods);
 }
 
 constexpr const wchar_t* kClassName  = L"VKeyClassicHotkeyCapture";
-constexpr const wchar_t* kDefaultTitle  = L"Ghi nhận phím";
-constexpr const wchar_t* kDefaultPrompt =
-    L"Nhấn phím hoặc tổ hợp phím cần gán. Nhả nhanh modifier 2 lần để gán \"2×\".";
+
+[[nodiscard]] const wchar_t* WaitingText() noexcept {
+    return Localized(L"(chờ phím...)", L"(waiting for a key...)");
+}
 
 struct CaptureOverlay {
     HWND     hwnd       = nullptr;
@@ -274,8 +276,11 @@ std::optional<HotkeyCaptureResult> ShowHotkeyCaptureDialog(
     const int aw = rc.right - rc.left, ah = rc.bottom - rc.top;
     POINT pt = NextKey::GetCenteredPos(parent, aw, ah);
 
-    const wchar_t* title = opts.titleText  ? opts.titleText  : kDefaultTitle;
-    const wchar_t* prompt = opts.promptText ? opts.promptText : kDefaultPrompt;
+    const wchar_t* title = opts.titleText ? opts.titleText
+        : Localized(L"Ghi nhận phím", L"Record key");
+    const wchar_t* prompt = opts.promptText ? opts.promptText
+        : Localized(L"Nhấn phím hoặc tổ hợp phím cần gán. Nhả nhanh modifier 2 lần để gán \"2×\".",
+                    L"Press the key or key combination to assign. Tap a modifier twice quickly for \"2×\".");
 
     HWND hwnd = CreateWindowExW(WS_EX_DLGMODALFRAME, kClassName, title,
         style, pt.x, pt.y, aw, ah, parent, nullptr, hInstance, &self);
@@ -289,13 +294,13 @@ std::optional<HotkeyCaptureResult> ShowHotkeyCaptureDialog(
         pad, pad, w - pad * 2, rowH * 2, hwnd, nullptr, hInstance, nullptr);
     (void)promptStatic;
 
-    self.preview = CreateWindowExW(0, L"STATIC", L"(chờ phím...)",
+    self.preview = CreateWindowExW(0, L"STATIC", WaitingText(),
         WS_CHILD | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
         pad, pad + rowH * 2 + Dpi(6), w - pad * 2, rowH, hwnd, nullptr, hInstance, nullptr);
 
     const int btnW = Dpi(80);
     const int btnH = Dpi(26);
-    self.btnCancel = CreateWindowExW(0, L"BUTTON", L"Hủy (Esc)",
+    self.btnCancel = CreateWindowExW(0, L"BUTTON", Localized(L"Hủy (Esc)", L"Cancel (Esc)"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         w - pad - btnW, h - pad - btnH, btnW, btnH,
         hwnd, reinterpret_cast<HMENU>(1), hInstance, nullptr);

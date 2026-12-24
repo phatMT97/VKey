@@ -6,6 +6,7 @@
 #include "HookEngine.h"
 #include "helpers/AppHelpers.h"
 #include "core/QuickConvertLogic.h"
+#include "core/Strings.h"
 #include "core/Debug.h"
 #include "core/CrashLog.h"
 #include <exception>
@@ -200,7 +201,7 @@ void QuickConvert::Execute() {
         if (seqState_.currentIndex < 0) {
             // Show original text
             result = seqState_.originText;
-            toastMsg = L"\x2192 G\x1ED1" L"c";  // → Gốc
+            toastMsg = Localized(L"→ Gốc", L"→ Original");
             QC_LOG(L"Restoring original text");
         } else {
             const auto option = enabledOptions[seqState_.currentIndex];
@@ -580,7 +581,21 @@ std::wstring QuickConvert::ApplyConversion(const std::wstring& input,
 }
 
 const wchar_t* QuickConvert::GetOptionName(QuickConvertOption option) {
-    return GetQuickConvertOptionName(option);
+    switch (option) {
+        case QuickConvertOption::Encoding:
+            return Localized(L"→ Chuyển mã", L"→ Converted");
+        case QuickConvertOption::Upper:
+            return Localized(L"→ chữ HOA", L"→ UPPERCASE");
+        case QuickConvertOption::Lower:
+            return Localized(L"→ chữ thường", L"→ lowercase");
+        case QuickConvertOption::SentenceCase:
+            return Localized(L"→ Hoa đầu câu", L"→ Sentence case");
+        case QuickConvertOption::TitleCase:
+            return Localized(L"→ Hoa Từng Chữ", L"→ Capitalize Each Word");
+        case QuickConvertOption::RemoveDiacritics:
+            return Localized(L"→ Bỏ dấu", L"→ No diacritics");
+    }
+    return L"";
 }
 
 std::vector<QuickConvertOption> QuickConvert::GetEnabledOptions() const {

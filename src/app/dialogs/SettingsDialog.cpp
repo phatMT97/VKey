@@ -65,6 +65,14 @@ static std::string toNarrowString(const std::wstring& wide) {
     return result;
 }
 
+// SpawnSubprocess finds an open dialog by its caption, and a dialog opened before
+// a language switch still has the caption of the other language.
+static void SpawnTranslatedSubprocess(StringId title, const wchar_t* argument) {
+    const wchar_t* otherTitle = S(title,
+        GetLanguage() == Language::English ? Language::Vietnamese : Language::English);
+    SpawnSubprocess(FindWindowW(nullptr, otherTitle) ? otherTitle : S(title), argument);
+}
+
 // Base window dimensions (before DPI scaling)
 constexpr int BASE_WIDTH_COLLAPSED = 350;
 constexpr int BASE_HEIGHT_COLLAPSED = 460;  // Match OpenKey height
@@ -444,13 +452,13 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
 
     if (msg == WM_VKEY_OPEN_HOTKEYS) {
         flushBeforeSpawn();
-        SpawnSubprocess(L"VKey - Phím tắt", L"--hotkeys");
+        SpawnTranslatedSubprocess(StringId::HOTKEYS_WINDOW_TITLE, L"--hotkeys");
         return 0;
     }
 
     if (msg == WM_VKEY_OPEN_ICON_SETTINGS) {
         flushBeforeSpawn();
-        SpawnSubprocess(L"VKey - Tùy chỉnh icon", L"--icon-settings");
+        SpawnTranslatedSubprocess(StringId::ICON_SETTINGS_WINDOW_TITLE, L"--icon-settings");
         return 0;
     }
 
@@ -700,8 +708,7 @@ void SettingsDialog::handleToggleChange(const std::wstring& id, bool value) {
                 config_.tsfApps = false;
                 setToggleState(L"tsf-apps", false);
                 call_function("updateTsfChildren", sciter::value(false));
-                MessageBoxW(get_hwnd(),
-                    L"Không thể đăng ký TSF.\nVui lòng chạy với quyền Administrator.",
+                MessageBoxW(get_hwnd(), S(StringId::TSF_REGISTER_FAILED),
                     L"VKey", MB_OK | MB_ICONWARNING);
                 return;  // Don't save broken state
             }

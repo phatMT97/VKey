@@ -4,6 +4,7 @@
 #include "ClassicAppOverridesDialog.h"
 #include "ClassicModal.h"
 #include "core/CrashLog.h"
+#include "core/Strings.h"
 #include "app/helpers/AppHelpers.h"
 
 #include <windowsx.h>
@@ -50,7 +51,7 @@ bool ClassicAppOverridesDialog::Init(HINSTANCE hInstance, HWND parent, bool forc
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Tuỳ chỉnh theo ứng dụng",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Tuỳ chỉnh theo ứng dụng", L"App Overrides"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -99,16 +100,16 @@ void ClassicAppOverridesDialog::CreateControls() {
 
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Ứng dụng");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Ứng dụng", L"Application"));
     col.cx = Dpi(120);
     ListView_InsertColumn(listView_, 0, &col);
-    col.pszText = const_cast<wchar_t*>(L"Kiểu gõ");
+    col.pszText = const_cast<wchar_t*>(S(StringId::MENU_INPUT_METHOD));
     col.cx = Dpi(80);
     ListView_InsertColumn(listView_, 1, &col);
-    col.pszText = const_cast<wchar_t*>(L"Bảng mã");
+    col.pszText = const_cast<wchar_t*>(S(StringId::MENU_CODE_TABLE));
     col.cx = Dpi(100);
     ListView_InsertColumn(listView_, 2, &col);
-    col.pszText = const_cast<wchar_t*>(L"Kiểu gửi");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Kiểu gửi", L"Send method"));
     col.cx = cw - Dpi(120 + 80 + 100 + 24);
     ListView_InsertColumn(listView_, 3, &col);
     y += listH + gap;
@@ -129,12 +130,12 @@ void ClassicAppOverridesDialog::CreateControls() {
         ComboBox_AddString(comboApp_, app.c_str());
     }
 
-    btnAdd_ = CreateWindowExW(0, L"BUTTON", L"Thêm",
+    btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + appComboW + gap, y, addW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_ADD), hInstance_, nullptr);
 
-    btnPick_ = CreateWindowExW(0, L"BUTTON", L"Chọn cửa sổ",
+    btnPick_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_PICK_WINDOW),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + appComboW + addW + gap * 2, y, pickW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_PICK), hInstance_, nullptr);
@@ -146,42 +147,43 @@ void ClassicAppOverridesDialog::CreateControls() {
     int lblH = Dpi(20);
     int labelY = y + (rowH - lblH) / 2;
 
-    CreateWindowExW(0, L"STATIC", L"Kiểu gõ:",
+    CreateWindowExW(0, L"STATIC", Localized(L"Kiểu gõ:", L"Method:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         x, labelY, lblW, lblH, hwnd_, nullptr, hInstance_, nullptr);
     comboMethod_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
         x + lblW, y, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_METHOD), hInstance_, nullptr);
     SendMessageW(comboMethod_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
-    ComboBox_AddString(comboMethod_, L"Theo mặc định");
+    const wchar_t* followDefault = Localized(L"Theo mặc định", L"Default");
+    ComboBox_AddString(comboMethod_, followDefault);
     ComboBox_AddString(comboMethod_, L"Telex");
     ComboBox_AddString(comboMethod_, L"VNI");
     ComboBox_AddString(comboMethod_, L"Simple Telex");
     ComboBox_AddString(comboMethod_, L"Telex + VNI");
-    ComboBox_AddString(comboMethod_, L"Tự định nghĩa");
+    ComboBox_AddString(comboMethod_, S(StringId::INPUT_METHOD_USER_DEFINED));
     ComboBox_SetCurSel(comboMethod_, 0);
 
     int col2X = x + lblW + comboW + gap;
-    CreateWindowExW(0, L"STATIC", L"Bảng mã:",
+    CreateWindowExW(0, L"STATIC", Localized(L"Bảng mã:", L"Encoding:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         col2X, labelY, lblW, lblH, hwnd_, nullptr, hInstance_, nullptr);
     comboEncoding_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
         col2X + lblW, y, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_ENCODING), hInstance_, nullptr);
     SendMessageW(comboEncoding_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
-    ComboBox_AddString(comboEncoding_, L"Theo mặc định");
+    ComboBox_AddString(comboEncoding_, followDefault);
     ComboBox_AddString(comboEncoding_, L"Unicode");
     ComboBox_AddString(comboEncoding_, L"TCVN3");
     ComboBox_AddString(comboEncoding_, L"VNI Windows");
-    ComboBox_AddString(comboEncoding_, L"Unicode tổ hợp");
-    ComboBox_AddString(comboEncoding_, L"Việt CP1258");
+    ComboBox_AddString(comboEncoding_, S(StringId::MENU_UNICODE_COMPOUND));
+    ComboBox_AddString(comboEncoding_, S(StringId::CODE_TABLE_CP1258));
     ComboBox_SetCurSel(comboEncoding_, 0);
 
     // Row 3: Send Method combo + Delete button
     int y3 = y + rowH + gap;
     int labelY3 = y3 + (rowH - lblH) / 2;
 
-    CreateWindowExW(0, L"STATIC", L"Kiểu gửi:",
+    CreateWindowExW(0, L"STATIC", Localized(L"Kiểu gửi:", L"Send by:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         x, labelY3, lblW, lblH, hwnd_, nullptr, hInstance_, nullptr);
     comboSendMethod_ = CreateWindowExW(0, L"COMBOBOX", L"",
@@ -189,17 +191,21 @@ void ClassicAppOverridesDialog::CreateControls() {
         x + lblW, y3, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SENDMETHOD), hInstance_, nullptr);
     SendMessageW(comboSendMethod_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
     SendMessageW(comboSendMethod_, CB_SETDROPPEDWIDTH, Dpi(280), 0);
-    ComboBox_AddString(comboSendMethod_, L"Theo mặc định");
+    ComboBox_AddString(comboSendMethod_, followDefault);
     ComboBox_AddString(comboSendMethod_, L"Clipboard");
-    ComboBox_AddString(comboSendMethod_, L"Tương thích Firefox");
-    ComboBox_AddString(comboSendMethod_, L"Tương thích Cloud/Remote");
-    ComboBox_AddString(comboSendMethod_, L"Thay thế trực tiếp (EM_REPLACESEL)");
-    ComboBox_AddString(comboSendMethod_, L"Chế độ game (giữ phím cho game)");
-    ComboBox_AddString(comboSendMethod_, L"Tương thích WebView App");
+    ComboBox_AddString(comboSendMethod_, Localized(L"Tương thích Firefox", L"Firefox compatible"));
+    ComboBox_AddString(comboSendMethod_,
+        Localized(L"Tương thích Cloud/Remote", L"Cloud/Remote compatible"));
+    ComboBox_AddString(comboSendMethod_,
+        Localized(L"Thay thế trực tiếp (EM_REPLACESEL)", L"Direct replace (EM_REPLACESEL)"));
+    ComboBox_AddString(comboSendMethod_,
+        Localized(L"Chế độ game (giữ phím cho game)", L"Game mode (hold keys for games)"));
+    ComboBox_AddString(comboSendMethod_,
+        Localized(L"Tương thích WebView App", L"WebView App compatible"));
     ComboBox_SetCurSel(comboSendMethod_, 0);
 
     int deleteW = Dpi(70);
-    btnDelete_ = CreateWindowExW(0, L"BUTTON", L"Xoá",
+    btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + cw - deleteW, y3, deleteW, rowH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_DELETE), hInstance_, nullptr);
 
@@ -212,8 +218,8 @@ static const wchar_t* MethodName(int8_t m) {
         case 1: return L"VNI";
         case 2: return L"Simple Telex";
         case 3: return L"Telex + VNI";
-        case 4: return L"Tự định nghĩa";
-        default: return L"Mặc định";
+        case 4: return S(StringId::INPUT_METHOD_USER_DEFINED);
+        default: return S(StringId::OPTION_DEFAULT);
     }
 }
 
@@ -222,9 +228,9 @@ static const wchar_t* EncodingName(int8_t e) {
         case 0: return L"Unicode";
         case 1: return L"TCVN3";
         case 2: return L"VNI Windows";
-        case 3: return L"Unicode tổ hợp";
-        case 4: return L"Việt CP1258";
-        default: return L"Mặc định";
+        case 3: return S(StringId::MENU_UNICODE_COMPOUND);
+        case 4: return S(StringId::CODE_TABLE_CP1258);
+        default: return S(StringId::OPTION_DEFAULT);
     }
 }
 
@@ -233,10 +239,10 @@ static const wchar_t* SendMethodName(int8_t m) {
         case 1: return L"Clipboard";
         case 2: return L"Firefox";
         case 3: return L"Cloud/Remote";
-        case 4: return L"Thay thế trực tiếp";
-        case 5: return L"Chế độ game";
+        case 4: return Localized(L"Thay thế trực tiếp", L"Direct replace");
+        case 5: return Localized(L"Chế độ game", L"Game mode");
         case 6: return L"WebView App";
-        default: return L"Mặc định";
+        default: return S(StringId::OPTION_DEFAULT);
     }
 }
 

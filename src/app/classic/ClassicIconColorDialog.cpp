@@ -5,6 +5,7 @@
 #include "ClassicModal.h"
 #include "helpers/AppHelpers.h"
 #include "core/CrashLog.h"
+#include "core/Strings.h"
 #include <commdlg.h>
 #include <exception>
 #include <windowsx.h>
@@ -53,7 +54,7 @@ bool ClassicIconColorDialog::Init(HINSTANCE hInstance, HWND parent,
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Tuỳ chỉnh màu icon",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Tuỳ chỉnh màu icon", L"Icon colors"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 200, 150,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -104,7 +105,7 @@ void ClassicIconColorDialog::CreateControls() {
     int eRowCenter = vRowCenter + Dpi(44);
 
     // V row: label + swatch + preview
-    CreateWindowExW(0, L"STATIC", L"Màu V:",
+    CreateWindowExW(0, L"STATIC", Localized(L"Màu V:", L"V color:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         startX, vRowCenter - Dpi(8), lblW, Dpi(16), hwnd_, nullptr, hInstance_, nullptr);
 
@@ -114,7 +115,7 @@ void ClassicIconColorDialog::CreateControls() {
         reinterpret_cast<HMENU>(IDC_SWATCH_V), hInstance_, nullptr);
 
     // E row: label + swatch + preview
-    CreateWindowExW(0, L"STATIC", L"Màu E:",
+    CreateWindowExW(0, L"STATIC", Localized(L"Màu E:", L"E color:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         startX, eRowCenter - Dpi(8), lblW, Dpi(16), hwnd_, nullptr, hInstance_, nullptr);
 

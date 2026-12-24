@@ -170,20 +170,10 @@ function forceRefresh() {
     // No-op for now — chips are static after populate.
 }
 
-// Resolve an Intent string to its localized label for toast messages.
-// VI is sourced from the matching .hotkey-section-title in the DOM (single
-// source of truth — mirrors getActionLabel() in userdefined.js) so toasts
-// never drift from the section headings. EN has no DOM home (HTML is VI-only),
-// so it falls back to a small map, then to the VI label.
+// Resolve an Intent string to its label in both languages for toast messages.
+// The headings show one language at a time, so read the dictionary instead:
+// applyTranslations() has stored their Vietnamese text there (see i18n.js).
 function getIntentLabel(intent) {
-    var titleEl = document.querySelector(
-        '.hotkey-section[data-intent="' + intent + '"] .hotkey-section-title');
-    var vi = titleEl ? (titleEl.textContent || "").trim() : intent;
-    var en = {
-        "cancel-composition": "Cancel composition",
-        "skip-macro":         "Skip macro",
-        "toggle-enabled":     "Temporarily disable IME",
-        "toggle-game-mode":   "Toggle game mode for current app"
-    }[intent] || vi;
-    return { vi: vi, en: en };
+    var key = "hk." + intent;
+    return { vi: STRINGS.vi[key] || intent, en: STRINGS.en[key] || intent };
 }

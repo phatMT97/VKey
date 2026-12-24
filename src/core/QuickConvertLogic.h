@@ -44,7 +44,4 @@ enum class QuickConvertOption : uint8_t {
 [[nodiscard]] std::vector<QuickConvertOption> GetEnabledQuickConvertOptions(
     const ConvertConfig& config);
 
-[[nodiscard]] const wchar_t* GetQuickConvertOptionName(
-    QuickConvertOption option) noexcept;
-
 }  // namespace NextKey

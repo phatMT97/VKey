@@ -129,6 +129,12 @@ function initLexiconDialog() {
     }
 }
 
+// Text for the parts this script rewrites; t() has no Vietnamese for keys that
+// are not in the HTML, so the caller passes it.
+function localized(key, viText) {
+    return (typeof t === "function" && t(key)) || viText;
+}
+
 function switchTab(tabIndex) {
     activeTab = tabIndex;
     clearSelection();
@@ -143,15 +149,15 @@ function switchTab(tabIndex) {
     if (tabIndex === 0) {
         if (tabUser) tabUser.classList.add("active");
         if (tabExcl) tabExcl.classList.remove("active");
-        if (infoEl) infoEl.textContent = "Từ hoàn chỉnh (vd: soà, alo, in4, tên riêng). So khớp chính xác khi dứt từ (tối đa 1.024 từ).";
-        if (titleEl) titleEl.textContent = "Danh sách từ cá nhân";
-        if (inputEl) inputEl.setAttribute("placeholder", "vd: soà");
+        if (infoEl) infoEl.textContent = localized("lex.info", "Từ hoàn chỉnh (vd: soà, alo, in4, tên riêng). So khớp chính xác khi dứt từ (tối đa 1.024 từ).");
+        if (titleEl) titleEl.textContent = localized("lex.word_list", "Danh sách từ cá nhân");
+        if (inputEl) inputEl.setAttribute("placeholder", localized("lex.word_ph", "vd: soà"));
     } else {
         if (tabUser) tabUser.classList.remove("active");
         if (tabExcl) tabExcl.classList.add("active");
-        if (infoEl) infoEl.textContent = "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: hđ, đcđt). So khớp tiền tố từ đầu (tối đa 8 từ).";
-        if (titleEl) titleEl.textContent = "Danh sách ngoại lệ viết tắt";
-        if (inputEl) inputEl.setAttribute("placeholder", "vd: hđ");
+        if (infoEl) infoEl.textContent = localized("se.info", "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: hđ, đcđt). So khớp tiền tố từ đầu (tối đa 8 từ).");
+        if (titleEl) titleEl.textContent = localized("se.exclusion_list", "Danh sách ngoại lệ viết tắt");
+        if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: hđ"));
     }
 
     document.getElementById("val-target-list").value = String(activeTab);
@@ -257,13 +263,13 @@ function renderCurrentList() {
     var maxCap = (activeTab === 0) ? 1024 : 8;
 
     if (counter) {
-        counter.textContent = items.length + " / " + maxCap + " từ";
+        counter.textContent = items.length + " / " + maxCap + " " + localized("lex.word_count", "từ");
     }
 
     if (items.length === 0) {
         var emptyHint = document.createElement("div");
         emptyHint.className = "empty-list-hint";
-        emptyHint.textContent = "(Chưa có từ nào)";
+        emptyHint.textContent = localized("lex.empty", "(Chưa có từ nào)");
         list.appendChild(emptyHint);
         return;
     }

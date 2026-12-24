@@ -1405,10 +1405,7 @@ bool ClassicSettingsDialog::OnTsfAppsToggle(bool wantsEnabled) {
             ok = RegisterTsfElevated();
         }
         if (!ok || !IsTsfRegistered()) {
-            // No StringId exists yet for register-failure — Sciter also hardcodes VI here.
-            MessageBoxW(hwnd_,
-                L"Không thể đăng ký TSF.\nVui lòng chạy với quyền Administrator.",
-                L"VKey", MB_OK | MB_ICONWARNING);
+            MessageBoxW(hwnd_, S(StringId::TSF_REGISTER_FAILED), L"VKey", MB_OK | MB_ICONWARNING);
             return false;
         }
         // #109: add to user input list (InstallLayoutOrTip) + select now so
@@ -1484,6 +1481,23 @@ void ClassicSettingsDialog::RefreshLabels() {
     SetDlgItemTextW(hwnd_, IDC_STATIC_METHOD, en ? L"Input method" : L"Kiểu gõ");
     SetDlgItemTextW(hwnd_, IDC_STATIC_ENCODING, en ? L"Encoding" : L"Bảng mã");
     SetDlgItemTextW(hwnd_, IDC_STATIC_SWITCHKEY, en ? L"Switch key (V/E)" : L"Phím chuyển (Việt/Anh)");
+    SetWindowTextW(lblSpellCheckLevel_, en ? L"Spell check" : L"Kiểm tra chính tả");
+
+    // Combo boxes cannot rename an item: replace it and keep the selection.
+    auto setItem = [](HWND combo, int index, StringId text) {
+        const int selected = ComboBox_GetCurSel(combo);
+        ComboBox_DeleteString(combo, index);
+        ComboBox_InsertString(combo, index, S(text));
+        ComboBox_SetCurSel(combo, selected);
+    };
+    setItem(comboMethod_, 4, StringId::INPUT_METHOD_USER_DEFINED);
+    setItem(comboEncoding_, 3, StringId::MENU_UNICODE_COMPOUND);
+    setItem(comboEncoding_, 4, StringId::CODE_TABLE_CP1258);
+    setItem(comboSpellCheckLevel_, 0, StringId::SPELL_CHECK_OFF);
+    setItem(comboSpellCheckLevel_, 1, StringId::SPELL_CHECK_STANDARD);
+#if defined(VKEY_USE_RUST_ENGINE)
+    setItem(comboSpellCheckLevel_, 2, StringId::SPELL_CHECK_ADVANCED);
+#endif
 
     // Metadata-driven controls (checkboxes, buttons, dropdown labels)
     for (size_t i = 0; i < kSettingsCount && i < kMaxControls; ++i) {

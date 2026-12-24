@@ -216,7 +216,7 @@ function initHotkeyCapture() {
 // binding into the record button. Pairs with ConvertToolDialog::setHotkeyDisplay.
 function setHotkeyDisplay(label) {
     var el = document.getElementById("hotkey-display");
-    if (el) el.textContent = label || "— Chưa đặt —";
+    if (el) el.textContent = label || t("ct.hotkey_unset");
     // Clear button is meaningful only when a binding exists.
     var clearBtn = document.getElementById("btn-clear-hotkey");
     if (clearBtn) {

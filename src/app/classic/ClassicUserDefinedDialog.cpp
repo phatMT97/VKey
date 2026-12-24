@@ -5,6 +5,7 @@
 #include "ClassicModal.h"
 #include "core/config/ConfigManager.h"
 #include "app/helpers/AppHelpers.h"
+#include "core/Strings.h"
 
 #include <windowsx.h>
 #include <vector>
@@ -23,52 +24,54 @@ enum {
     IDC_BTN_EXPORT
 };
 
-// Vietnamese labels for the action dropdown + listview. Mirror of
-// userdefined.html <option> text — keep in sync if labels change there.
-// Classic UI is Vietnamese-only by design (no i18n runtime).
+// Labels for the action dropdown + listview. Mirror of userdefined.html <option>
+// text and of "ud.act.*" in strings.js — keep in sync if labels change there.
 namespace {
 [[nodiscard]] const wchar_t* ActionLabel(TypingAction a) noexcept {
     switch (a) {
         case TypingAction::None: return L"";
-        case TypingAction::ClearTone: return L"Xoá dấu";
-        case TypingAction::ToneAcute: return L"Dấu Sắc";
-        case TypingAction::ToneGrave: return L"Dấu Huyền";
-        case TypingAction::ToneHook: return L"Dấu Hỏi";
-        case TypingAction::ToneTilde: return L"Dấu Ngã";
-        case TypingAction::ToneDot: return L"Dấu Nặng";
-        case TypingAction::VniCircumflex: return L"Mũ chung (â,ê,ô)";
-        case TypingAction::CircumflexA: return L"Mũ cho a → â";
-        case TypingAction::CircumflexE: return L"Mũ cho e → ê";
-        case TypingAction::CircumflexO: return L"Mũ cho o → ô";
-        case TypingAction::HornW: return L"Móc chung (ă,ư,ơ)";
-        case TypingAction::HornInsertU: return L"Móc cho u → ư";
-        case TypingAction::HornInsertO: return L"Móc cho o → ơ";
-        case TypingAction::VniHorn: return L"Móc chung VNI 7 → ư,ơ";
-        case TypingAction::VniBreve: return L"Trăng cho a → ă";
-        case TypingAction::HornOrInsertU: return L"Móc hoặc chữ ư";
-        case TypingAction::HornOrInsertUNoStart: return L"Móc hoặc ư (trừ đầu từ)";
-        case TypingAction::StrokeD: return L"Gạch d → đ";
-        case TypingAction::VniStroke: return L"Gạch chung (VNI 9)";
-        case TypingAction::UndoAllMarks: return L"Thoát bỏ dấu";
-        case TypingAction::InsertABreve: return L"Chữ ă";
-        case TypingAction::InsertABreveUpper: return L"Chữ Ă";
-        case TypingAction::InsertACircumflex: return L"Chữ â";
-        case TypingAction::InsertACircumflexUpper: return L"Chữ Â";
-        case TypingAction::InsertDStroke: return L"Chữ đ";
-        case TypingAction::InsertDStrokeUpper: return L"Chữ Đ";
-        case TypingAction::InsertECircumflex: return L"Chữ ê";
-        case TypingAction::InsertECircumflexUpper: return L"Chữ Ê";
-        case TypingAction::InsertOCircumflex: return L"Chữ ô";
-        case TypingAction::InsertOCircumflexUpper: return L"Chữ Ô";
-        case TypingAction::InsertOHorn: return L"Chữ ơ";
-        case TypingAction::InsertOHornUpper: return L"Chữ Ơ";
-        case TypingAction::InsertUHorn: return L"Chữ ư";
-        case TypingAction::InsertUHornUpper: return L"Chữ Ư";
+        case TypingAction::ClearTone: return Localized(L"Xoá dấu", L"Clear tone");
+        case TypingAction::ToneAcute: return Localized(L"Dấu Sắc", L"Acute (sắc)");
+        case TypingAction::ToneGrave: return Localized(L"Dấu Huyền", L"Grave (huyền)");
+        case TypingAction::ToneHook: return Localized(L"Dấu Hỏi", L"Hook (hỏi)");
+        case TypingAction::ToneTilde: return Localized(L"Dấu Ngã", L"Tilde (ngã)");
+        case TypingAction::ToneDot: return Localized(L"Dấu Nặng", L"Dot (nặng)");
+        case TypingAction::VniCircumflex:
+            return Localized(L"Mũ chung (â,ê,ô)", L"Circumflex (â,ê,ô)");
+        case TypingAction::CircumflexA: return Localized(L"Mũ cho a → â", L"Circumflex for a → â");
+        case TypingAction::CircumflexE: return Localized(L"Mũ cho e → ê", L"Circumflex for e → ê");
+        case TypingAction::CircumflexO: return Localized(L"Mũ cho o → ô", L"Circumflex for o → ô");
+        case TypingAction::HornW: return Localized(L"Móc chung (ă,ư,ơ)", L"Horn (ă,ư,ơ)");
+        case TypingAction::HornInsertU: return Localized(L"Móc cho u → ư", L"Horn for u → ư");
+        case TypingAction::HornInsertO: return Localized(L"Móc cho o → ơ", L"Horn for o → ơ");
+        case TypingAction::VniHorn:
+            return Localized(L"Móc chung VNI 7 → ư,ơ", L"Horn (VNI 7) → ư,ơ");
+        case TypingAction::VniBreve: return Localized(L"Trăng cho a → ă", L"Breve for a → ă");
+        case TypingAction::HornOrInsertU: return Localized(L"Móc hoặc chữ ư", L"Horn or insert ư");
+        case TypingAction::HornOrInsertUNoStart:
+            return Localized(L"Móc hoặc ư (trừ đầu từ)", L"Horn or ư (not at start)");
+        case TypingAction::StrokeD: return Localized(L"Gạch d → đ", L"Stroke for d → đ");
+        case TypingAction::VniStroke: return Localized(L"Gạch chung (VNI 9)", L"Stroke (VNI 9)");
+        case TypingAction::UndoAllMarks: return Localized(L"Thoát bỏ dấu", L"Clear all marks");
+        case TypingAction::InsertABreve: return Localized(L"Chữ ă", L"Letter ă");
+        case TypingAction::InsertABreveUpper: return Localized(L"Chữ Ă", L"Letter Ă");
+        case TypingAction::InsertACircumflex: return Localized(L"Chữ â", L"Letter â");
+        case TypingAction::InsertACircumflexUpper: return Localized(L"Chữ Â", L"Letter Â");
+        case TypingAction::InsertDStroke: return Localized(L"Chữ đ", L"Letter đ");
+        case TypingAction::InsertDStrokeUpper: return Localized(L"Chữ Đ", L"Letter Đ");
+        case TypingAction::InsertECircumflex: return Localized(L"Chữ ê", L"Letter ê");
+        case TypingAction::InsertECircumflexUpper: return Localized(L"Chữ Ê", L"Letter Ê");
+        case TypingAction::InsertOCircumflex: return Localized(L"Chữ ô", L"Letter ô");
+        case TypingAction::InsertOCircumflexUpper: return Localized(L"Chữ Ô", L"Letter Ô");
+        case TypingAction::InsertOHorn: return Localized(L"Chữ ơ", L"Letter ơ");
+        case TypingAction::InsertOHornUpper: return Localized(L"Chữ Ơ", L"Letter Ơ");
+        case TypingAction::InsertUHorn: return Localized(L"Chữ ư", L"Letter ư");
+        case TypingAction::InsertUHornUpper: return Localized(L"Chữ Ư", L"Letter Ư");
     }
     return L"";
 }
 
-// Find the TypingAction whose Vietnamese label matches the given text.
+// Find the TypingAction whose label matches the given text.
 // Returns None if not found. Used to map combo/listview text → enum.
 [[nodiscard]] TypingAction ActionFromLabel(const wchar_t* label) noexcept {
     if (!label || !*label) return TypingAction::None;
@@ -113,7 +116,8 @@ bool ClassicUserDefinedDialog::Init(HINSTANCE hInstance, HWND parent, bool force
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Kiểu gõ Tự định nghĩa",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName,
+        Localized(L"Kiểu gõ Tự định nghĩa", L"User-defined Input Method"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -179,11 +183,11 @@ void ClassicUserDefinedDialog::CreateControls() {
     SendMessageW(editKey_, EM_SETLIMITTEXT, 1, 0);
     theme_.ApplyModernEntryStyle(editKey_);
 
-    btnApply_ = CreateWindowExW(0, L"BUTTON", L"Áp dụng",
+    btnApply_ = CreateWindowExW(0, L"BUTTON", Localized(L"Áp dụng", L"Apply"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + keyW + gap, y, btnW, editH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_APPLY), hInstance_, nullptr);
-    btnClear_ = CreateWindowExW(0, L"BUTTON", L"Xoá phím",
+    btnClear_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xoá phím", L"Clear key"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + keyW + btnW + gap * 2, y, btnW, editH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_CLEAR), hInstance_, nullptr);
@@ -191,10 +195,10 @@ void ClassicUserDefinedDialog::CreateControls() {
 
     // Template row
     int templW = (cw - gap) / 2;
-    btnLoadTelex_ = CreateWindowExW(0, L"BUTTON", L"Nạp mẫu Telex",
+    btnLoadTelex_ = CreateWindowExW(0, L"BUTTON", Localized(L"Nạp mẫu Telex", L"Load Telex template"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, templW, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_LOAD_TELEX), hInstance_, nullptr);
-    btnLoadVni_ = CreateWindowExW(0, L"BUTTON", L"Nạp mẫu VNI",
+    btnLoadVni_ = CreateWindowExW(0, L"BUTTON", Localized(L"Nạp mẫu VNI", L"Load VNI template"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + templW + gap, y, templW, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_LOAD_VNI), hInstance_, nullptr);
     y += btnH + gap * 2;
@@ -209,21 +213,21 @@ void ClassicUserDefinedDialog::CreateControls() {
 
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Phím");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Phím", L"Key"));
     col.cx = Dpi(60);
     ListView_InsertColumn(listView_, 0, &col);
 
-    col.pszText = const_cast<wchar_t*>(L"Hành động");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Hành động", L"Action"));
     col.cx = cw - Dpi(60 + 24);
     ListView_InsertColumn(listView_, 1, &col);
     y += listH + gap;
 
     // Import / Export
     int abw = (cw - gap) / 2;
-    btnImport_ = CreateWindowExW(0, L"BUTTON", L"Nhập từ file...",
+    btnImport_ = CreateWindowExW(0, L"BUTTON", Localized(L"Nhập từ file...", L"Import from file..."),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_IMPORT), hInstance_, nullptr);
-    btnExport_ = CreateWindowExW(0, L"BUTTON", L"Xuất ra file...",
+    btnExport_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xuất ra file...", L"Export to file..."),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + abw + gap, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_EXPORT), hInstance_, nullptr);
 }
@@ -367,7 +371,8 @@ void ClassicUserDefinedDialog::LoadTemplate(bool telex) {
 }
 
 void ClassicUserDefinedDialog::ImportFromFile() {
-    std::wstring path = OpenFileDialog(hwnd_, L"Keymap files (*.keymap)\0*.keymap\0All files (*.*)\0*.*\0", L"Chọn file keymap");
+    std::wstring path = OpenFileDialog(hwnd_, L"Keymap files (*.keymap)\0*.keymap\0All files (*.*)\0*.*\0",
+        Localized(L"Chọn file keymap", L"Select keymap file"));
     if (path.empty()) return;
 
     TypingConfig imported;
@@ -379,7 +384,8 @@ void ClassicUserDefinedDialog::ImportFromFile() {
 }
 
 void ClassicUserDefinedDialog::ExportToFile() {
-    std::wstring path = SaveFileDialog(hwnd_, L"Keymap files (*.keymap)\0*.keymap\0", L"Lưu file keymap", L"keymap");
+    std::wstring path = SaveFileDialog(hwnd_, L"Keymap files (*.keymap)\0*.keymap\0",
+        Localized(L"Lưu file keymap", L"Save keymap file"), L"keymap");
     if (path.empty()) return;
 
     TypingConfig out;

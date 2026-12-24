@@ -12,6 +12,27 @@ enum class Language : uint8_t { Vietnamese = 0, English = 1 };
 
 /// String table identifiers
 enum class StringId : uint16_t {
+    // Shared by several dialogs and menus
+    BUTTON_ADD,
+    BUTTON_DELETE,
+    BUTTON_CLOSE,
+    BUTTON_PICK_WINDOW,
+    BUTTON_IMPORT_FILE,
+    BUTTON_EXPORT_FILE,
+    ERROR_TITLE,
+    OPTION_DEFAULT,
+    INPUT_METHOD_USER_DEFINED,
+    CODE_TABLE_CP1258,
+    SPELL_CHECK_OFF,
+    SPELL_CHECK_STANDARD,
+    SPELL_CHECK_ADVANCED,
+    HOTKEY_NOT_SET,
+    APP_LIST_COLUMN,
+    APP_LIST_IMPORT_TITLE,
+    APP_LIST_EXPORT_TITLE,
+    APP_FILE_FILTER,             // GetOpenFileName filter: holds embedded NULs
+    ICON_SETTINGS_WINDOW_TITLE,
+
     // Tray menu
     MENU_TOGGLE_VIET,
     MENU_SPELL_CHECK,
@@ -75,8 +96,10 @@ enum class StringId : uint16_t {
 
     // TSF registration
     TSF_REGISTER_SUCCESS,
+    TSF_REGISTER_FAILED,
     TSF_UNREGISTER_SUCCESS,
     TSF_UNREGISTER_FAILED,
+    TSF_CANNOT_SELF,
 
     // Excluded apps
     EXCLUDED_CANNOT_SELF,
@@ -88,6 +111,52 @@ enum class StringId : uint16_t {
     IMPORT_MODE_CANCEL,
     IMPORT_FILE_OPEN_FAILED,
     EXPORT_FILE_WRITE_FAILED,
+
+    // Hotkeys dialog
+    HOTKEYS_WINDOW_TITLE,
+    HOTKEY_MODIFIER_TAP,         // suffix of a modifier bound on its own
+
+    // Lexicon & spell exclusions dialog
+    LEXICON_LOAD_FAILED,
+    LEXICON_DICT_FULL,
+    LEXICON_DICT_DUPLICATE,
+    LEXICON_EXCL_FULL,
+    LEXICON_EXCL_DUPLICATE,
+    LEXICON_FILE_OPEN_FAILED,
+    LEXICON_FILE_OPEN_TITLE,
+    LEXICON_INVALID_DATA_TITLE,
+    LEXICON_DICT_IMPORTED,
+    LEXICON_EXCL_IMPORTED,
+    LEXICON_EXPORT_FAILED,
+    LEXICON_EXPORT_DONE,
+    LEXICON_DONE_TITLE,
+    LEXICON_NOT_LOADED,
+    LEXICON_READ_ERROR_TITLE,
+    LEXICON_EXCL_INVALID,
+    LEXICON_SAVE_FAILED,
+    LEXICON_SAVE_FAILED_TITLE,
+    LEXICON_NOT_APPLIED,
+    LEXICON_NOT_APPLIED_TITLE,
+
+    // Lexicon validation (every number is a size_t: %zu)
+    LEXICON_LINE_PREFIX,
+    LEXICON_WORD_BAD_SURROGATE,
+    LEXICON_WORD_EMPTY,
+    LEXICON_WORD_WHITESPACE,
+    LEXICON_WORD_CONTROL_CHAR,
+    LEXICON_WORD_BAD_UNICODE,
+    LEXICON_WORD_TOO_LONG,
+    LEXICON_WORD_CONVERT_FAILED,
+    LEXICON_WORD_NORMALIZE_FAILED,
+    LEXICON_WORD_TOO_LONG_NORMALIZED,
+    LEXICON_EXCL_TOO_SHORT,
+    LEXICON_EXCL_TOO_LONG,
+    LEXICON_EXCL_BAD_CHAR,
+    LEXICON_LINE_NOT_UTF8,
+    LEXICON_LINE_DECODE_FAILED,
+    LEXICON_DICT_TOO_MANY,
+    LEXICON_DICT_TOO_LARGE,
+    LEXICON_EXCL_TOO_MANY,
 
     // Admin restart
     ADMIN_DEELEVATION_FAILED,
@@ -132,5 +201,14 @@ void SetLanguage(Language lang) noexcept;
 
 /// Look up a localized string by ID (zero-overhead array lookup)
 [[nodiscard]] const wchar_t* S(StringId id) noexcept;
+
+/// Same, in a given language instead of the active one
+[[nodiscard]] const wchar_t* S(StringId id, Language lang) noexcept;
+
+/// For a text that only one place shows: whichever fits the active language
+[[nodiscard]] inline const wchar_t* Localized(const wchar_t* vietnamese,
+                                              const wchar_t* english) noexcept {
+    return GetLanguage() == Language::English ? english : vietnamese;
+}
 
 }  // namespace NextKey

@@ -67,7 +67,7 @@ bool ClassicConvertToolDialog::Init(HINSTANCE hInstance, HWND parent, bool force
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Công cụ chuyển đổi",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Công cụ chuyển đổi", L"Convert Tool"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -125,41 +125,41 @@ void ClassicConvertToolDialog::CreateControls() {
     };
 
     // Section: Chuyển đổi chữ
-    label(L"Chuyển đổi chữ:", x, y, cw);
+    label(Localized(L"Chuyển đổi chữ:", L"Text case:"), x, y, cw);
     y += rowH + gap;
 
-    checkAllCaps_ = check(L"Chữ HOA", x, y, IDC_CHECK_ALL_CAPS);
-    checkAllLower_ = check(L"Chữ thường", col2X, y, IDC_CHECK_ALL_LOWER);
+    checkAllCaps_ = check(Localized(L"Chữ HOA", L"UPPERCASE"), x, y, IDC_CHECK_ALL_CAPS);
+    checkAllLower_ = check(Localized(L"Chữ thường", L"lowercase"), col2X, y, IDC_CHECK_ALL_LOWER);
     y += rowH + gap;
 
-    checkCapsFirst_ = check(L"Hoa đầu câu", x, y, IDC_CHECK_CAPS_FIRST);
-    checkCapsEach_ = check(L"Hoa Đầu Từ", col2X, y, IDC_CHECK_CAPS_EACH);
+    checkCapsFirst_ = check(Localized(L"Hoa đầu câu", L"Sentence case"), x, y, IDC_CHECK_CAPS_FIRST);
+    checkCapsEach_ = check(Localized(L"Hoa Đầu Từ", L"Capitalize Each Word"), col2X, y, IDC_CHECK_CAPS_EACH);
     y += rowH + gap;
 
-    checkRemoveMark_ = check(L"Loại bỏ dấu", x, y, IDC_CHECK_REMOVE_MARK);
+    checkRemoveMark_ = check(Localized(L"Loại bỏ dấu", L"Remove diacritics"), x, y, IDC_CHECK_REMOVE_MARK);
     y += rowH + gap * 2;
 
     // Section: Tuỳ chọn
-    label(L"Tuỳ chọn:", x, y, cw);
+    label(Localized(L"Tuỳ chọn:", L"Options:"), x, y, cw);
     y += rowH + gap;
 
-    checkAlertDone_ = check(L"Thông báo khi xong", x, y, IDC_CHECK_ALERT_DONE);
-    checkAutoPaste_ = check(L"Tự động dán", col2X, y, IDC_CHECK_AUTO_PASTE);
+    checkAlertDone_ = check(Localized(L"Thông báo khi xong", L"Alert when done"), x, y, IDC_CHECK_ALERT_DONE);
+    checkAutoPaste_ = check(Localized(L"Tự động dán", L"Auto paste"), col2X, y, IDC_CHECK_AUTO_PASTE);
     y += rowH + gap;
 
-    checkSequential_ = check(L"Chuyển tuần tự", x, y, IDC_CHECK_SEQUENTIAL);
-    checkEnableLog_  = check(L"Bật log debug", col2X, y, IDC_CHECK_ENABLE_LOG);
+    checkSequential_ = check(Localized(L"Chuyển tuần tự", L"Sequential convert"), x, y, IDC_CHECK_SEQUENTIAL);
+    checkEnableLog_  = check(Localized(L"Bật log debug", L"Enable debug log"), col2X, y, IDC_CHECK_ENABLE_LOG);
     y += rowH + gap * 2;
 
     // Section: Nguồn dữ liệu (Clipboard / File)
-    label(L"Nguồn:", x, y, cw);
+    label(Localized(L"Nguồn:", L"Source:"), x, y, cw);
     y += rowH + gap;
 
     radioClipboard_ = CreateWindowExW(0, L"BUTTON", L"Clipboard",
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
         x, y, colW, rowH, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_RADIO_CLIPBOARD)),
         hInstance_, nullptr);
-    radioFile_ = CreateWindowExW(0, L"BUTTON", L"Ch\x1ECDn file",
+    radioFile_ = CreateWindowExW(0, L"BUTTON", Localized(L"Chọn file", L"Choose file"),
         WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON | WS_TABSTOP,
         col2X, y, colW, rowH, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_RADIO_FILE)),
         hInstance_, nullptr);
@@ -173,7 +173,7 @@ void ClassicConvertToolDialog::CreateControls() {
     int editH = theme_.ModernHeight();
     int labelY = y + (editH - rowH) / 2;
 
-    labelSourceFile_ = CreateWindowExW(0, L"STATIC", L"File nguồn:",
+    labelSourceFile_ = CreateWindowExW(0, L"STATIC", Localized(L"File nguồn:", L"Source file:"),
         WS_CHILD | SS_LEFT, x, labelY, labelW, rowH,
         hwnd_, nullptr, hInstance_, nullptr);
     editSourcePath_ = CreateWindowExW(0, L"EDIT", L"",
@@ -187,7 +187,7 @@ void ClassicConvertToolDialog::CreateControls() {
         hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_BROWSE_SOURCE)), hInstance_, nullptr);
     y += editH + gap;
 
-    labelDestFile_ = CreateWindowExW(0, L"STATIC", L"File đích:",
+    labelDestFile_ = CreateWindowExW(0, L"STATIC", Localized(L"File đích:", L"Target file:"),
         WS_CHILD | SS_LEFT, x, (y + (editH - rowH) / 2), labelW, rowH,
         hwnd_, nullptr, hInstance_, nullptr);
     editDestPath_ = CreateWindowExW(0, L"EDIT", L"",
@@ -202,21 +202,22 @@ void ClassicConvertToolDialog::CreateControls() {
     y += editH + gap * 2;
 
     // Section: Bảng mã
-    labelEncodingSource_ = label(L"Bảng mã nguồn:", x, y + Dpi(4), Dpi(90));
+    labelEncodingSource_ = label(Localized(L"Bảng mã nguồn:", L"From encoding:"), x, y + Dpi(4), Dpi(100));
     comboSource_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
-        x + Dpi(90), y, cw - Dpi(90), Dpi(120),
+        x + Dpi(100), y, cw - Dpi(100), Dpi(120),
         hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SOURCE), hInstance_, nullptr);
     y += rowH + gap;
 
-    labelEncodingDest_ = label(L"Bảng mã đích:", x, y + Dpi(4), Dpi(90));
+    labelEncodingDest_ = label(Localized(L"Bảng mã đích:", L"To encoding:"), x, y + Dpi(4), Dpi(100));
     comboDest_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
-        x + Dpi(90), y, cw - Dpi(90), Dpi(120),
+        x + Dpi(100), y, cw - Dpi(100), Dpi(120),
         hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_DEST), hInstance_, nullptr);
 
     // Populate encoding combos
-    const wchar_t* encodings[] = {L"Unicode", L"TCVN3 (ABC)", L"VNI Windows", L"Unicode tổ hợp", L"Việt (CP 1258)"};
+    const wchar_t* encodings[] = {L"Unicode", L"TCVN3 (ABC)", L"VNI Windows",
+        S(StringId::MENU_UNICODE_COMPOUND), S(StringId::CODE_TABLE_CP1258)};
     for (auto& e : encodings) {
         ComboBox_AddString(comboSource_, e);
         ComboBox_AddString(comboDest_, e);
@@ -224,17 +225,17 @@ void ClassicConvertToolDialog::CreateControls() {
     y += rowH + gap * 2;
 
     // Section: Phím tắt — single record button opens shared capture modal.
-    labelHotkey_ = label(L"Phím tắt:", x, y, cw);
+    labelHotkey_ = label(Localized(L"Phím tắt:", L"Hotkey:"), x, y, cw);
     y += rowH + gap;
 
     int clearBtnW = Dpi(64);
     int clearGap  = Dpi(6);
     int recordW   = cw - clearBtnW - clearGap;
-    btnRecordHotkey_ = CreateWindowExW(0, L"BUTTON", L"— Chưa đặt —",
+    btnRecordHotkey_ = CreateWindowExW(0, L"BUTTON", S(StringId::HOTKEY_NOT_SET),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, recordW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_RECORD_HOTKEY), hInstance_, nullptr);
-    btnClearHotkey_ = CreateWindowExW(0, L"BUTTON", L"Xóa",
+    btnClearHotkey_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xóa", L"Clear"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + recordW + clearGap, y, clearBtnW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_CLEAR_HOTKEY), hInstance_, nullptr);
@@ -242,10 +243,10 @@ void ClassicConvertToolDialog::CreateControls() {
 
     // Action buttons
     int halfW = (cw - Dpi(8)) / 2;
-    btnConvert_ = CreateWindowExW(0, L"BUTTON", L"Chuyển đổi",
+    btnConvert_ = CreateWindowExW(0, L"BUTTON", Localized(L"Chuyển đổi", L"Convert"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
         x, y, halfW, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_CONVERT), hInstance_, nullptr);
-    btnClose_ = CreateWindowExW(0, L"BUTTON", L"Đóng",
+    btnClose_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_CLOSE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + halfW + Dpi(8), y, halfW, btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_CLOSE_DLG), hInstance_, nullptr);
@@ -280,7 +281,7 @@ void ClassicConvertToolDialog::RefreshHotkeyDisplay() {
     std::wstring label = FormatHotkeyLabel(config_.hotkey.vk,
                                            config_.hotkey.ToMods());
     SetWindowTextW(btnRecordHotkey_,
-                   label.empty() ? L"— Chưa đặt —" : label.c_str());
+                   label.empty() ? S(StringId::HOTKEY_NOT_SET) : label.c_str());
     if (btnClearHotkey_) {
         EnableWindow(btnClearHotkey_, config_.hotkey.HasAny() ? TRUE : FALSE);
     }
@@ -515,12 +516,12 @@ void ClassicConvertToolDialog::UpdateFileMode() {
 
     HDWP hdwp = BeginDeferWindowPos(14);
     
-    hdwp = DeferWindowPos(hdwp, labelEncodingSource_, nullptr, x, y + Dpi(4), Dpi(90), rowH, SWP_NOZORDER | SWP_NOSIZE);
-    hdwp = DeferWindowPos(hdwp, comboSource_, nullptr, x + Dpi(90), y, cw - Dpi(90), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, labelEncodingSource_, nullptr, x, y + Dpi(4), Dpi(100), rowH, SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, comboSource_, nullptr, x + Dpi(100), y, cw - Dpi(100), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
     y += rowH + gap;
 
-    hdwp = DeferWindowPos(hdwp, labelEncodingDest_, nullptr, x, y + Dpi(4), Dpi(90), rowH, SWP_NOZORDER | SWP_NOSIZE);
-    hdwp = DeferWindowPos(hdwp, comboDest_, nullptr, x + Dpi(90), y, cw - Dpi(90), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, labelEncodingDest_, nullptr, x, y + Dpi(4), Dpi(100), rowH, SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, comboDest_, nullptr, x + Dpi(100), y, cw - Dpi(100), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
     y += rowH + gap * 2;
 
     hdwp = DeferWindowPos(hdwp, labelHotkey_,     nullptr, x, y, cw, rowH,
@@ -589,8 +590,10 @@ LRESULT CALLBACK ClassicConvertToolDialog::WndProc(HWND hwnd, UINT msg, WPARAM w
                     HotkeyCaptureOptions opts{
                         .allowDoubleTap    = false,
                         .allowBareModifier = false,
-                        .titleText  = L"Ghi nhận phím chuyển mã",
-                        .promptText = L"Nhấn phím tắt chuyển mã (kèm Ctrl/Shift/Alt/Win). F1-F12 đều dùng được.",
+                        .titleText  = Localized(L"Ghi nhận phím chuyển mã", L"Record conversion hotkey"),
+                        .promptText = Localized(
+                            L"Nhấn phím tắt chuyển mã (kèm Ctrl/Shift/Alt/Win). F1-F12 đều dùng được.",
+                            L"Press the conversion hotkey (with Ctrl/Shift/Alt/Win). F1-F12 also work."),
                     };
                     if (auto r = ShowHotkeyCaptureDialog(
                             self->hInstance_, hwnd, self->theme_, self->dpi_, opts)) {

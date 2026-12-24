@@ -10,6 +10,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "core/Debug.h"
+#include "core/Strings.h"
 #include "app/helpers/AppHelpers.h"
 
 #include <windowsx.h>
@@ -71,10 +72,10 @@ const std::unordered_map<uint32_t, const wchar_t*> kVkNames = {
     // Modifier-alone (no other mods + vk is itself a modifier)
     if (t.mods == 0 && !t.doubleTap && IsModifierKey(t.vk)) {
         switch (t.vk) {
-        case 0x11: return L"Ctrl (giữ-thả)";
-        case 0x12: return L"Alt (giữ-thả)";
-        case 0x10: return L"Shift (giữ-thả)";
-        case 0x5B: case 0x5C: return L"Win (giữ-thả)";
+        case 0x11: return std::wstring(L"Ctrl") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case 0x12: return std::wstring(L"Alt") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case 0x10: return std::wstring(L"Shift") + S(StringId::HOTKEY_MODIFIER_TAP);
+        case 0x5B: case 0x5C: return std::wstring(L"Win") + S(StringId::HOTKEY_MODIFIER_TAP);
         }
     }
 
@@ -110,7 +111,8 @@ const std::unordered_map<uint32_t, const wchar_t*> kVkNames = {
 // ── Section labels ──
 struct SectionMeta {
     Intent           intent;
-    const wchar_t*   title;
+    const wchar_t*   titleVi;
+    const wchar_t*   titleEn;
     UINT             idEnable;
     UINT             idList;
     UINT             idAdd;
@@ -119,13 +121,14 @@ struct SectionMeta {
 };
 
 constexpr SectionMeta kSectionMeta[4] = {
-    { Intent::CancelComposition, L"Hủy phiên đang gõ",
+    { Intent::CancelComposition, L"Hủy phiên đang gõ", L"Cancel composition",
       IDC_ENABLE_CANCEL, IDC_LIST_CANCEL, IDC_ADD_CANCEL, IDC_DEL_CANCEL, IDC_RESET_CANCEL },
-    { Intent::SkipMacro,         L"Bỏ qua gõ tắt",
+    { Intent::SkipMacro,         L"Bỏ qua gõ tắt", L"Skip macro",
       IDC_ENABLE_SKIP,   IDC_LIST_SKIP,   IDC_ADD_SKIP,   IDC_DEL_SKIP,   IDC_RESET_SKIP   },
-    { Intent::ToggleEnabled,     L"Tạm tắt bộ gõ",
+    { Intent::ToggleEnabled,     L"Tạm tắt bộ gõ", L"Temporarily disable IME",
       IDC_ENABLE_TOGGLE, IDC_LIST_TOGGLE, IDC_ADD_TOGGLE, IDC_DEL_TOGGLE, IDC_RESET_TOGGLE },
     { Intent::ToggleGameMode,    L"Bật / tắt chế độ game cho app đang mở",
+      L"Toggle game mode for current app",
       IDC_ENABLE_GAME,   IDC_LIST_GAME,   IDC_ADD_GAME,   IDC_DEL_GAME,   IDC_RESET_GAME   },
 };
 
@@ -168,7 +171,7 @@ bool ClassicHotkeysDialog::Init(HINSTANCE hInstance, HWND parent, bool forceLigh
     RegisterClassExW(&wc);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(0, kClassName, L"Cấu hình phím tắt",
+    hwnd_ = CreateWindowExW(0, kClassName, Localized(L"Cấu hình phím tắt", L"Hotkeys"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -218,13 +221,13 @@ void ClassicHotkeysDialog::CreateControls() {
         SectionUI& s = sections_[IntentToIndex(meta.intent)];
 
         // Header label (left) — section title
-        s.label = CreateWindowExW(0, L"STATIC", meta.title,
+        s.label = CreateWindowExW(0, L"STATIC", Localized(meta.titleVi, meta.titleEn),
             WS_CHILD | WS_VISIBLE | SS_LEFT,
             pad, y, contentW - checkW - Dpi(8), headerH,
             hwnd_, nullptr, hInstance_, nullptr);
 
         // Enable checkbox (right)
-        s.enable = CreateWindowExW(0, L"BUTTON", L"Bật",
+        s.enable = CreateWindowExW(0, L"BUTTON", Localized(L"Bật", L"On"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
             pad + contentW - checkW, y, checkW, headerH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idEnable)),
@@ -250,21 +253,21 @@ void ClassicHotkeysDialog::CreateControls() {
 
         // Buttons row: [+ Thêm] [Xóa] [Mặc định]
         int bx = pad;
-        s.btnAdd = CreateWindowExW(0, L"BUTTON", L"+ Thêm",
+        s.btnAdd = CreateWindowExW(0, L"BUTTON", Localized(L"+ Thêm", L"+ Add"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             bx, btnY, addW, btnH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idAdd)),
             hInstance_, nullptr);
         bx += addW + btnGap;
 
-        s.btnDelete = CreateWindowExW(0, L"BUTTON", L"Xóa",
+        s.btnDelete = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             bx, btnY, deleteW, btnH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idDelete)),
             hInstance_, nullptr);
         bx += deleteW + btnGap;
 
-        s.btnReset = CreateWindowExW(0, L"BUTTON", L"Mặc định",
+        s.btnReset = CreateWindowExW(0, L"BUTTON", S(StringId::OPTION_DEFAULT),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             bx, btnY, resetW, btnH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idReset)),
@@ -276,7 +279,7 @@ void ClassicHotkeysDialog::CreateControls() {
     // Footer — Close button right-aligned
     const int closeW = Dpi(kCloseW);
     const int closeY = Dpi(kHeight) - pad - btnH;
-    btnClose_ = CreateWindowExW(0, L"BUTTON", L"Đóng",
+    btnClose_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_CLOSE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_DEFPUSHBUTTON,
         pad + contentW - closeW, closeY, closeW, btnH,
         hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_CLOSE_HK)),

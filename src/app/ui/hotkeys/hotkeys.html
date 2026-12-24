@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Phím tắt</title>
+    <title data-i18n="hk.title">Phím tắt</title>
     <link rel="stylesheet" href="../shared/theme.css">
     <link rel="stylesheet" href="../shared/base.css">
     <link rel="stylesheet" href="../shared/toggle.css">
@@ -21,8 +21,8 @@
 <body>
     <div class="container" id="main-container">
         <div class="title-bar">
-            <span class="title-text">Phím tắt</span>
-            <button class="btn-close" id="btn-close" title="Đóng">
+            <span class="title-text" data-i18n="hk.title">Phím tắt</span>
+            <button class="btn-close" id="btn-close" title="Đóng" data-i18n-title="close">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
                     fill="rgba(240,23,23,1)">
                     <path
@@ -33,8 +33,8 @@
         </div>
 
         <div class="content-section">
-            <div class="info-text">
-                Đổi phím tắt cho 3 chức năng dưới. Nhấn [+] để thêm, [×] để xóa.
+            <div class="info-text" data-i18n="hk.info">
+                Đổi phím tắt cho các chức năng dưới. Nhấn [+] để thêm, [×] để xóa.
                 Phím chính có thể kèm Ctrl / Shift / Alt / Win.
             </div>
 
@@ -42,7 +42,7 @@
                 <!-- Section: Cancel composition -->
                 <div class="settings-card hotkey-section" data-intent="cancel-composition">
                     <div class="hotkey-section-header">
-                        <div class="hotkey-section-title">Hủy từ đang gõ</div>
+                        <div class="hotkey-section-title" data-i18n="hk.cancel-composition">Hủy từ đang gõ</div>
                         <div class="toggle-switch-small" id="enable-cancel-composition" data-intent="cancel-composition">
                             <span class="toggle-label-i">I</span>
                             <span class="toggle-label-o">O</span>
@@ -52,13 +52,13 @@
                     <div class="hotkey-chips" id="chips-cancel-composition"></div>
                     <div class="spacer" style="height: *"></div>
                     <button class="btn-action btn-secondary btn-add-trigger"
-                            data-intent="cancel-composition">+ Thêm phím</button>
+                            data-intent="cancel-composition" data-i18n="hk.add_key">+ Thêm phím</button>
                 </div>
 
                 <!-- Section: Skip macro -->
                 <div class="settings-card hotkey-section" data-intent="skip-macro">
                     <div class="hotkey-section-header">
-                        <div class="hotkey-section-title">Bỏ qua gõ tắt</div>
+                        <div class="hotkey-section-title" data-i18n="hk.skip-macro">Bỏ qua gõ tắt</div>
                         <div class="toggle-switch-small" id="enable-skip-macro" data-intent="skip-macro">
                             <span class="toggle-label-i">I</span>
                             <span class="toggle-label-o">O</span>
@@ -68,13 +68,13 @@
                     <div class="hotkey-chips" id="chips-skip-macro"></div>
                     <div class="spacer" style="height: *"></div>
                     <button class="btn-action btn-secondary btn-add-trigger"
-                            data-intent="skip-macro">+ Thêm phím</button>
+                            data-intent="skip-macro" data-i18n="hk.add_key">+ Thêm phím</button>
                 </div>
 
                 <!-- Section: Toggle enabled -->
                 <div class="settings-card hotkey-section" data-intent="toggle-enabled">
                     <div class="hotkey-section-header">
-                        <div class="hotkey-section-title">Tạm tắt bộ gõ</div>
+                        <div class="hotkey-section-title" data-i18n="hk.toggle-enabled">Tạm tắt bộ gõ</div>
                         <div class="toggle-switch-small" id="enable-toggle-enabled" data-intent="toggle-enabled">
                             <span class="toggle-label-i">I</span>
                             <span class="toggle-label-o">O</span>
@@ -84,12 +84,12 @@
                     <div class="hotkey-chips" id="chips-toggle-enabled"></div>
                     <div class="spacer" style="height: *"></div>
                     <button class="btn-action btn-secondary btn-add-trigger"
-                            data-intent="toggle-enabled">+ Thêm phím</button>
+                            data-intent="toggle-enabled" data-i18n="hk.add_key">+ Thêm phím</button>
                 </div>
 
                 <div class="settings-card hotkey-section" data-intent="toggle-game-mode">
                     <div class="hotkey-section-header">
-                        <div class="hotkey-section-title">Bật / tắt chế độ game cho app đang mở</div>
+                        <div class="hotkey-section-title" data-i18n="hk.toggle-game-mode">Bật / tắt chế độ game cho app đang mở</div>
                         <div class="toggle-switch-small" id="enable-toggle-game-mode" data-intent="toggle-game-mode">
                             <span class="toggle-label-i">I</span>
                             <span class="toggle-label-o">O</span>
@@ -99,7 +99,7 @@
                     <div class="hotkey-chips" id="chips-toggle-game-mode"></div>
                     <div class="spacer" style="height: *"></div>
                     <button class="btn-action btn-secondary btn-add-trigger"
-                            data-intent="toggle-game-mode">+ Thêm phím</button>
+                            data-intent="toggle-game-mode" data-i18n="hk.add_key">+ Thêm phím</button>
                 </div>
             </div>
 
@@ -108,18 +108,18 @@
                  see hotkeys.js. No focus target needed. -->
             <div class="capture-overlay" id="capture-overlay" style="display:none">
                 <div class="capture-box">
-                    <div class="capture-prompt" id="capture-prompt">Nhấn phím cần gắn…</div>
+                    <div class="capture-prompt" id="capture-prompt" data-i18n="hk.capture_prompt">Nhấn phím cần gắn…</div>
                     <div class="capture-preview" id="capture-preview">—</div>
                     <div class="button-row">
-                        <button class="btn-action btn-primary" id="btn-capture-save" disabled>Lưu</button>
-                        <button class="btn-action btn-secondary" id="btn-capture-cancel">Hủy</button>
+                        <button class="btn-action btn-primary" id="btn-capture-save" disabled data-i18n="save">Lưu</button>
+                        <button class="btn-action btn-secondary" id="btn-capture-cancel" data-i18n="cancel">Hủy</button>
                     </div>
-                    <div class="capture-hint">Nhấn 1 phím (Esc, F1, A...) ± Ctrl/Shift/Alt/Win. Nhấn 1 phím 2 lần nhanh để gắn dạng 2× (ví dụ 2×Alt).</div>
+                    <div class="capture-hint" data-i18n="hk.capture_hint">Nhấn 1 phím (Esc, F1, A...) ± Ctrl/Shift/Alt/Win. Nhấn 1 phím 2 lần nhanh để gắn dạng 2× (ví dụ 2×Alt).</div>
                 </div>
             </div>
 
             <div class="button-row footer-row">
-                <button class="btn-action btn-secondary" id="btn-reset">↻ Khôi phục mặc định</button>
+                <button class="btn-action btn-secondary" id="btn-reset" data-i18n="hk.reset">↻ Khôi phục mặc định</button>
             </div>
         </div>
 

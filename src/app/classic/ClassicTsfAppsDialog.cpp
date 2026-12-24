@@ -8,6 +8,7 @@
 #include "app/helpers/AppHelpers.h"
 #include "app/helpers/ImportModePrompt.h"
 #include "core/PathUtil.h"
+#include "core/Strings.h"
 
 #include <windowsx.h>
 #include <algorithm>
@@ -60,7 +61,7 @@ bool ClassicTsfAppsDialog::Init(HINSTANCE hInstance, HWND parent, bool forceLigh
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Danh sách app dùng TSF",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Danh sách app dùng TSF", L"TSF Apps"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -115,7 +116,7 @@ void ClassicTsfAppsDialog::CreateControls() {
 
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Ứng dụng (tên .exe)");
+    col.pszText = const_cast<wchar_t*>(S(StringId::APP_LIST_COLUMN));
     col.cx = cw - Dpi(24);
     ListView_InsertColumn(listView_, 0, &col);
     y += listH + gap;
@@ -132,12 +133,12 @@ void ClassicTsfAppsDialog::CreateControls() {
         ComboBox_AddString(comboRunning_, app.c_str());
     }
 
-    btnAdd_ = CreateWindowExW(0, L"BUTTON", L"Thêm",
+    btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + comboW + gap, y, Dpi(60), btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_ADD), hInstance_, nullptr);
 
-    btnPick_ = CreateWindowExW(0, L"BUTTON", L"Chọn cửa sổ",
+    btnPick_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_PICK_WINDOW),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + comboW + Dpi(60) + gap * 2, y, Dpi(80), btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_PICK), hInstance_, nullptr);
@@ -145,13 +146,13 @@ void ClassicTsfAppsDialog::CreateControls() {
 
     // Action buttons row
     int abw = (cw - gap * 2) / 3;
-    btnDelete_ = CreateWindowExW(0, L"BUTTON", L"Xoá",
+    btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_DELETE), hInstance_, nullptr);
-    btnImport_ = CreateWindowExW(0, L"BUTTON", L"Nhập file",
+    btnImport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_IMPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + abw + gap, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_IMPORT), hInstance_, nullptr);
-    btnExport_ = CreateWindowExW(0, L"BUTTON", L"Xuất file",
+    btnExport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_EXPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + (abw + gap) * 2, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_EXPORT), hInstance_, nullptr);
     y += btnH + gap * 2;
@@ -182,8 +183,8 @@ void ClassicTsfAppsDialog::AddApp(const std::wstring& name) {
 
     // Block VKey itself — adding the host process to its own TSF whitelist is meaningless
     if (lower == L"vkey.exe" || lower == L"vkeylite.exe" || lower == L"vkeyclassic.exe") {
-        MessageBoxW(hwnd_, L"Không thể thêm VKey vào danh sách TSF.",
-            L"Lỗi", MB_ICONWARNING);
+        MessageBoxW(hwnd_, S(StringId::TSF_CANNOT_SELF), S(StringId::ERROR_TITLE),
+            MB_ICONWARNING);
         return;
     }
 
@@ -210,7 +211,7 @@ void ClassicTsfAppsDialog::DeleteSelected() {
 void ClassicTsfAppsDialog::ImportFromFile() {
     auto path = OpenFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0",
-        L"Nhập danh sách ứng dụng");
+        S(StringId::APP_LIST_IMPORT_TITLE));
     if (path.empty()) return;
 
     const ImportMode mode = AskImportMode(hwnd_);
@@ -240,12 +241,12 @@ void ClassicTsfAppsDialog::ImportFromFile() {
 void ClassicTsfAppsDialog::ExportToFile() {
     auto path = SaveFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0",
-        L"Xuất danh sách ứng dụng", L"txt");
+        S(StringId::APP_LIST_EXPORT_TITLE), L"txt");
     if (path.empty()) return;
 
     std::ofstream file(path);
     if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể tạo file.", L"Lỗi", MB_ICONERROR);
+        MessageBoxW(hwnd_, S(StringId::EXPORT_FILE_WRITE_FAILED), S(StringId::ERROR_TITLE), MB_ICONERROR);
         return;
     }
 

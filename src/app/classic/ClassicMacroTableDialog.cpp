@@ -8,6 +8,7 @@
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
 #include "app/helpers/ImportModePrompt.h"
+#include "core/Strings.h"
 
 #include <windowsx.h>
 #include <algorithm>
@@ -63,7 +64,7 @@ bool ClassicMacroTableDialog::Init(HINSTANCE hInstance, HWND parent, bool forceL
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Bảng gõ tắt",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Bảng gõ tắt", L"Macro Table"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -115,11 +116,11 @@ void ClassicMacroTableDialog::CreateControls() {
 
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Phím tắt");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Phím tắt", L"Shortcut"));
     col.cx = Dpi(100);
     ListView_InsertColumn(listView_, 0, &col);
 
-    col.pszText = const_cast<wchar_t*>(L"Nội dung");
+    col.pszText = const_cast<wchar_t*>(Localized(L"Nội dung", L"Content"));
     col.cx = cw - Dpi(100 + 24);
     ListView_InsertColumn(listView_, 1, &col);
     y += listH + gap;
@@ -136,7 +137,7 @@ void ClassicMacroTableDialog::CreateControls() {
     SendMessageW(editKey_, EM_SETLIMITTEXT, 32, 0);
     theme_.ApplyModernEntryStyle(editKey_);
 
-    btnAdd_ = CreateWindowExW(0, L"BUTTON", L"Thêm",
+    btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + cw - addW, y, addW, editH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_ADD), hInstance_, nullptr);
@@ -156,7 +157,7 @@ void ClassicMacroTableDialog::CreateControls() {
     int chkY = y;
     int chkH = Dpi(20);
     int lblW = Dpi(100);
-    lblTrigger_ = CreateWindowExW(0, L"STATIC", L"Phím kích hoạt:",
+    lblTrigger_ = CreateWindowExW(0, L"STATIC", Localized(L"Phím kích hoạt:", L"Trigger keys:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         x, chkY, lblW, chkH, hwnd_, nullptr, hInstance_, nullptr);
 
@@ -181,7 +182,7 @@ void ClassicMacroTableDialog::CreateControls() {
     cbX += wTab;
 
     int wDir = Dpi(90);
-    chkDir_ = CreateWindowExW(0, L"BUTTON", L"Điều hướng",
+    chkDir_ = CreateWindowExW(0, L"BUTTON", Localized(L"Điều hướng", L"Arrows"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
         cbX, chkY, wDir, chkH, hwnd_, reinterpret_cast<HMENU>(IDC_CHK_DIR), hInstance_, nullptr);
     
@@ -189,13 +190,13 @@ void ClassicMacroTableDialog::CreateControls() {
 
     // Action buttons
     int abw = (cw - gap * 2) / 3;
-    btnDelete_ = CreateWindowExW(0, L"BUTTON", L"Xoá",
+    btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_DELETE), hInstance_, nullptr);
-    btnImport_ = CreateWindowExW(0, L"BUTTON", L"Nhập file",
+    btnImport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_IMPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + abw + gap, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_IMPORT), hInstance_, nullptr);
-    btnExport_ = CreateWindowExW(0, L"BUTTON", L"Xuất file",
+    btnExport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_EXPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + (abw + gap) * 2, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_EXPORT), hInstance_, nullptr);
     y += btnH + gap * 2;
@@ -316,7 +317,7 @@ void ClassicMacroTableDialog::DeleteSelected() {
 void ClassicMacroTableDialog::ImportFromFile() {
     auto path = OpenFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0",
-        L"Nhập bảng gõ tắt");
+        Localized(L"Nhập bảng gõ tắt", L"Import macro table"));
     if (path.empty()) return;
 
     const ImportMode mode = AskImportMode(hwnd_);
@@ -339,12 +340,12 @@ void ClassicMacroTableDialog::ImportFromFile() {
 void ClassicMacroTableDialog::ExportToFile() {
     auto path = SaveFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0",
-        L"Xuất bảng gõ tắt", L"txt");
+        Localized(L"Xuất bảng gõ tắt", L"Export macro table"), L"txt");
     if (path.empty()) return;
 
     std::ofstream file(path);
     if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể tạo file.", L"Lỗi", MB_ICONERROR);
+        MessageBoxW(hwnd_, S(StringId::EXPORT_FILE_WRITE_FAILED), S(StringId::ERROR_TITLE), MB_ICONERROR);
         return;
     }
 

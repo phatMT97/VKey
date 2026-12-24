@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bảng từ điển & Loại trừ chính tả</title>
+    <title data-i18n="lex.title">Từ điển & Loại trừ chính tả</title>
     <link rel="stylesheet" href="../shared/theme.css">
     <link rel="stylesheet" href="../shared/base.css">
     <link rel="stylesheet" href="../shared/subdialog.css">
@@ -20,8 +20,8 @@
     <div class="container" id="main-container">
         <!-- Title Bar -->
         <div class="title-bar">
-            <span class="title-text" id="dlg-title">Từ điển & Loại trừ chính tả</span>
-            <button class="btn-close" id="btn-close" title="Đóng">
+            <span class="title-text" id="dlg-title" data-i18n="lex.title">Từ điển & Loại trừ chính tả</span>
+            <button class="btn-close" id="btn-close" title="Đóng" data-i18n-title="close">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
                     fill="rgba(240,23,23,1)">
                     <path
@@ -37,45 +37,45 @@
             <div class="settings-card advanced-toggle-card">
                 <label class="trigger-checkbox-item">
                     <input type="checkbox" id="cfg-spell-suggest" checked>
-                    <span class="checkbox-label font-bold" id="lbl-advanced-correction">Kiểm tra chính tả nâng cao</span>
+                    <span class="checkbox-label font-bold" id="lbl-advanced-correction" data-i18n="lex.advanced_correction">Kiểm tra chính tả nâng cao</span>
                 </label>
-                <div class="hint-text" id="lbl-advanced-hint">Chống tự động sửa sai từ cá nhân (User Dictionary) khi dứt từ.</div>
+                <div class="hint-text" id="lbl-advanced-hint" data-i18n="lex.advanced_hint">Chống tự động sửa sai từ cá nhân (User Dictionary) khi dứt từ.</div>
             </div>
 
             <!-- Segmented Tabs -->
             <div class="segmented-tabs">
-                <button type="button" class="tab-btn active" id="tab-user-dict">Từ điển cá nhân</button>
-                <button type="button" class="tab-btn" id="tab-spell-excl">Ngoại lệ viết tắt</button>
+                <button type="button" class="tab-btn active" id="tab-user-dict" data-i18n="lex.tab_user_dict">Từ điển cá nhân</button>
+                <button type="button" class="tab-btn" id="tab-spell-excl" data-i18n="lex.tab_spell_excl">Ngoại lệ viết tắt</button>
             </div>
 
             <!-- Description Text -->
-            <div class="info-text" id="tab-info-text">
+            <div class="info-text" id="tab-info-text" data-i18n="lex.info">
                 Từ hoàn chỉnh (vd: soà, alo, in4, tên riêng). So khớp chính xác khi dứt từ (tối đa 1.024 từ).
             </div>
 
             <!-- Input & Actions Card -->
             <div class="settings-card input-card" id="editor-card">
                 <div class="setting-row">
-                    <span class="setting-label" id="lbl-word">Từ khóa</span>
+                    <span class="setting-label" id="lbl-word" data-i18n="se.word">Từ khóa</span>
                     <div class="input-container">
                         <input type="text" class="setting-input" id="entry-name" placeholder="vd: soà"
-                            autocomplete="off">
+                            data-i18n-ph="lex.word_ph" autocomplete="off">
                     </div>
                 </div>
                 <div class="field-error-text" id="input-error-msg" style="display: none;"></div>
                 <div class="button-row editor-btn-row">
-                    <button type="button" class="btn-action btn-primary" id="btn-add">+ Thêm</button>
-                    <button type="button" class="btn-action btn-secondary" id="btn-edit" style="display:none;">✎ Sửa</button>
-                    <button type="button" class="btn-action btn-danger" id="btn-delete" style="display:none;">- Xóa</button>
-                    <button type="button" class="btn-action btn-secondary" id="btn-deselect" style="display:none;">Hủy chọn</button>
+                    <button type="button" class="btn-action btn-primary" id="btn-add" data-i18n="add">+ Thêm</button>
+                    <button type="button" class="btn-action btn-secondary" id="btn-edit" style="display:none;" data-i18n="m.btn_edit">✎ Sửa</button>
+                    <button type="button" class="btn-action btn-danger" id="btn-delete" style="display:none;" data-i18n="delete">- Xóa</button>
+                    <button type="button" class="btn-action btn-secondary" id="btn-deselect" style="display:none;" data-i18n="m.deselect">Hủy chọn</button>
                 </div>
             </div>
 
             <!-- List Card -->
             <div class="settings-card list-card" id="list-card-container">
                 <div class="list-header">
-                    <span class="list-col-name" id="list-header-title">Danh sách từ cá nhân</span>
-                    <span class="list-col-counter" id="list-counter">0 từ</span>
+                    <span class="list-col-name" id="list-header-title" data-i18n="lex.word_list">Danh sách từ cá nhân</span>
+                    <span class="list-col-counter" id="list-counter"></span>
                 </div>
                 <div class="app-list" id="entry-list">
                     <!-- Items inserted by JavaScript -->
@@ -84,8 +84,8 @@
 
             <!-- Footer Buttons -->
             <div class="button-row footer-row">
-                <button type="button" class="btn-action btn-secondary" id="btn-import">Nạp từ file...</button>
-                <button type="button" class="btn-action btn-secondary" id="btn-export">Xuất ra file...</button>
+                <button type="button" class="btn-action btn-secondary" id="btn-import" data-i18n="m.import">Nạp từ file...</button>
+                <button type="button" class="btn-action btn-secondary" id="btn-export" data-i18n="m.export">Xuất ra file...</button>
             </div>
         </div>
 

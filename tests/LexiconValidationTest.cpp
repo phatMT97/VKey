@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <gtest/gtest.h>
+#include "core/Strings.h"
 #include "core/config/LexiconValidation.h"
 
 namespace NextKey {
@@ -95,6 +96,25 @@ TEST(LexiconValidationTest, ParseSpellExclusionsMaxCapEnforced) {
     auto res = LexiconValidator::ParseAndValidateSpellExclusionsText(text);
     EXPECT_FALSE(res.validation.Succeeded());
     EXPECT_NE(res.validation.errorMessage.find(L"8 t\u1eeb"), std::wstring::npos);
+}
+
+TEST(LexiconValidationTest, MessagesFollowUiLanguage) {
+    struct RestoreLanguage {
+        Language previous = GetLanguage();
+        ~RestoreLanguage() { SetLanguage(previous); }
+    } restore;
+    const std::wstring tooLong(65, L'a');
+
+    SetLanguage(Language::English);
+    EXPECT_EQ(LexiconValidator::ValidateUserDictWord(tooLong, 3).errorMessage,
+              L"Line 3: The word is longer than 64 characters (it has 65).");
+    EXPECT_EQ(LexiconValidator::ValidateSpellExclusionWord(L"h d", 2).errorMessage,
+              L"Line 2: The exclusion contains a space or an invalid character.");
+
+    SetLanguage(Language::Vietnamese);
+    EXPECT_EQ(LexiconValidator::ValidateUserDictWord(tooLong, 3).errorMessage,
+              L"D\u00f2ng 3: \u0110\u1ed9 d\u00e0i t\u1eeb v\u01b0\u1ee3t qu\u00e1 64 k\u00fd t\u1ef1 "
+              L"(hi\u1ec7n c\u00f3 65 k\u00fd t\u1ef1).");
 }
 
 TEST(LexiconValidationTest, FormattingRoundTrip) {

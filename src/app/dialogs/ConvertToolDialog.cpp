@@ -149,9 +149,9 @@ bool ConvertToolDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params)
             if (vkEl.is_valid())   vkEl.set_value(sciter::value(vkStr.c_str()));
             if (modsEl.is_valid()) modsEl.set_value(sciter::value(modsStr.c_str()));
 
-            std::wstring label = FormatHotkeyLabel(vk, mods);
-            const wchar_t* labelText = label.empty() ? L"— Chưa đặt —" : label.c_str();
-            root2.call_function("setHotkeyDisplay", sciter::value(labelText));
+            // Empty when no hotkey is set: the page has its own text for that.
+            const std::wstring label = FormatHotkeyLabel(vk, mods);
+            root2.call_function("setHotkeyDisplay", sciter::value(label.c_str()));
         }
 
         // Sync sequential toggle enabled/disabled state from the actual autoPaste value.

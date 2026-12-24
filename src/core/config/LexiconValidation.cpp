@@ -3,7 +3,10 @@
 
 #include "LexiconValidation.h"
 #include "SpellExclusionCanonicalizer.h"
+#include "core/Strings.h"
 #include <algorithm>
+#include <cwchar>
+#include <iterator>
 #include <sstream>
 #include <unordered_set>
 
@@ -11,9 +14,17 @@ namespace NextKey {
 
 namespace {
 
+/// Localized message with its numbers filled in (all placeholders are %zu).
+template <typename... Counts>
+std::wstring FormatCounts(StringId id, Counts... counts) {
+    wchar_t buffer[256] = {};
+    std::swprintf(buffer, std::size(buffer), S(id), counts...);
+    return buffer;
+}
+
 std::wstring FormatLinePrefix(size_t lineNum) {
     if (lineNum > 0) {
-        return L"D\u00f2ng " + std::to_wstring(lineNum) + L": ";
+        return FormatCounts(StringId::LEXICON_LINE_PREFIX, lineNum);
     }
     return L"";
 }
@@ -30,7 +41,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"T\u1eeb ch\u1ee9a m\u00e3 UTF-16 surrogate kh\u00f4ng h\u1ee3p l\u1ec7.";
+            S(StringId::LEXICON_WORD_BAD_SURROGATE);
         return false;
     }
 
@@ -39,7 +50,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"T\u1eeb kh\u00f4ng \u0111\u01b0\u1ee3c \u0111\u1ec3 tr\u1ed1ng.";
+            S(StringId::LEXICON_WORD_EMPTY);
         return false;
     }
 
@@ -48,21 +59,21 @@ bool CanonicalizeUserWord(
             outResult.ok = false;
             outResult.errorLine = lineNum;
             outResult.errorMessage = FormatLinePrefix(lineNum) +
-                L"T\u1eeb kh\u00f4ng \u0111\u01b0\u1ee3c ch\u1ee9a kho\u1ea3ng tr\u1eafng.";
+                S(StringId::LEXICON_WORD_WHITESPACE);
             return false;
         }
         if (SpellExclusionCanonicalizer::IsUnicodeControl(scalar)) {
             outResult.ok = false;
             outResult.errorLine = lineNum;
             outResult.errorMessage = FormatLinePrefix(lineNum) +
-                L"T\u1eeb ch\u1ee9a k\u00fd t\u1ef1 \u0111i\u1ec1u khi\u1ec3n kh\u00f4ng h\u1ee3p l\u1ec7.";
+                S(StringId::LEXICON_WORD_CONTROL_CHAR);
             return false;
         }
         if (scalar == 0xFFFD) {
             outResult.ok = false;
             outResult.errorLine = lineNum;
             outResult.errorMessage = FormatLinePrefix(lineNum) +
-                L"T\u1eeb ch\u1ee9a k\u00fd t\u1ef1 Unicode kh\u00f4ng h\u1ee3p l\u1ec7 (U+FFFD).";
+                S(StringId::LEXICON_WORD_BAD_UNICODE);
             return false;
         }
     }
@@ -71,9 +82,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"\u0110\u1ed9 d\u00e0i t\u1eeb v\u01b0\u1ee3t qu\u00e1 " +
-            std::to_wstring(kMaxUserDictWordScalars) +
-            L" k\u00fd t\u1ef1 (hi\u1ec7n c\u00f3 " + std::to_wstring(u32.size()) + L" k\u00fd t\u1ef1).";
+            FormatCounts(StringId::LEXICON_WORD_TOO_LONG, kMaxUserDictWordScalars, u32.size());
         return false;
     }
 
@@ -82,7 +91,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"Kh\u00f4ng th\u1ec3 chuy\u1ec3n \u0111\u1ed5i sang UTF-16.";
+            S(StringId::LEXICON_WORD_CONVERT_FAILED);
         return false;
     }
 
@@ -108,7 +117,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"L\u1ed7i chu\u1ea9n ho\u00e1 Unicode.";
+            S(StringId::LEXICON_WORD_NORMALIZE_FAILED);
         return false;
     }
 
@@ -116,7 +125,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"T\u1eeb kh\u00f4ng \u0111\u01b0\u1ee3c \u0111\u1ec3 tr\u1ed1ng.";
+            S(StringId::LEXICON_WORD_EMPTY);
         return false;
     }
 
@@ -124,9 +133,7 @@ bool CanonicalizeUserWord(
         outResult.ok = false;
         outResult.errorLine = lineNum;
         outResult.errorMessage = FormatLinePrefix(lineNum) +
-            L"\u0110\u1ed9 d\u00e0i t\u1eeb v\u01b0\u1ee3t qu\u00e1 " +
-            std::to_wstring(kMaxUserDictWordScalars) +
-            L" k\u00fd t\u1ef1 sau chu\u1ea9n ho\u00e1.";
+            FormatCounts(StringId::LEXICON_WORD_TOO_LONG_NORMALIZED, kMaxUserDictWordScalars);
         return false;
     }
 
@@ -176,7 +183,7 @@ LexiconValidationResult LexiconValidator::ValidateSpellExclusionWord(
         res.ok = false;
         res.errorLine = lineNum;
         res.errorMessage = FormatLinePrefix(lineNum) +
-            L"T\u1eeb ch\u1ee9a m\u00e3 UTF-16 surrogate kh\u00f4ng h\u1ee3p l\u1ec7.";
+            S(StringId::LEXICON_WORD_BAD_SURROGATE);
         return res;
     }
 
@@ -189,13 +196,13 @@ LexiconValidationResult LexiconValidator::ValidateSpellExclusionWord(
         res.errorLine = lineNum;
         if (err.kind == SpellExclusionErrorKind::TooShort) {
             res.errorMessage = FormatLinePrefix(lineNum) +
-                L"Ngo\u1ea1i l\u1ec7 ch\u00ednh t\u1ea3 ph\u1ea3i c\u00f3 \u00edt nh\u1ea5t 2 k\u00fd t\u1ef1.";
+                S(StringId::LEXICON_EXCL_TOO_SHORT);
         } else if (err.kind == SpellExclusionErrorKind::TooLong) {
             res.errorMessage = FormatLinePrefix(lineNum) +
-                L"Ngo\u1ea1i l\u1ec7 ch\u00ednh t\u1ea3 v\u01b0\u1ee3t qu\u00e1 128 k\u00fd t\u1ef1.";
+                S(StringId::LEXICON_EXCL_TOO_LONG);
         } else {
             res.errorMessage = FormatLinePrefix(lineNum) +
-                (err.message.empty() ? L"Ngo\u1ea1i l\u1ec7 ch\u00ednh t\u1ea3 ch\u1ee9a k\u00fd t\u1ef1 kh\u00f4ng h\u1ee3p l\u1ec7." : err.message);
+                S(StringId::LEXICON_EXCL_BAD_CHAR);
         }
         return res;
     }
@@ -219,7 +226,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateUserDictText(
             result.validation.ok = false;
             result.validation.errorLine = lineNum;
             result.validation.errorMessage = FormatLinePrefix(lineNum) +
-                L"D\u00f2ng kh\u00f4ng ph\u1ea3i UTF-8 h\u1ee3p l\u1ec7.";
+                S(StringId::LEXICON_LINE_NOT_UTF8);
             return result;
         }
 
@@ -233,7 +240,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateUserDictText(
             result.validation.ok = false;
             result.validation.errorLine = lineNum;
             result.validation.errorMessage = FormatLinePrefix(lineNum) +
-                L"L\u1ed7i gi\u1ea3i m\u00e3 UTF-16.";
+                S(StringId::LEXICON_LINE_DECODE_FAILED);
             return result;
         }
 
@@ -272,9 +279,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateUserDictText(
         result.validation.ok = false;
         result.validation.errorLine = 0;
         result.validation.errorMessage =
-            L"Danh s\u00e1ch t\u1eeb c\u00e1 nh\u00e2n v\u01b0\u1ee3t qu\u00e1 gi\u1edbi h\u1ea1n t\u1ed1i \u0111a (" +
-            std::to_wstring(kMaxUserDictEntries) + L" t\u1eeb). Hi\u1ec7n c\u00f3 " +
-            std::to_wstring(combined.size()) + L" t\u1eeb.";
+            FormatCounts(StringId::LEXICON_DICT_TOO_MANY, kMaxUserDictEntries, combined.size());
         return result;
     }
 
@@ -287,8 +292,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateUserDictText(
         result.validation.ok = false;
         result.validation.errorLine = 0;
         result.validation.errorMessage =
-            L"T\u1ed5ng k\u00edch th\u01b0\u1edbc danh s\u00e1ch t\u1eeb c\u00e1 nh\u00e2n v\u01b0\u1ee3t qu\u00e1 gi\u1edbi h\u1ea1n (" +
-            std::to_wstring(kMaxUserDictUtf16Units) + L" \u0111\u01a1n v\u1ecb UTF-16).";
+            FormatCounts(StringId::LEXICON_DICT_TOO_LARGE, kMaxUserDictUtf16Units);
         return result;
     }
 
@@ -331,7 +335,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateSpellExclusionsText(
             result.validation.ok = false;
             result.validation.errorLine = lineNum;
             result.validation.errorMessage = FormatLinePrefix(lineNum) +
-                L"D\u00f2ng kh\u00f4ng ph\u1ea3i UTF-8 h\u1ee3p l\u1ec7.";
+                S(StringId::LEXICON_LINE_NOT_UTF8);
             return result;
         }
 
@@ -345,7 +349,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateSpellExclusionsText(
             result.validation.ok = false;
             result.validation.errorLine = lineNum;
             result.validation.errorMessage = FormatLinePrefix(lineNum) +
-                L"L\u1ed7i gi\u1ea3i m\u00e3 UTF-16.";
+                S(StringId::LEXICON_LINE_DECODE_FAILED);
             return result;
         }
 
@@ -379,9 +383,7 @@ LexiconImportResult LexiconValidator::ParseAndValidateSpellExclusionsText(
         result.validation.errorLine = 0;
         if (canonical.error.kind == SpellExclusionErrorKind::TooManyEntries) {
             result.validation.errorMessage =
-                L"Danh s\u00e1ch ngo\u1ea1i l\u1ec7 ch\u00ednh t\u1ea3 v\u01b0\u1ee3t qu\u00e1 gi\u1edbi h\u1ea1n t\u1ed1i \u0111a (" +
-                std::to_wstring(kMaxSpellExclusionRows) + L" t\u1eeb). Hi\u1ec7n c\u00f3 " +
-                std::to_wstring(canonical.error.count) + L" t\u1eeb.";
+                FormatCounts(StringId::LEXICON_EXCL_TOO_MANY, kMaxSpellExclusionRows, canonical.error.count);
         } else {
             result.validation.errorMessage = canonical.error.message;
         }

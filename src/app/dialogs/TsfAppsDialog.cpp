@@ -75,7 +75,7 @@ bool TsfAppsDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params) {
                     // the path to its basename (#109 follow-up: add native apps).
                     std::wstring picked = ShowOpenFileDialogW(
                         get_hwnd(),
-                        L"Ứng dụng (*.exe)\0*.exe\0Tất cả (*.*)\0*.*\0",
+                        S(StringId::APP_FILE_FILTER),
                         L"exe");
                     if (!picked.empty()) addApp(picked);
                 } else if (action == L"delete") {
@@ -109,7 +109,7 @@ bool TsfAppsDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params) {
 
 void TsfAppsDialog::onWindowPicked(const std::wstring& exeName) {
     if (exeName == L"vkey.exe") {
-        MessageBoxW(get_hwnd(), L"Không thể thêm VKey vào danh sách.",
+        MessageBoxW(get_hwnd(), S(StringId::TSF_CANNOT_SELF),
                     L"VKey", MB_OK | MB_ICONWARNING);
     } else {
         addApp(exeName);

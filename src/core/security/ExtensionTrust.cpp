@@ -3,6 +3,7 @@
 
 #include "core/security/ExtensionTrust.h"
 #include "core/Debug.h"
+#include "core/Strings.h"
 #include "core/Version.h"
 #include "system/UpdateSecurity.h"
 
@@ -103,7 +104,8 @@ ExtensionTrustResult VerifyExtensionBinary(
         // 1. Accessibility & Existence
         WIN32_FILE_ATTRIBUTE_DATA fileAttr{};
         if (!GetFileAttributesExW(filePath.c_str(), GetFileExInfoStandard, &fileAttr)) {
-            if (reasonOut) *reasonOut = L"Không tìm thấy tệp tiện ích mở rộng.";
+            if (reasonOut) *reasonOut = Localized(L"Không tìm thấy tệp tiện ích mở rộng.",
+                                                  L"The extension file was not found.");
             return ExtensionTrustResult::FileNotFound;
         }
 
@@ -112,7 +114,8 @@ ExtensionTrustResult VerifyExtensionBinary(
         fileSize.LowPart = fileAttr.nFileSizeLow;
         fileSize.HighPart = fileAttr.nFileSizeHigh;
         if (fileSize.QuadPart == 0 || fileSize.QuadPart > kMaxExtensionBytes) {
-            if (reasonOut) *reasonOut = L"Kích thước tệp không hợp lệ.";
+            if (reasonOut) *reasonOut = Localized(L"Kích thước tệp không hợp lệ.",
+                                                  L"The file size is not valid.");
             return ExtensionTrustResult::SizeOutOfRange;
         }
 
@@ -168,12 +171,13 @@ ExtensionTrustResult VerifyExtensionBinary(
 #if !defined(NDEBUG) || defined(VKEY_ALLOW_UNSIGNED_EXTENSIONS)
         NEXTKEY_LOG(L"[DEV] Extension %ls bypasses trust check (allowed in dev/debug build)",
                     filePath.c_str());
-        if (reasonOut) *reasonOut = L"Chế độ phát triển (Development): Bỏ qua kiểm tra tiện ích.";
+        if (reasonOut) *reasonOut = L"Development build: the extension check is skipped.";
         return ExtensionTrustResult::DevBypass;
 #else
         NEXTKEY_LOG(L"ExtensionTrust: verification failed for %ls (status=0x%lx)",
                     filePath.c_str(), status);
-        if (reasonOut) *reasonOut = L"Tệp tiện ích không khớp phiên bản VKey hoặc đã bị thay đổi.";
+        if (reasonOut) *reasonOut = Localized(L"Tệp tiện ích không khớp phiên bản VKey hoặc đã bị thay đổi.",
+                                              L"The extension file belongs to another VKey version or was changed.");
         return ExtensionTrustResult::SignatureInvalid;
 #endif
 
@@ -187,7 +191,8 @@ ExtensionTrustResult VerifyExtensionBinary(
         return ExtensionTrustResult::Trusted;
 #endif
     } catch (...) {
-        if (reasonOut) *reasonOut = L"Lỗi ngoại lệ trong quá trình xác thực.";
+        if (reasonOut) *reasonOut = Localized(L"Lỗi ngoại lệ trong quá trình xác thực.",
+                                              L"An exception occurred during verification.");
         return ExtensionTrustResult::CannotAccess;
     }
 }

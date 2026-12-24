@@ -9,6 +9,7 @@
 #include "app/helpers/ImportModePrompt.h"
 #include "app/helpers/ExcludedAppsStore.h"
 #include "core/PathUtil.h"
+#include "core/Strings.h"
 
 #include <windowsx.h>
 #include <algorithm>
@@ -62,7 +63,7 @@ bool ClassicExcludedAppsDialog::Init(HINSTANCE hInstance, HWND parent, bool forc
     RegisterClassExW(&wc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, L"Khoá chế độ theo ứng dụng (E / V)",
+    hwnd_ = CreateWindowExW(WS_EX_TOPMOST, kClassName, Localized(L"Khoá chế độ theo ứng dụng (E / V)", L"Lock mode per app (E / V)"),
         style, CW_USEDEFAULT, CW_USEDEFAULT, 400, 300,
         parent, nullptr, hInstance, this);
     if (!hwnd_) return false;
@@ -119,12 +120,12 @@ void ClassicExcludedAppsDialog::CreateControls() {
     int modeColW = Dpi(56);
     LVCOLUMNW col{};
     col.mask = LVCF_TEXT | LVCF_WIDTH;
-    col.pszText = const_cast<wchar_t*>(L"Ứng dụng (tên .exe)");
+    col.pszText = const_cast<wchar_t*>(S(StringId::APP_LIST_COLUMN));
     col.cx = cw - Dpi(24) - modeColW;
     ListView_InsertColumn(listView_, 0, &col);
     LVCOLUMNW colMode{};
     colMode.mask = LVCF_TEXT | LVCF_WIDTH;
-    colMode.pszText = const_cast<wchar_t*>(L"Chế độ");
+    colMode.pszText = const_cast<wchar_t*>(Localized(L"Chế độ", L"Mode"));
     colMode.cx = modeColW;
     ListView_InsertColumn(listView_, 1, &colMode);
     y += listH + gap;
@@ -150,12 +151,12 @@ void ClassicExcludedAppsDialog::CreateControls() {
     ComboBox_AddString(comboMode_, L"V");   // index 1 = kModeV
     ComboBox_SetCurSel(comboMode_, kModeE);
 
-    btnAdd_ = CreateWindowExW(0, L"BUTTON", L"Thêm",
+    btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + comboW + modeW + gap * 2, y, Dpi(60), btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_ADD), hInstance_, nullptr);
 
-    btnPick_ = CreateWindowExW(0, L"BUTTON", L"Chọn cửa sổ",
+    btnPick_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_PICK_WINDOW),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + comboW + modeW + Dpi(60) + gap * 3, y, Dpi(80), btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_PICK), hInstance_, nullptr);
@@ -163,13 +164,13 @@ void ClassicExcludedAppsDialog::CreateControls() {
 
     // Action buttons row
     int abw = (cw - gap * 2) / 3;
-    btnDelete_ = CreateWindowExW(0, L"BUTTON", L"Xoá",
+    btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_DELETE), hInstance_, nullptr);
-    btnImport_ = CreateWindowExW(0, L"BUTTON", L"Nhập file",
+    btnImport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_IMPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + abw + gap, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_IMPORT), hInstance_, nullptr);
-    btnExport_ = CreateWindowExW(0, L"BUTTON", L"Xuất file",
+    btnExport_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_EXPORT_FILE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + (abw + gap) * 2, y, abw, btnH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_EXPORT), hInstance_, nullptr);
     y += btnH + gap * 2;
@@ -201,8 +202,8 @@ void ClassicExcludedAppsDialog::AddApp(const std::wstring& name, int mode) {
 
     // Block VKey itself.
     if (IsVKeyOwnExe(lower)) {
-        MessageBoxW(hwnd_, L"Không thể thêm VKey vào danh sách loại trừ.",
-            L"Lỗi", MB_ICONWARNING);
+        MessageBoxW(hwnd_, S(StringId::EXCLUDED_CANNOT_SELF), S(StringId::ERROR_TITLE),
+            MB_ICONWARNING);
         return;
     }
 
@@ -242,7 +243,7 @@ void ClassicExcludedAppsDialog::ToggleSelectedMode() {
 void ClassicExcludedAppsDialog::ImportFromFile() {
     auto path = OpenFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0",
-        L"Nhập danh sách ứng dụng");
+        S(StringId::APP_LIST_IMPORT_TITLE));
     if (path.empty()) return;
 
     const ImportMode mode = AskImportMode(hwnd_);
@@ -269,12 +270,12 @@ void ClassicExcludedAppsDialog::ImportFromFile() {
 void ClassicExcludedAppsDialog::ExportToFile() {
     auto path = SaveFileDialog(hwnd_,
         L"Text Files (*.txt)\0*.txt\0",
-        L"Xuất danh sách ứng dụng", L"txt");
+        S(StringId::APP_LIST_EXPORT_TITLE), L"txt");
     if (path.empty()) return;
 
     std::ofstream file(path);
     if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể tạo file.", L"Lỗi", MB_ICONERROR);
+        MessageBoxW(hwnd_, S(StringId::EXPORT_FILE_WRITE_FAILED), S(StringId::ERROR_TITLE), MB_ICONERROR);
         return;
     }
 

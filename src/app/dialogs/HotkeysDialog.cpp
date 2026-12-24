@@ -8,6 +8,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/Debug.h"
 #include "core/hotkey/HotkeyLabel.h"
+#include "core/Strings.h"
 #include "core/WinStrings.h"
 #include "helpers/AppHelpers.h"
 #include "sciter-x-dom.hpp"
@@ -55,11 +56,12 @@ constexpr const wchar_t* kIntentGame   = L"toggle-game-mode";
 
     // Modifier-alone (no other mods + vk is itself a modifier):
     if (t.mods == 0 && !t.doubleTap && IsModifierKey(t.vk)) {
+        const std::wstring suffix = S(StringId::HOTKEY_MODIFIER_TAP);
         switch (t.vk) {
-        case 0x11: return L"Ctrl (giữ-thả)";
-        case 0x12: return L"Alt (giữ-thả)";
-        case 0x10: return L"Shift (giữ-thả)";
-        case 0x5B: case 0x5C: return L"Win (giữ-thả)";
+        case 0x11: return L"Ctrl" + suffix;
+        case 0x12: return L"Alt" + suffix;
+        case 0x10: return L"Shift" + suffix;
+        case 0x5B: case 0x5C: return L"Win" + suffix;
         }
     }
 
@@ -91,7 +93,7 @@ constexpr const wchar_t* kIntentGame   = L"toggle-game-mode";
 HotkeysDialog::HotkeysDialog(HWND parent)
     : SciterSubDialog({
         L"this://app/hotkeys/hotkeys.html",
-        L"VKey - Phím tắt",
+        S(StringId::HOTKEYS_WINDOW_TITLE),
         680, 340, parent, false, 36, 40, true
     }) {
     registry_ = ConfigManager::LoadHotkeyRegistryOrDefault();

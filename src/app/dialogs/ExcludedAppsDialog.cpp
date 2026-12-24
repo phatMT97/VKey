@@ -88,7 +88,7 @@ bool ExcludedAppsDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params
                     // returned path to its basename. Reuses the import file dialog.
                     std::wstring picked = ShowOpenFileDialogW(
                         get_hwnd(),
-                        L"Ứng dụng (*.exe)\0*.exe\0Tất cả (*.*)\0*.*\0",
+                        S(StringId::APP_FILE_FILTER),
                         L"exe");
                     if (!picked.empty()) addApp(picked, appMode);
                 } else if (action == L"add-current") {

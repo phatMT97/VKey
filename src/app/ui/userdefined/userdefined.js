@@ -118,18 +118,11 @@ function triggerAction(action) {
     }
 }
 
-// Resolve a TypingAction enum name to its localized label.
-// Source-of-truth is the dropdown's <option> text — Vietnamese is the default
-// language hardcoded in HTML and t() only resolves English. Falls back to
-// strings.js then to the raw action name.
+// Resolve a TypingAction enum name to its localized label: the text of its
+// <option>, or the raw action name.
 function getActionLabel(action) {
     var opt = document.querySelector('#key-action option[value="' + action + '"]');
-    if (opt) {
-        var text = (opt.textContent || "").trim();
-        if (text) return text;
-    }
-    var fromDict = (typeof t === "function" ? t("ud.act." + action) : "");
-    return fromDict || action;
+    return (opt && opt.textContent.trim()) || action;
 }
 
 // Called by C++ on every populateList(). Label is resolved JS-side so C++
