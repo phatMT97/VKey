@@ -527,6 +527,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
 
     const bool isAdminRestart = HasCmdlineFlag(lpCmdLine, ADMIN_RESTART_FLAG);
 
+    // See main.cpp for rationale — no UAC prompt just to show the running VKey.
+    if (!isAdminRestart && IsMainInstanceRunning()) {
+        ShowRunningInstance(lpCmdLine);
+        return 0;
+    }
+
     // Self-elevate if "Run as Admin" is enabled but we're not elevated.
     {
         auto preConfig = ConfigManager::LoadSystemConfigOrDefault();
@@ -537,12 +543,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
 
     // ── Single instance check ──
 
-    // Shared mutex name with the Sciter build (main.cpp) so the Classic and
-    // Sciter editions are mutually exclusive — only ONE VKey of EITHER edition
-    // may run at a time (both register the same "VKeyTrayClass" tray window, so
-    // the existing-instance popup below still targets whichever is running).
     // NOTE: Use default DACL (nullptr). CO SID doesn't resolve for non-container objects.
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"Local\\VKey_Main_Mutex");
+    HANDLE hMutex = CreateMutexW(nullptr, TRUE, MAIN_MUTEX_NAME);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (isAdminRestart) {
             // See main.cpp for rationale — wait for old instance to release.
@@ -555,17 +557,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
             NEXTKEY_LOG(L"Admin-restart: mutex ownership acquired (%s)",
                          r == WAIT_ABANDONED ? L"abandoned" : L"released");
         } else {
-            // Another VKey (Classic or Sciter) is already running. Surface the
-            // running instance's settings, then exit silently — mirrors main.cpp.
-            HWND existingTrayWnd = FindWindowW(L"VKeyTrayClass", nullptr);
-            if (existingTrayWnd) {
-                DWORD existingPid = 0;
-                GetWindowThreadProcessId(existingTrayWnd, &existingPid);
-                if (existingPid != 0) {
-                    AllowSetForegroundWindow(existingPid);
-                }
-                PostMessageW(existingTrayWnd, WM_VKEY_SHOW_SETTINGS, 0, 0);
-            }
+            // Another instance took the mutex after the check above.
+            ShowRunningInstance(lpCmdLine);
             NEXTKEY_LOG(L"Another VKey instance is already running. Exiting.");
             CloseHandle(hMutex);
             return 0;

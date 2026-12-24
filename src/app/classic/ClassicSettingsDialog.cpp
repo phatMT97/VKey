@@ -1709,6 +1709,13 @@ LRESULT CALLBACK ClassicSettingsDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPar
             self->PopulateControls();
             return 0;
 
+        // Only this field: a full reload would drop edits still waiting to be saved.
+        case WM_VKEY_ICON_SETTINGS_CHANGED:
+            self->systemConfig_.runAsAdmin = ConfigManager::LoadSystemConfigOrDefault().runAsAdmin;
+            CheckDlgButton(hwnd, IDC_CHECK_RUN_ADMIN,
+                           self->systemConfig_.runAsAdmin ? BST_CHECKED : BST_UNCHECKED);
+            return 0;
+
         case WM_UPDATE_BTN_STATE: {
             HWND btn = GetDlgItem(hwnd, IDC_BTN_CHECK_UPDATE);
             if (!btn) break;

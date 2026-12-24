@@ -26,6 +26,7 @@
 #include <vector>
 #include "UpdateSecurity.h"
 #include "core/config/ConfigManager.h"
+#include "core/ipc/SharedConstants.h"
 #include "core/SystemConfig.h"
 #include "core/Debug.h"
 
@@ -75,6 +76,35 @@ inline constexpr const wchar_t* STARTUP_FLAG = L"--startup";
         p += flagLen;  // skip past this candidate and keep searching
     }
     return false;
+}
+
+/// SHARED by the Sciter and Classic editions on purpose: running one blocks the
+/// other, because both register the same "VKeyTrayClass" tray window.
+inline constexpr const wchar_t* MAIN_MUTEX_NAME = L"Local\\VKey_Main_Mutex";
+
+/// Whether a VKey of either edition is running, elevated or not.
+[[nodiscard]] inline bool IsMainInstanceRunning() noexcept {
+    HANDLE mutex = OpenMutexW(SYNCHRONIZE, FALSE, MAIN_MUTEX_NAME);
+    if (!mutex) return GetLastError() == ERROR_ACCESS_DENIED;
+    CloseHandle(mutex);
+    return true;
+}
+
+/// Ask the running VKey to show its settings, so that starting VKey twice does
+/// something visible. An autostart entry that comes second stays quiet.
+inline void ShowRunningInstance(LPCWSTR cmdLine) noexcept {
+    if (HasCmdlineFlag(cmdLine, STARTUP_FLAG)) return;
+    HWND trayWnd = FindWindowW(L"VKeyTrayClass", nullptr);
+    if (!trayWnd) return;
+    // Hand our foreground privilege to the existing instance (and to the settings
+    // subprocess it spawns) before asking it to show the dialog — it is a
+    // background process and cannot take foreground on its own. Focusing the
+    // dialog from here instead would race: the posted message has not been
+    // handled yet, so the window usually does not exist at this point.
+    DWORD pid = 0;
+    GetWindowThreadProcessId(trayWnd, &pid);
+    if (pid != 0) AllowSetForegroundWindow(pid);
+    PostMessageW(trayWnd, WM_VKEY_SHOW_SETTINGS, 0, 0);
 }
 
 /// Result of an admin-mode restart attempt.
@@ -744,9 +774,12 @@ inline void SetDesktopShortcut(bool enable) {
         if (ShellExecuteExW(&sei)) {
             return AdminRestartResult::Restarting;
         }
-        // UAC denied — revert config so we don't retry on every startup
+        // UAC denied — revert config so we don't retry on every startup. The
+        // settings window removed the Run entry for the scheduled task that the
+        // elevated instance would have created.
         sysConfig.runAsAdmin = false;
         (void)ConfigManager::SaveSystemConfig(ConfigManager::GetConfigPath(), sysConfig);
+        if (sysConfig.runAtStartup) (void)SetRegistryStartup();
         return AdminRestartResult::UacDenied;
     }
 

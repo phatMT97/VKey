@@ -342,13 +342,15 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
         return 0;
     }
 
-    // The icon sub-dialog writes SystemConfig and the [ui] colours. Refresh
+    // The icon sub-dialog writes SystemConfig and the [ui] colours, and a
+    // declined UAC prompt turns admin mode off again. Refresh
     // the cached value and recolour without reinitializing the whole main
     // dialog: programmatic control updates can otherwise emit VALUE_CHANGED
     // and mutate unrelated options.
     if (msg == WM_VKEY_ICON_SETTINGS_CHANGED) {
         if (s_instance) {
             s_instance->systemConfig_ = ConfigManager::LoadSystemConfigOrDefault();
+            s_instance->setToggleState(L"run-admin", s_instance->systemConfig_.runAsAdmin);
             SciterHelper::ApplyUiColorsFromConfig(
                 hwnd, !s_instance->forceLightTheme_ && DarkModeHelper::IsWindowsDarkMode());
         }

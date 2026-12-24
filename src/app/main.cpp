@@ -297,6 +297,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
 
     const bool isAdminRestart = HasCmdlineFlag(lpCmdLine, ADMIN_RESTART_FLAG);
 
+    // Before self-elevation: showing the settings of an elevated VKey that is
+    // already running needs no UAC prompt.
+    if (!isAdminRestart && IsMainInstanceRunning()) {
+        ShowRunningInstance(lpCmdLine);
+        return 0;
+    }
+
     // Self-elevate if "Run as Admin" is enabled but we're not elevated.
     // Must be before mutex — the elevated instance will acquire the mutex instead.
     {
@@ -309,13 +316,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
     // Ensure only one background instance of VKey runs at a time.
     // We check this AFTER subprocess routing so settings/macro dialogs
     // can spawn freely, but a second background process cannot.
-    // The mutex name is SHARED with the Classic/Lite build (main_lite.cpp) on
-    // purpose: the Sciter and Classic editions are mutually exclusive — running
-    // one blocks the other. Do NOT rename this without updating main_lite.cpp.
     // NOTE: Use default DACL (nullptr). MakeCreatorOnlySecurityAttributes() uses
     // CO (Creator Owner) SID which does NOT resolve for non-container objects like
     // mutexes — second instance gets ERROR_ACCESS_DENIED instead of ERROR_ALREADY_EXISTS.
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"Local\\VKey_Main_Mutex");
+    HANDLE hMutex = CreateMutexW(nullptr, TRUE, MAIN_MUTEX_NAME);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (isAdminRestart) {
             // Admin-restart path: old instance is in the middle of cleanup.
@@ -331,24 +335,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
             NEXTKEY_LOG(L"Admin-restart: mutex ownership acquired (%s)",
                          r == WAIT_ABANDONED ? L"abandoned" : L"released");
         } else {
-            // Another background instance is already running.
-            // Surface the settings dialog of the existing instance to indicate the app is active.
-            HWND existingTrayWnd = FindWindowW(L"VKeyTrayClass", nullptr);
-            if (existingTrayWnd) {
-                // Hand our foreground privilege to the existing instance (and to
-                // the settings subprocess it spawns) before asking it to show the
-                // dialog — it is a background process and cannot take foreground
-                // on its own. Focusing the dialog from here instead would race:
-                // the posted message has not been handled yet, so the window
-                // usually does not exist at this point.
-                DWORD existingPid = 0;
-                GetWindowThreadProcessId(existingTrayWnd, &existingPid);
-                if (existingPid != 0) {
-                    AllowSetForegroundWindow(existingPid);
-                }
-                PostMessageW(existingTrayWnd, WM_VKEY_SHOW_SETTINGS, 0, 0);
-            }
-
+            // Another instance took the mutex after the check above.
+            ShowRunningInstance(lpCmdLine);
             NEXTKEY_LOG(L"Another instance is already running. Exiting.");
             CloseHandle(hMutex);
             return 0;

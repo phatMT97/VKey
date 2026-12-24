@@ -113,6 +113,8 @@ bool TrayIcon::Create(HINSTANCE hInstance, bool initialVietnamese) {
     // to re-read SystemConfig and redraw the tray icon.
     ChangeWindowMessageFilterEx(hwndMessage_, WM_VKEY_ICON_CHANGED, MSGFLT_ALLOW, nullptr);
     ChangeWindowMessageFilterEx(hwndMessage_, WM_VKEY_LEXICON_COMMITTED, MSGFLT_ALLOW, nullptr);
+    // Sent by a second, unelevated start of VKey; it only opens the settings window.
+    ChangeWindowMessageFilterEx(hwndMessage_, WM_VKEY_SHOW_SETTINGS, MSGFLT_ALLOW, nullptr);
 
     // Always visible
     Shell_NotifyIconW(NIM_ADD, &nid_);
@@ -669,9 +671,18 @@ bool TrayIcon::ProcessMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 MessageBoxW(nullptr, S(StringId::ADMIN_DEELEVATION_FAILED),
                              L"VKey", MB_ICONWARNING | MB_OK);
                 break;
-            case AdminRestartResult::NoRestartNeeded:
             case AdminRestartResult::UacDenied:
-                // Nothing to do; UacDenied already reverted config inside helper.
+                // The helper reverted the config, but the settings window still
+                // shows admin mode as on and would write it back when it saves.
+#ifdef VKEY_LITE_MODE
+                if (HWND settings = FindWindowW(L"VKeyClassicSettings", nullptr)) {
+#else
+                if (HWND settings = FindWindowW(nullptr, L"VKey Settings")) {
+#endif
+                    PostMessageW(settings, WM_VKEY_ICON_SETTINGS_CHANGED, 0, 0);
+                }
+                break;
+            case AdminRestartResult::NoRestartNeeded:
                 break;
         }
         return true;
