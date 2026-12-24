@@ -3081,6 +3081,20 @@ TEST_F(VniModifierSplitGuardTest, RejectedMark_StaysLiteralWithoutValidRhyme) {
     }
 }
 
+TEST_F(VniModifierSplitGuardTest, RejectedMark_StaysUndoneAfterBackspace) {
+    struct Case { const wchar_t* keys; const wchar_t* next; const wchar_t* expected; };
+    for (const Case& c : {Case{L"ta66m", L"n", L"ta6n"}, Case{L"ta88m", L"n", L"ta8n"},
+                          Case{L"ye166n", L"n", L"yé6n"}, Case{L"taaam", L"n", L"taan"},
+                          // Typed once, so the coda still proves it.
+                          Case{L"tua26m", L"n", L"tuần"}, Case{L"tuafam", L"n", L"tuần"}}) {
+        engine_->Reset();
+        TypeString(*engine_, c.keys);
+        engine_->Backspace();
+        TypeString(*engine_, c.next);
+        EXPECT_EQ(engine_->Peek(), c.expected);
+    }
+}
+
 TEST_F(VniModifierSplitGuardTest, RejectedMark_ClassicPlacement) {
     config_.modernOrtho = false;
     config_.inputMethod = InputMethod::VNI;

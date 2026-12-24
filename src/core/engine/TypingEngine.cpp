@@ -648,6 +648,11 @@ bool TypingEngine::CompletePendingVowelMark(wchar_t keyChar, wchar_t lower, bool
         mark = Modifier::Circumflex;
     }
     if (mark == Modifier::None) return false;
+    // The same key earlier in this vowel means the user undid the mark ("ta66"). Backspace
+    // clears the escape latch, but not what was typed.
+    for (size_t i = vowel.rawIdx + 1; i < literal.rawIdx; ++i) {
+        if (ResolveKeyAction(towlower(rawInput_[i])) == previous) return false;
+    }
     std::array<CharState, kVowelCap> saved;
     std::copy_n(states_.begin(), count, saved.begin());
     states_.pop_back();
