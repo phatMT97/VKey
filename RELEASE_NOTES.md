@@ -1,6 +1,6 @@
 # VKey v4.4.1 🚀
 
-Bản cập nhật giúp VKey **ít sửa nhầm từ tiếng Anh hơn**, sửa nhiều lỗi khi gõ và có thêm **bản cho Windows on ARM**. Cách dùng từng tùy chọn xem trong [Hướng dẫn sử dụng](https://github.com/phatMT97/VKey/blob/Main/docs/GUIDE.md).
+Bản cập nhật giúp VKey **ít sửa nhầm tiếng Anh hơn**, gõ ổn định hơn và có thêm **bản cho Windows on ARM**. Cách dùng từng tùy chọn xem trong [Hướng dẫn sử dụng](https://github.com/phatMT97/VKey/blob/Main/docs/GUIDE.md).
 
 ## ✨ Tính năng mới
 
@@ -9,33 +9,29 @@ Bản cập nhật giúp VKey **ít sửa nhầm từ tiếng Anh hơn**, sửa 
 
 ## 🛠️ Cải thiện và sửa lỗi
 
-- **Gõ tắt:** gõ nhầm dấu câu thì Backspace một lần để xoá dấu, hai lần để trở về từ gõ tắt. ([#264](https://github.com/phatMT97/VKey/issues/264))
-- **Chế độ V/E:** không còn tự đổi khi bấm khay hệ thống hoặc sau khi rời ứng dụng loại trừ. ([#40](https://github.com/phatMT97/VKey/issues/40))
-- **Gõ đúng hơn:** `yen16` → `yến`, `tua26n` → `tuần`, `ngoaos` → `ngoáo`.
-- **Sửa từ vừa gõ:** Backspace quay lại từ trước rồi thêm dấu không còn làm sai từ đó.
-- **Hủy từ đang gõ bằng Esc:** gõ tắt không còn bung ra sau đó, và xoá đủ chữ ở mọi bảng mã.
-- **Chế độ TSF:** dùng được kiểu gõ **Telex + VNI** và **Tự định nghĩa**; từ ngoại lệ có tác dụng cả khi không dùng engine Nâng cao.
-- **Trình duyệt:** biểu tượng V/E trên extension đổi gần như ngay; VKey cập nhật được mà không cần đóng trình duyệt.
-- **Chuyển mã nhanh:** nhận đúng phần bôi đen ở nhiều ứng dụng hơn, không làm mất ảnh hoặc file đã copy; đổi hoa/thường hay bỏ dấu với TCVN3, VNI không còn ra sai chữ. Phím tắt phải kèm Ctrl, Alt hoặc Win, trừ F1–F24.
-- **Nhập danh sách từ file:** chọn rõ **Thêm vào / Thay thế / Hủy**; file không hợp lệ không còn làm mất danh sách đang có. ([#288](https://github.com/phatMT97/VKey/issues/288))
-- **Thêm ứng dụng bằng đường dẫn:** dán đường dẫn dài, có dấu ngoặc kép hoặc kèm tham số vẫn nhận đúng tên.
-- **Bảng gõ tắt:** từ có dấu `:`, `;`, `#` không còn mất khi xuất rồi nhập lại.
-- Tùy chọn "BS giữ chữ khi có gợi ý" đổi tên thành **Không chèn ký tự mồi**. ([#277](https://github.com/phatMT97/VKey/discussions/277))
-- Chuyển mã được file `.rtf`, giao diện tiếng Anh dịch đủ, và nhiều lỗi nhỏ khác ở cả hai bản.
+- Đặt dấu đúng hơn, như `tua26n` → `tuần`, `ngoaos` → `ngoáo`. Quay lại sửa từ vừa gõ không còn ra sai chữ.
+- **Hoàn tác gõ tắt:** Backspace lần đầu chỉ xoá dấu cách hoặc dấu câu vừa gõ, lần thứ hai mới trở về từ gõ tắt. ([#264](https://github.com/phatMT97/VKey/issues/264))
+- Chế độ V/E không còn tự đổi khi bấm khay hệ thống hoặc sau khi rời ứng dụng loại trừ. ([#40](https://github.com/phatMT97/VKey/issues/40))
+- Chế độ TSF dùng được kiểu gõ **Telex + VNI** và **Tự định nghĩa**.
+- **Chuyển mã nhanh** dùng được ở nhiều ứng dụng hơn và không làm mất ảnh hoặc file đang copy.
+- Nhập danh sách từ file hỏi rõ **Thêm vào** hay **Thay thế**. ([#288](https://github.com/phatMT97/VKey/issues/288))
+- Biểu tượng V/E của extension trên trình duyệt đổi nhanh hơn.
+- Cải thiện giao diện, sửa nhiều lỗi nhỏ và tăng độ ổn định.
 
 ## Riêng bản Sciter
 
-- **Kiểm tra chính tả nâng cao** ít sửa nhầm từ tiếng Anh hơn khi gõ Telex: `effort`, `chief`, `Manus`, `Regus`, `OKR` giữ nguyên.
-- Nhập danh sách ứng dụng loại trừ hoặc TSF không còn làm cửa sổ tự đóng đột ngột.
-- Nút bánh răng của kiểu gõ **Tự định nghĩa** không còn bị ẩn khi mở Cài đặt.
-- Cập nhật Sciter lên 6.0.5.9.
+- **Kiểm tra chính tả nâng cao** không còn làm mất chữ trong nhiều từ tiếng Anh khi gõ Telex: `error`, `issue`, `office`, `current`, `OKR` giờ giữ nguyên.
+
+## Riêng bản Classic
+
+- Sửa một số lỗi giao diện. ([#266](https://github.com/phatMT97/VKey/issues/266))
 
 ## Lưu ý khi nâng cấp
 
-- **Đang dùng Kiểm tra chính tả nâng cao:** bản này dùng engine mới nên lần mở đầu tiên sau khi cập nhật, VKey sẽ hỏi cài lại engine. Chọn **Tải và cài đặt tự động** để giữ chế độ Nâng cao.
-- **Đang dùng extension VKey Browser:** đóng hẳn trình duyệt trước khi cập nhật từ v4.4.0. Từ bản này trở đi không cần nữa.
+- **Đang dùng Kiểm tra chính tả nâng cao:** lần đầu mở VKey sau khi cập nhật sẽ có hộp hỏi cài lại engine, chọn **Tải và cài đặt tự động**.
+- **Đang dùng extension VKey Browser:** đóng hẳn trình duyệt trước khi cập nhật lần này. Các lần sau không cần nữa.
 - **Dùng Cốc Cốc:** cập nhật cả VKey lẫn extension.
-- **Đang bật "BS giữ chữ khi có gợi ý":** nên tắt, trừ khi bạn bật vì bị mất chữ ở ô Email hoặc OTP. Xem [hướng dẫn](https://github.com/phatMT97/VKey/blob/Main/docs/GUIDE.md#backspace-suggest).
+- **BS giữ chữ khi có gợi ý** đổi tên thành **Không chèn ký tự mồi**. Nên tắt, trừ khi bạn bị mất chữ ở ô Email hoặc OTP. Xem [hướng dẫn](https://github.com/phatMT97/VKey/blob/Main/docs/GUIDE.md#backspace-suggest). ([#277](https://github.com/phatMT97/VKey/discussions/277))
 - **Máy ARM đang chạy bản x64:** muốn chuyển sang bản ARM64 thì tải về và cài thủ công một lần.
 
 ## Chữ ký số
