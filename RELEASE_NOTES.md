@@ -9,14 +9,14 @@ Bản cập nhật giúp VKey **ít sửa nhầm tiếng Anh hơn**, gõ ổn đ
 
 ## 🛠️ Cải thiện và sửa lỗi
 
-- Đặt dấu đúng hơn, như `tua26n` → `tuần`, `ngoaos` → `ngoáo`. Quay lại sửa từ vừa gõ không còn ra sai chữ.
+- Gõ ổn định hơn, sửa một số trường hợp đặt dấu sai như `yen16` → `yến`.
 - **Hoàn tác gõ tắt:** Backspace lần đầu chỉ xoá dấu cách hoặc dấu câu vừa gõ, lần thứ hai mới trở về từ gõ tắt. ([#264](https://github.com/phatMT97/VKey/issues/264))
 - Chế độ V/E không còn tự đổi khi bấm khay hệ thống hoặc sau khi rời ứng dụng loại trừ. ([#40](https://github.com/phatMT97/VKey/issues/40))
 - Chế độ TSF dùng được kiểu gõ **Telex + VNI** và **Tự định nghĩa**.
 - **Chuyển mã nhanh** dùng được ở nhiều ứng dụng hơn và không làm mất ảnh hoặc file đang copy.
 - Nhập danh sách từ file hỏi rõ **Thêm vào** hay **Thay thế**. ([#288](https://github.com/phatMT97/VKey/issues/288))
 - Biểu tượng V/E của extension trên trình duyệt đổi nhanh hơn.
-- Cải thiện giao diện, sửa nhiều lỗi nhỏ và tăng độ ổn định.
+- Cải thiện giao diện và sửa nhiều lỗi nhỏ.
 
 ## Riêng bản Sciter
 
