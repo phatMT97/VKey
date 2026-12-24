@@ -70,11 +70,11 @@ inline void SaveTaggedAppList(const TaggedAppList& list) {
 }
 
 /// Lowercase exe name in one import-file line (a name or a path); empty when the line
-/// cannot name a file, as in a file that is not an app list.
+/// cannot name a program.
 [[nodiscard]] inline std::wstring AppNameFromImportLine(const std::string& utf8Line) {
     if (HasControlChar(utf8Line)) return {};
     std::wstring name = ToLowerAscii(AppNameFromInput(Utf8ToWide(utf8Line)));
-    if (name.find_first_of(L"<>:|?*") != std::wstring::npos) return {};
+    if (!IsProgramFileName(name)) return {};
     return name;
 }
 
@@ -100,25 +100,30 @@ inline bool MergeTaggedAppLine(TaggedAppList& list, const std::string& utf8Line)
     return true;
 }
 
+/// Hands every line of an import file to `addLine`, which tells whether it held an app name.
+/// Returns how many did, or 0 when most did not: a few lines of any text file look like a
+/// program, and those must not become the list.
+template <typename AddLine>
+[[nodiscard]] size_t ImportAppLines(std::istream& input, AddLine addLine) {
+    size_t names = 0;
+    size_t others = 0;
+    ParseConfigLines(input, [&](const std::string& line) { ++(addLine(line) ? names : others); });
+    return names < others ? 0 : names;
+}
+
 /// Merge every line of an import file; returns how many held an app name.
 [[nodiscard]] inline size_t ImportTaggedApps(std::istream& input, TaggedAppList& list) {
-    size_t count = 0;
-    ParseConfigLines(input, [&](const std::string& line) {
-        if (MergeTaggedAppLine(list, line)) ++count;
-    });
-    return count;
+    return ImportAppLines(input, [&](const std::string& line) { return MergeTaggedAppLine(list, line); });
 }
 
 /// The same for a list without modes (the TSF apps).
 [[nodiscard]] inline size_t ImportAppNames(std::istream& input, std::vector<std::wstring>& list) {
-    size_t count = 0;
-    ParseConfigLines(input, [&](const std::string& line) {
+    return ImportAppLines(input, [&](const std::string& line) {
         std::wstring name = AppNameFromImportLine(line);
-        if (name.empty()) return;
-        ++count;
+        if (name.empty()) return false;
         if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(std::move(name));
+        return true;
     });
-    return count;
 }
 
 /// Write the export-file format: comment header + sorted "name" / "name|V" lines.

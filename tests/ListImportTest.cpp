@@ -11,7 +11,11 @@
 #include <map>
 #include <string>
 #include <utility>
+#include <vector>
 
+#ifdef _WIN32
+#include "app/helpers/ExcludedAppsStore.h"
+#endif
 #include "app/helpers/ListImport.h"
 #include "app/helpers/MacroTextFormat.h"
 
@@ -87,6 +91,29 @@ TEST(ListImport, ReadsEveryBom) {
         EXPECT_EQ(macros, expected);
     }
 }
+
+#ifdef _WIN32
+TEST(ListImport, AppListsRefuseOtherTextFiles) {
+    const TaggedAppList current{{L"excel.exe", kTaggedModeV}, {L"notepad.exe", kTaggedModeE}};
+    for (const char* bytes : {"ubnd\nh\xC4\x91\n", "[features]\nspell_check = true\n",
+                              "# Notes\nInstall vkey.exe\nSee docs/GUIDE.md first\nThen sign in again.\n"}) {
+        TaggedAppList list = current;
+        EXPECT_FALSE(ApplyListImport(bytes, true, list, ImportTaggedApps)) << bytes;
+        EXPECT_EQ(list, current) << bytes;
+        std::vector<std::wstring> names{L"excel.exe"};
+        EXPECT_FALSE(ApplyListImport(bytes, true, names, ImportAppNames)) << bytes;
+        EXPECT_EQ(names.size(), 1u) << bytes;
+    }
+}
+
+TEST(ListImport, AppListsTakeNamesAndPaths) {
+    TaggedAppList list{{L"notepad.exe", kTaggedModeE}};
+    EXPECT_TRUE(ApplyListImport(";VKey\r\nC:\\Tools\\Foo.exe --flag\r\nZalo Web.exe|V\r\nsoffice.bin\r\nnot an app\r\n",
+                                true, list, ImportTaggedApps));
+    EXPECT_EQ(list, (TaggedAppList{{L"foo.exe", kTaggedModeE}, {L"zalo web.exe", kTaggedModeV},
+                                   {L"soffice.bin", kTaggedModeE}}));
+}
+#endif
 
 }  // namespace
 }  // namespace NextKey

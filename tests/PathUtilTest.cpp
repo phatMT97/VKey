@@ -51,6 +51,13 @@ TEST(PathUtilTest, AppNameFromInput) {
         {L" \"foo.exe\" ", L"foo.exe"},
         {L"\" C:/Tools/foo.exe \"", L"foo.exe"},
         {L"foo.exe\"", L"foo.exe"},
+        {L"C:\\Program Files\\Foo Bar\\foo.exe --flag", L"foo.exe"},
+        {L"C:\\Tools\\Foo.EXE /x C:\\a\\b.txt", L"Foo.EXE"},
+        {L"C:\\Tools\\foo.exe --open \"C:\\a b\\c.txt\"", L"foo.exe"},
+        {L"foo.exe /safe", L"foo.exe"},
+        {L"C:\\foo.exe.old\\bar.exe -x", L"bar.exe"},
+        {L"\"C:\\foo.exe files\\bar.exe\"", L"bar.exe"},
+        {L"C:\\Tools\\foo.bin", L"foo.bin"},
         {L"C:\\Tools\\", L""},
         {L"\"\"", L""},
         {L" \t", L""},
@@ -58,6 +65,18 @@ TEST(PathUtilTest, AppNameFromInput) {
     };
     for (const auto& test : cases) {
         EXPECT_EQ(AppNameFromInput(test.input), test.name) << testing::PrintToString(test.input);
+    }
+}
+
+TEST(PathUtilTest, IsProgramFileName) {
+    for (const wchar_t* name : {L"foo.exe", L"zalo web.exe", L"soffice.bin", L"setup.tmp", L"trò chơi.exe",
+                                L"a.b.c.exe", L"x.scr"}) {
+        EXPECT_TRUE(IsProgramFileName(name)) << testing::PrintToString(name);
+    }
+    for (const wchar_t* name : {L"", L".", L".exe", L"foo", L"foo.", L"ubnd", L"spell_check = true",
+                                L"version 4.4.1", L"see the guide.", L"foo.exe`", L"foo.exe|v", L"a:b.exe",
+                                L"dir/foo.exe", L"foo.config", L"đ.đ"}) {
+        EXPECT_FALSE(IsProgramFileName(name)) << testing::PrintToString(name);
     }
 }
 

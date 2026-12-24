@@ -13,7 +13,10 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cwctype>
 #include <string>
+#include <string_view>
 
 namespace NextKey {
 
@@ -33,7 +36,32 @@ namespace NextKey {
     // A file name cannot contain a quote, so the next one ends the path.
     std::wstring path = input.substr(start, input.find(L'"', start) - start);
     path.erase(path.find_last_not_of(L" \t\r\n") + 1);
+    if (input.find(L'"') > start) {
+        // Not quoted: the first ".exe" that ends a word is the last thing before the arguments.
+        std::wstring words = path + L' ';
+        for (wchar_t& ch : words) ch = static_cast<wchar_t>(std::towlower(ch));
+        const auto extension = words.find(L".exe ");
+        if (extension != std::wstring::npos) path.erase(extension + 4);
+    }
     return PathBasename(path);
+}
+
+/// True when `name` can be the file name of a program: it has an extension and none of the
+/// characters that Windows forbids. Few lines of prose or of a config file pass.
+[[nodiscard]] inline bool IsProgramFileName(std::wstring_view name) noexcept {
+    constexpr size_t kMaxExtensionLength = 4;
+    const auto dot = name.rfind(L'.');
+    if (dot == std::wstring_view::npos || dot == 0) return false;
+    const std::wstring_view extension = name.substr(dot + 1);
+    const auto isLetter = [](wchar_t ch) {
+        return (ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z');
+    };
+    const auto isDigit = [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; };
+    return !extension.empty() && extension.size() <= kMaxExtensionLength &&
+           isLetter(extension.front()) &&
+           std::all_of(extension.begin(), extension.end(),
+                       [&](wchar_t ch) { return isLetter(ch) || isDigit(ch); }) &&
+           name.find_first_of(L"<>:\"/\\|?*") == std::wstring_view::npos;
 }
 
 }  // namespace NextKey
