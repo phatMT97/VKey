@@ -6,6 +6,7 @@
 #include "AdvancedEngineDownloadPolicy.h"
 #include "AdvancedEngineStorage.h"
 #include "UpdateChecker.h"
+#include "UpdateInstaller.h"
 #include "core/CrashLog.h"
 #include "core/Logger.h"
 #include "core/Strings.h"
@@ -83,6 +84,11 @@ struct ParsedUrl {
 std::wstring EnginePath(const std::wstring& directory) { return directory + L"\\" + kAdvancedEngineAssetName; }
 
 std::wstring SignaturePath(const std::wstring& directory) { return EnginePath(directory) + L".sig"; }
+
+/// CleanupOldUpdateFiles() deletes the file under this name once no process uses it.
+std::wstring ParkedEnginePath(const std::wstring& directory) {
+    return directory + L"\\vkey_engine" + MakeParkedDllTimestamp(L"_old") + L".dll";
+}
 
 bool IsTrustedInstalledEngine(const std::wstring& path) noexcept {
     UniqueFile file(::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -307,7 +313,8 @@ InstallResult InstallEngine(std::atomic<bool>& cancel) noexcept {
         if (cancel.load(std::memory_order_relaxed)) {
             return InstallResult::Cancelled;
         }
-        if (!staging.ActivateAs(EnginePath(directory))) {
+        // A TSF host keeps the engine it loaded until it exits.
+        if (!staging.ActivateOverLoaded(EnginePath(directory), ParkedEnginePath(directory))) {
             return InstallResult::ActivationFailure;
         }
         return InstallResult::Installed;

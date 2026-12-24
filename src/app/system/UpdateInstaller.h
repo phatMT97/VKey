@@ -40,7 +40,7 @@ std::wstring MakeParkedDllTimestamp(const wchar_t* extraSuffix = L"") noexcept;
 /// Consume an explicit installer receipt for the running EXE, before cleanup.
 [[nodiscard]] UpdateOutcome ConsumeInstalledUpdateOutcome() noexcept;
 
-/// Clean up leftover files from a previous update (*_old.*, _update_temp/).
+/// Clean up leftover files from a previous update (parked binaries, _update_temp/).
 /// Returns true if any files were actually cleaned up.
 bool CleanupOldUpdateFiles() noexcept;
 

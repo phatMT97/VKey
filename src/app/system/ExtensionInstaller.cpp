@@ -153,7 +153,7 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
     }
 
     // The browser can still be running the previous companion. A running image can
-    // be renamed but not replaced; CleanupOldUpdateFiles() deletes "*_old.exe".
+    // be renamed but not replaced; CleanupOldUpdateFiles() deletes the renamed file.
     if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES &&
         !DeleteFileW(path.c_str())) {
         const std::wstring parked = path.substr(0, path.size() - 4) + L"_old.exe";

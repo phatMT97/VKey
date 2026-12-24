@@ -42,6 +42,20 @@ TEST_F(UpdateOutcomeTest, CleanupDebrisAloneIsNotAnUpdateReceipt) {
     EXPECT_EQ(ConsumeUpdateOutcome(directory, exeHash), UpdateOutcome::None);
 }
 
+TEST(ParkedBinaryNameTest, OnlyNamesThatVKeyCreates) {
+    for (const wchar_t* name : {L"VKey_old.exe", L"VKeyClassic_old.exe", L"NexusKey_old.exe", L"VKeyWatchdog_old.exe",
+                                L"VKeyBrowserHost_old.exe", L"sciter_old.dll", L"vkey_OLD.EXE",
+                                L"vkey_engine_20261223_153000_4242_1a2b_old.dll"}) {
+        EXPECT_TRUE(IsParkedBinaryName(name)) << std::filesystem::path(name).string();
+    }
+    // Files that the user keeps beside VKey.
+    for (const wchar_t* name : {L"macro_old.txt", L"config_old.toml", L"Setup_old.exe", L"VKey_old.zip", L"VKey_old",
+                                L"MyVKey_old.exe", L"VKey.exe", L"vkey_engine.dll", L"vkey_engine_v1.1_old.dll",
+                                L"_old.exe", L"_old", L".exe", L""}) {
+        EXPECT_FALSE(IsParkedBinaryName(name)) << std::filesystem::path(name).string();
+    }
+}
+
 TEST_F(UpdateOutcomeTest, FailureOverridesStaleSuccessReceipt) {
     Write(kUpdateSucceededMarker, exeHash);
     Write(kUpdateFailedMarker);

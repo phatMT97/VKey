@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstddef>
+#include <filesystem>
 #include <string>
 
 namespace NextKey {
@@ -18,11 +19,9 @@ namespace {
 class TempDirectory final {
 public:
     ~TempDirectory() {
-        if (!destination_.empty()) {
-            ::DeleteFileW(destination_.c_str());
-        }
         if (!path_.empty()) {
-            ::RemoveDirectoryW(path_.c_str());
+            std::error_code ec;
+            std::filesystem::remove_all(path_, ec);
         }
     }
 
@@ -117,6 +116,63 @@ TEST(AdvancedEngineStorageTest, ReplacesUntrustedDestinationWithNormalTrustedFil
     const DWORD attributes = ::GetFileAttributesW(directory.destination().c_str());
     ASSERT_NE(attributes, INVALID_FILE_ATTRIBUTES);
     EXPECT_EQ(attributes & FILE_ATTRIBUTE_TEMPORARY, 0u);
+}
+
+TEST(AdvancedEngineStorageTest, KeepsTheExactNameForEveryPathLength) {
+    TempDirectory directory;
+    ASSERT_TRUE(directory.Create());
+    std::wstring folder = directory.path() + L"\\";
+    for (int length = 1; length <= 16; ++length) {
+        folder += L'x';
+        ASSERT_TRUE(::CreateDirectoryW(folder.c_str(), nullptr));
+        {
+            AdvancedEngineStagingFile staging;
+            ASSERT_TRUE(staging.Create(folder));
+            ASSERT_TRUE(staging.ActivateAs(folder + L"\\" + kAdvancedEngineAssetName));
+        }
+        std::wstring names;
+        for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+            if (entry.is_regular_file()) names += entry.path().filename().wstring();
+        }
+        EXPECT_EQ(names, kAdvancedEngineAssetName) << "folder name length " << length;
+    }
+}
+
+TEST(AdvancedEngineStorageTest, ReplacesAnEngineThatIsStillLoaded) {
+    wchar_t system[MAX_PATH] = {};
+    ASSERT_NE(::GetSystemDirectoryW(system, MAX_PATH), 0u);
+    TempDirectory directory;
+    ASSERT_TRUE(directory.Create());
+    ASSERT_TRUE(::CopyFileW((std::wstring(system) + L"\\version.dll").c_str(), directory.destination().c_str(), TRUE));
+    const HMODULE loaded =
+        ::LoadLibraryExW(directory.destination().c_str(), nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    ASSERT_NE(loaded, nullptr);
+    const std::wstring parked = directory.path() + L"\\parked.dll";
+    {
+        AdvancedEngineStagingFile staging;
+        ASSERT_TRUE(staging.Create(directory.path()));
+        DWORD written = 0;
+        ASSERT_TRUE(::WriteFile(staging.get(), "new", 3, &written, nullptr));
+        EXPECT_FALSE(staging.ActivateAs(directory.destination()));
+        EXPECT_TRUE(staging.ActivateOverLoaded(directory.destination(), parked));
+    }
+    ::FreeLibrary(loaded);
+
+    WIN32_FILE_ATTRIBUTE_DATA installed{};
+    ASSERT_TRUE(::GetFileAttributesExW(directory.destination().c_str(), GetFileExInfoStandard, &installed));
+    EXPECT_EQ(installed.nFileSizeLow, 3u);
+    EXPECT_NE(::GetFileAttributesW(parked.c_str()), INVALID_FILE_ATTRIBUTES);
+}
+
+TEST(AdvancedEngineStorageTest, FailedActivationPutsTheOldEngineBack) {
+    TempDirectory directory;
+    ASSERT_TRUE(directory.Create());
+    // A folder at the destination can be renamed away, but nothing here is an open file.
+    ASSERT_TRUE(::CreateDirectoryW(directory.destination().c_str(), nullptr));
+    AdvancedEngineStagingFile staging;
+    EXPECT_FALSE(staging.ActivateOverLoaded(directory.destination(), directory.path() + L"\\parked.dll"));
+    EXPECT_NE(::GetFileAttributesW(directory.destination().c_str()), INVALID_FILE_ATTRIBUTES);
+    EXPECT_EQ(::GetFileAttributesW((directory.path() + L"\\parked.dll").c_str()), INVALID_FILE_ATTRIBUTES);
 }
 
 } // namespace

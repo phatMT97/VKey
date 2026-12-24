@@ -536,18 +536,12 @@ bool CleanupOldUpdateFiles() noexcept {
         std::wstring exeDir = GetExeDirectory();
         namespace fs = std::filesystem;
 
-        // 1. Delete *_old.* files (legacy cleanup)
+        // 1. Delete the binaries that were in use when they were replaced
         for (const auto& entry : fs::directory_iterator(exeDir)) {
-            if (!entry.is_regular_file()) continue;
-            std::wstring name = entry.path().filename().wstring();
-
-            // Check for _old before extension
-            auto stem = entry.path().stem().wstring();
-            if (stem.size() >= 4 && stem.substr(stem.size() - 4) == L"_old") {
-                std::error_code ec;
-                if (fs::remove(entry.path(), ec)) {
-                    cleaned = true;
-                }
+            if (!entry.is_regular_file() || !IsParkedBinaryName(entry.path().filename().wstring())) continue;
+            std::error_code ec;
+            if (fs::remove(entry.path(), ec)) {
+                cleaned = true;
             }
         }
 

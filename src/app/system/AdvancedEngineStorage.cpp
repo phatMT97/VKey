@@ -65,7 +65,9 @@ bool AdvancedEngineStagingFile::ActivateAs(const std::wstring& destination) {
     }
 
     const size_t nameBytes = destination.size() * sizeof(wchar_t);
-    const size_t infoBytes = offsetof(FILE_RENAME_INFO, FileName) + nameBytes;
+    // FileName is read as a NUL-terminated string whatever FileNameLength says;
+    // without room for the NUL the file gets a name with stray bytes after it.
+    const size_t infoBytes = offsetof(FILE_RENAME_INFO, FileName) + nameBytes + sizeof(wchar_t);
     if (nameBytes > (std::numeric_limits<DWORD>::max)() || infoBytes > (std::numeric_limits<DWORD>::max)()) {
         return false;
     }
@@ -84,6 +86,21 @@ bool AdvancedEngineStagingFile::ActivateAs(const std::wstring& destination) {
     }
     activated_ = true;
     return true;
+}
+
+bool AdvancedEngineStagingFile::ActivateOverLoaded(const std::wstring& destination, const std::wstring& parked) {
+    if (ActivateAs(destination)) {
+        return true;
+    }
+    // Windows keeps a loaded DLL from being replaced, but not from being renamed.
+    if (!::MoveFileExW(destination.c_str(), parked.c_str(), 0)) {
+        return false;
+    }
+    if (ActivateAs(destination)) {
+        return true;
+    }
+    (void)::MoveFileExW(parked.c_str(), destination.c_str(), 0);
+    return false;
 }
 
 } // namespace NextKey
