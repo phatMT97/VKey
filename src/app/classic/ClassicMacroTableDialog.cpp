@@ -37,6 +37,10 @@ enum {
 // ════════════════════════════════════════════════════════════
 
 bool ClassicMacroTableDialog::Show(HINSTANCE hInstance, HWND parent, bool forceLightTheme) {
+    // Every window saves its own copy of the whole table: a second one would drop
+    // the macros added in the first.
+    if (RaiseIfOpen(kClassName)) return false;
+
     ClassicMacroTableDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 

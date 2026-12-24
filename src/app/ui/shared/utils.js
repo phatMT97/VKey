@@ -382,10 +382,11 @@ function showToast(message) {
     // Append to body (so it's positioned relative to the window viewport)
     document.body.appendChild(toast);
 
-    // Fade and slide down
+    // Fade and slide down. A newer toast may have removed this one by now, and
+    // Sciter crashes when a transition starts on a removed element.
     requestAnimationFrame(function() {
         requestAnimationFrame(function() {
-            toast.classList.add("visible");
+            if (toast.parentElement) toast.classList.add("visible");
         });
     });
 

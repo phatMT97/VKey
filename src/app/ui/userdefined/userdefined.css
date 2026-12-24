@@ -27,6 +27,11 @@
     padding: 6px 4px;
 }
 
+/* The automatic width cuts the longest action by a pixel */
+#key-action {
+    min-width: 196px;
+}
+
 /* List Header */
 .list-header {
     display: flex;

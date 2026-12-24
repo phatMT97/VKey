@@ -245,11 +245,11 @@ static LRESULT CALLBACK ComboSubclassProc(HWND hWnd, UINT msg, WPARAM wParam, LP
             GetWindowTextW(hWnd, text, 256);
             RECT textRc = rc;
             textRc.left += Classic::DpiScale(10, dpi);
-            textRc.right -= Classic::DpiScale(28, dpi); // make room for arrow
+            textRc.right -= Classic::DpiScale(22, dpi); // make room for arrow
             SetBkMode(hdc, TRANSPARENT);
             SetTextColor(hdc, th->Colors().text);
             SelectObject(hdc, th->Fonts().body);
-            DrawTextW(hdc, text, -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            DrawTextW(hdc, text, -1, &textRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
 
         EndPaint(hWnd, &ps);

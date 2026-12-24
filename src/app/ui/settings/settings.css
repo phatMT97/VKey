@@ -315,7 +315,7 @@
 /* Input Type Dropdown in Header - premium style */
 .input-type-dropdown {
     display: inline-block;
-    padding: 6px 12px;
+    padding: 6px 2px 6px 12px;
     font-size: 13px;
     font-weight: 400;
     box-shadow: inset 0 0 0 1px var(--border-input);
@@ -330,8 +330,8 @@
     appearance: none;
     -webkit-appearance: none;
 
-    /* Fixed width to ensure "Simple Telex" is never truncated */
-    width: 130px;
+    /* Fixed width to ensure "Tự định nghĩa" is never truncated */
+    width: 138px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -490,7 +490,7 @@
 /* Setting Dropdown inside card - flat modern style */
 .setting-dropdown {
     display: inline-block;
-    padding: 6px 12px;
+    padding: 6px 2px 6px 12px;
     font-size: 13px;
     font-weight: 400;
     box-shadow: inset 0 0 0 1px var(--border-input);
@@ -499,7 +499,7 @@
     color: var(--text-primary);
     cursor: pointer;
     outline: none;
-    width: 130px;
+    width: 138px;
     /* Match width of input-type-dropdown */
     white-space: nowrap;
     overflow: hidden;
@@ -511,7 +511,7 @@
 /* Small dropdown - same size as input-type-dropdown */
 .setting-dropdown-small {
     display: block;
-    padding: 2px 10px 2px 6px;
+    padding: 2px 6px;
     font-size: 12px;
     font-weight: 400;
     box-shadow: inset 0 0 0 1px var(--border-input);
@@ -528,7 +528,7 @@
 /* Same width for the two startup dropdowns so the stacked rows line up (#286) */
 #startup-mode,
 #startup-delay {
-    width: 104px;
+    width: 108px;
 }
 
 /* Action button style */

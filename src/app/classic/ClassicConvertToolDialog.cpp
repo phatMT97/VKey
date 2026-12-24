@@ -44,6 +44,8 @@ enum {
 // ════════════════════════════════════════════════════════════
 
 bool ClassicConvertToolDialog::Show(HINSTANCE hInstance, HWND parent, bool forceLightTheme) {
+    if (RaiseIfOpen(kClassName)) return false;
+
     ClassicConvertToolDialog dlg;
     if (!dlg.Init(hInstance, parent, forceLightTheme)) return false;
 

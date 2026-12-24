@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "app/helpers/AppHelpers.h"
+
 #include <Windows.h>
 #include <commctrl.h>
 
@@ -23,6 +25,19 @@ inline LRESULT CALLBACK ModalOwnerProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
+/// Brings this process's window of `className`, or the box it is waiting on, to the
+/// front. False when there is none. For dialogs that the tray can open a second time.
+[[nodiscard]] inline bool RaiseIfOpen(const wchar_t* className) noexcept {
+    HWND hwnd = nullptr;
+    while ((hwnd = FindWindowExW(nullptr, hwnd, className, nullptr)) != nullptr) {
+        DWORD processId = 0;
+        GetWindowThreadProcessId(hwnd, &processId);
+        if (processId != GetCurrentProcessId()) continue;
+        FocusExistingWindow(GetLastActivePopup(hwnd));
+        return true;
+    }
+    return false;
+}
 
 [[nodiscard]] inline bool IsKeystroke(UINT msg) noexcept {
     return msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP;

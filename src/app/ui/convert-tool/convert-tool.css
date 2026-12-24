@@ -423,7 +423,8 @@
     box-shadow: inset 0 0 0 1px var(--border-input);
     border-radius: 6px;
     font-size: 13px;
-    padding: 0 8px;
+    /* The caption has its own padding; more would cut "Vietnamese (CP 1258)" */
+    padding: 0;
     background: var(--bg-card-solid);
     color: var(--text-primary);
     cursor: pointer;

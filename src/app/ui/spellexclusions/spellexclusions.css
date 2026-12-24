@@ -115,7 +115,7 @@
 }
 
 .app-list {
-    flex: 1;
+    height: *;
     overflow-y: scroll-indicator;
     margin-top: 4px;
 }
@@ -168,5 +168,4 @@
 .dimmed-user-dict {
     opacity: 0.45;
     pointer-events: none;
-    filter: grayscale(80%);
 }

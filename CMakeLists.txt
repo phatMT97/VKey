@@ -1025,6 +1025,11 @@ if(VKEY_NODE_EXECUTABLE)
         COMMAND "${VKEY_NODE_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/HotkeyCaptureTest.js"
     )
+    add_test(
+        NAME ToastJsTest
+        COMMAND "${VKEY_NODE_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/ToastTest.js"
+    )
 endif()
 
 # Tests are excluded from ALL - build explicitly with --target VKeyTests

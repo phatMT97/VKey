@@ -105,13 +105,13 @@ void ClassicAppOverridesDialog::CreateControls() {
     col.cx = Dpi(120);
     ListView_InsertColumn(listView_, 0, &col);
     col.pszText = const_cast<wchar_t*>(S(StringId::MENU_INPUT_METHOD));
-    col.cx = Dpi(80);
+    col.cx = Dpi(90);
     ListView_InsertColumn(listView_, 1, &col);
     col.pszText = const_cast<wchar_t*>(S(StringId::MENU_CODE_TABLE));
     col.cx = Dpi(100);
     ListView_InsertColumn(listView_, 2, &col);
     col.pszText = const_cast<wchar_t*>(Localized(L"Kiểu gửi", L"Send method"));
-    col.cx = cw - Dpi(120 + 80 + 100 + 24);
+    col.cx = cw - Dpi(120 + 90 + 100 + 24);
     ListView_InsertColumn(listView_, 3, &col);
     y += listH + gap;
 
@@ -143,7 +143,7 @@ void ClassicAppOverridesDialog::CreateControls() {
     y += rowH + gap * 2;  // breathing room before row 2
 
     // Row 2: method combo + encoding combo + delete button
-    int lblW = Dpi(55);
+    int lblW = Dpi(62);
     int comboW = Dpi(120);
     int lblH = Dpi(20);
     int labelY = y + (rowH - lblH) / 2;
@@ -172,6 +172,7 @@ void ClassicAppOverridesDialog::CreateControls() {
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
         col2X + lblW, y, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_ENCODING), hInstance_, nullptr);
     SendMessageW(comboEncoding_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
+    SendMessageW(comboEncoding_, CB_SETDROPPEDWIDTH, Dpi(160), 0);
     ComboBox_AddString(comboEncoding_, followDefault);
     ComboBox_AddString(comboEncoding_, L"Unicode");
     ComboBox_AddString(comboEncoding_, L"TCVN3");

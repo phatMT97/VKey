@@ -43,7 +43,7 @@
 .setting-select {
     min-width: 140px;
     height: 26px;
-    padding: 2px 24px 2px 8px;
+    padding: 2px 8px;
     font-size: 13px;
     font-weight: 400;
     box-shadow: inset 0 0 0 1px var(--border-input);
@@ -53,6 +53,16 @@
     cursor: pointer;
     appearance: none;
     -webkit-appearance: none;
+}
+
+/* Sciter leaves the caption's own padding out of a select's automatic width,
+   which cuts the longest items */
+#encoding-override {
+    min-width: 176px;
+}
+
+#send-method {
+    min-width: 258px;
 }
 
 .setting-select:focus {

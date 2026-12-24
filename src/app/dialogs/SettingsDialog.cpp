@@ -1359,6 +1359,7 @@ void SettingsDialog::initializeUI() {
 
     // Set input method dropdown
     setDropdownValue(L"input-type", static_cast<int>(config_.inputMethod));
+    call_function("updateUserDefinedButton");
 
     // Set code table dropdown
     setDropdownValue(L"bang-ma", static_cast<int>(config_.codeTable));
