@@ -91,6 +91,7 @@ private:
     HWND CreateBtn(const wchar_t* text, int x, int y, int w, int h, UINT id, bool isPrimary = false);
     void SetupTooltips();
     void ThemeTooltip();
+    void SetGroupTitle(const wchar_t* text);
     void SetFontOnAllChildren();
     static BOOL CALLBACK SetFontProc(HWND hwnd, LPARAM lParam);
     int Dpi(int value) const noexcept;

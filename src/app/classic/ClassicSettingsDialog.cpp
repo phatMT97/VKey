@@ -205,7 +205,8 @@ void ClassicSettingsDialog::CreateCompactControls() {
     int offset = Dpi(8);
     int gbX = Dpi(8);
 
-    CreateLabel(L"  Cơ bản", gbX + Dpi(6), Dpi(2) + offset, Dpi(90), Dpi(kLabelHeight), 2999);
+    CreateLabel(L"", gbX + Dpi(6), Dpi(2) + offset, Dpi(90), Dpi(kLabelHeight), 2999);
+    SetGroupTitle(L"  Cơ bản  ");
 
     int x1 = Dpi(kPadding);
     int y = Dpi(kPadding + 8) + offset;
@@ -1478,7 +1479,7 @@ void ClassicSettingsDialog::RefreshLabels() {
     }
 
     // Compact section labels
-    SetDlgItemTextW(hwnd_, 2999, en ? L"  Basic  " : L"  Cơ bản  ");
+    SetGroupTitle(en ? L"  Basic  " : L"  Cơ bản  ");
     SetDlgItemTextW(hwnd_, IDC_STATIC_METHOD, en ? L"Input method" : L"Kiểu gõ");
     SetDlgItemTextW(hwnd_, IDC_STATIC_ENCODING, en ? L"Encoding" : L"Bảng mã");
     SetDlgItemTextW(hwnd_, IDC_STATIC_SWITCHKEY, en ? L"Switch key (V/E)" : L"Phím chuyển (Việt/Anh)");
@@ -1666,6 +1667,24 @@ HWND ClassicSettingsDialog::CreateBtn(const wchar_t* text, int x, int y, int w, 
         hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
         hInstance_, nullptr
     );
+}
+
+// The title hides the frame line behind it, so its box is only as wide as the
+// text. The spaces around the text are the gap to the line.
+void ClassicSettingsDialog::SetGroupTitle(const wchar_t* text) {
+    HWND title = GetDlgItem(hwnd_, 2999);
+    SetWindowTextW(title, text);
+
+    HDC hdc = GetDC(title);
+    HGDIOBJ oldFont = SelectObject(hdc, theme_.Fonts().bodyBold);
+    SIZE size{};
+    const BOOL measured = GetTextExtentPoint32W(hdc, text, static_cast<int>(wcslen(text)), &size);
+    SelectObject(hdc, oldFont);
+    ReleaseDC(title, hdc);
+    if (measured) {
+        SetWindowPos(title, nullptr, 0, 0, size.cx, Dpi(kLabelHeight),
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 }
 
 void ClassicSettingsDialog::SetFontOnAllChildren() {
