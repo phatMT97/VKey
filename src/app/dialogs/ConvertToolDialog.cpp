@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ConvertToolDialog.h"
-#include "core/engine/CodeTableConverter.h"
+#include "core/QuickConvertLogic.h"
 #include "core/config/ConfigManager.h"
 #include "core/hotkey/HotkeyLabel.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/ConvertFile.h"
 #include "core/Strings.h"
 #include "sciter/ScaleHelper.h"
 #include "sciter-x-dom.hpp"
 #include <windows.h>
-#include <commdlg.h>
 #include <algorithm>
-#include <vector>
 
 using namespace sciter::dom;
 
@@ -331,166 +330,26 @@ bool ConvertToolDialog::writeClipboardText(const std::wstring& text) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// File I/O
-// ═══════════════════════════════════════════════════════════
-
-std::wstring ConvertToolDialog::readFileContent(const std::wstring& path, CodeTable sourceTable) {
-    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) return L"";
-
-    DWORD fileSize = GetFileSize(hFile, nullptr);
-    if (fileSize == INVALID_FILE_SIZE || fileSize == 0) {
-        CloseHandle(hFile);
-        return L"";
-    }
-
-    std::vector<BYTE> buffer(fileSize);
-    DWORD bytesRead = 0;
-    if (!ReadFile(hFile, buffer.data(), fileSize, &bytesRead, nullptr)) {
-        CloseHandle(hFile);
-        return L"";
-    }
-    CloseHandle(hFile);
-
-    if (CodeTableConverter::IsUnicodeText(sourceTable)) {
-        // Read as UTF-8
-        int wideLen = MultiByteToWideChar(CP_UTF8, 0,
-            reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead),
-            nullptr, 0);
-        if (wideLen <= 0) return L"";
-        std::wstring result(wideLen, 0);
-        MultiByteToWideChar(CP_UTF8, 0,
-            reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead),
-            result.data(), wideLen);
-        return result;
-    }
-
-    // Legacy encodings: widen each byte to wchar_t
-    std::wstring result;
-    result.reserve(bytesRead);
-    for (DWORD i = 0; i < bytesRead; ++i) {
-        result += static_cast<wchar_t>(buffer[i]);
-    }
-    return result;
-}
-
-bool ConvertToolDialog::writeFileContent(const std::wstring& path, const std::wstring& text,
-                                         CodeTable destTable) {
-    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, 0,
-                               nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) return false;
-
-    DWORD bytesWritten = 0;
-    bool ok = false;
-
-    if (CodeTableConverter::IsUnicodeText(destTable)) {
-        // Write as UTF-8
-        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
-                                          nullptr, 0, nullptr, nullptr);
-        if (utf8Len > 0) {
-            std::vector<char> utf8(utf8Len);
-            WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
-                                utf8.data(), utf8Len, nullptr, nullptr);
-            ok = WriteFile(hFile, utf8.data(), utf8Len, &bytesWritten, nullptr) != FALSE;
-        }
-    } else {
-        // Legacy encodings: narrow each wchar_t to byte
-        std::vector<BYTE> bytes;
-        bytes.reserve(text.size());
-        for (wchar_t ch : text) {
-            bytes.push_back(static_cast<BYTE>(ch & 0xFF));
-        }
-        ok = WriteFile(hFile, bytes.data(), static_cast<DWORD>(bytes.size()),
-                       &bytesWritten, nullptr) != FALSE;
-    }
-
-    CloseHandle(hFile);
-    return ok;
-}
-
-// ═══════════════════════════════════════════════════════════
 // Conversion pipeline
 // ═══════════════════════════════════════════════════════════
 
 void ConvertToolDialog::doConvert() {
-    // 1. Read toggle states
-    bool allCaps      = getToggleValue("#val-toggle-all-caps");
-    bool allLower     = getToggleValue("#val-toggle-non-caps");
-    bool capsFirst    = getToggleValue("#val-toggle-caps-first");
-    bool capsEach     = getToggleValue("#val-toggle-caps-each");
-    bool removeMark   = getToggleValue("#val-toggle-remove-mark");
-    bool alertDone    = getToggleValue("#val-toggle-alert");
-
-    // 2. Read encodings
-    int srcIdx = getDropdownValue("#source-encoding");
-    int dstIdx = getDropdownValue("#dest-encoding");
-    auto srcTable = static_cast<CodeTable>(srcIdx);
-    auto dstTable = static_cast<CodeTable>(dstIdx);
-
-    // 3. Read source type and input text
-    std::wstring sourceType = getHiddenValue("#val-source-type");
-    std::wstring input;
-
-    if (sourceType == L"file") {
-        std::wstring srcPath = getHiddenValue("#val-source-file");
-        if (srcPath.empty()) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_NO_SOURCE_FILE), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        input = readFileContent(srcPath, srcTable);
-        if (input.empty()) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_READ_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-    } else {
-        input = readClipboardText();
-        if (input.empty()) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
+    if (getHiddenValue("#val-source-type") == L"file") {
+        ConvertFile(get_hwnd(), getHiddenValue("#val-source-file"),
+                    getHiddenValue("#val-dest-file"), config_);
+        return;
     }
 
-    // 4. Decode: source encoding → Unicode
-    std::wstring unicode = CodeTableConverter::DecodeString(input, srcTable);
-
-    // 5. Apply text transformations (on Unicode)
-    if (removeMark) {
-        unicode = CodeTableConverter::RemoveDiacritics(unicode);
+    const std::wstring input = readClipboardText();
+    if (input.empty()) {
+        MessageBoxW(get_hwnd(), S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING);
+        return;
     }
-    if (allCaps) {
-        unicode = CodeTableConverter::ToUpper(unicode);
-    } else if (allLower) {
-        unicode = CodeTableConverter::ToLower(unicode);
-    } else if (capsFirst) {
-        unicode = CodeTableConverter::ToSentenceCase(unicode);
-    } else if (capsEach) {
-        unicode = CodeTableConverter::ToTitleCase(unicode);
+    if (!writeClipboardText(ApplyQuickConvertConfig(input, config_))) {
+        MessageBoxW(get_hwnd(), S(StringId::CONVERT_CLIPBOARD_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
+        return;
     }
-
-    // 6. Encode: Unicode → dest encoding
-    std::wstring output = CodeTableConverter::EncodeString(unicode, dstTable);
-
-    // 7. Write output
-    if (sourceType == L"file") {
-        std::wstring dstPath = getHiddenValue("#val-dest-file");
-        if (dstPath.empty()) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_NO_DEST_FILE), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        if (!writeFileContent(dstPath, output, dstTable)) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-    } else {
-        if (!writeClipboardText(output)) {
-            MessageBoxW(get_hwnd(), S(StringId::CONVERT_CLIPBOARD_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-    }
-
-    // 8. Alert on completion
-    if (alertDone) {
+    if (config_.alertDone) {
         MessageBoxW(get_hwnd(), S(StringId::CONVERT_SUCCESS), L"VKey", MB_OK | MB_ICONINFORMATION);
     }
 }
@@ -500,31 +359,10 @@ void ConvertToolDialog::doConvert() {
 // ═══════════════════════════════════════════════════════════
 
 void ConvertToolDialog::browseFile(bool isSource) {
-    WCHAR szFile[MAX_PATH] = {};
-    OPENFILENAMEW ofn = {};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = get_hwnd();
-    ofn.lpstrFile = szFile;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrFilter = L"Text Files (*.txt)\0*.txt\0"
-                      L"Rich Text Format (*.rtf)\0*.rtf\0"
-                      L"All Files (*.*)\0*.*\0";
-    ofn.nFilterIndex = 1;
+    const std::wstring source = getHiddenValue("#val-source-file");
+    const std::wstring path = PickConvertFile(get_hwnd(), isSource ? nullptr : &source);
+    if (path.empty()) return;
 
-    BOOL result = FALSE;
-    if (isSource) {
-        ofn.lpstrTitle = L"Ch\x1ECDn file ngu\x1ED3n";
-        ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
-        result = GetOpenFileNameW(&ofn);
-    } else {
-        ofn.lpstrTitle = L"Ch\x1ECDn file \x0111\x00EDch";
-        ofn.Flags = OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-        result = GetSaveFileNameW(&ofn);
-    }
-
-    if (!result) return;
-
-    std::wstring path(szFile);
     sciter::dom::element root = get_root();
 
     // Update hidden value for C++ doConvert()

@@ -32,11 +32,19 @@ enum class QuickConvertOption : uint8_t {
         : QuickConvertBackend::HookClipboard;
 }
 
+/// One step of the sequential cycle, always applied to the original text.
 [[nodiscard]] std::wstring ApplyQuickConvertOption(
     const std::wstring& input,
     QuickConvertOption option,
     const ConvertConfig& config);
 
+/// The case and diacritics options of `config`, for text that is already Unicode.
+/// Gives exactly one character back for each.
+[[nodiscard]] std::wstring ApplyTextOptions(
+    const std::wstring& text,
+    const ConvertConfig& config);
+
+/// Every enabled option at once: code table, diacritics and case.
 [[nodiscard]] std::wstring ApplyQuickConvertConfig(
     const std::wstring& input,
     const ConvertConfig& config);

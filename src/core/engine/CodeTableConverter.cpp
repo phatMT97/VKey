@@ -392,6 +392,32 @@ EncodedChar CodeTableConverter::ConvertChar(wchar_t ch, CodeTable table) noexcep
     return EncodedChar{{ch, 0}, 1};
 }
 
+bool CodeTableConverter::HasCode(wchar_t ch, CodeTable table) noexcept {
+    const auto key = static_cast<uint32_t>(ch);
+    switch (table) {
+        case CodeTable::TCVN3:            return GetTcvn3Map().contains(key);
+        case CodeTable::VNIWindows:       return GetVniMap().contains(key);
+        case CodeTable::UnicodeCompound:  return GetUnicodeCompoundMap().contains(key);
+        case CodeTable::VietnameseLocale: return GetCp1258Map().contains(key);
+        default:                          return false;
+    }
+}
+
+std::array<bool, 256> CodeTableConverter::LetterCodes(CodeTable table) noexcept {
+    constexpr wchar_t kFirstLetter = 0x00C0;  // À
+    constexpr wchar_t kLastLetter = 0x1EF9;   // ỹ
+    std::array<bool, 256> used{};
+    if (IsUnicodeText(table)) return used;
+    for (wchar_t ch = kFirstLetter; ch <= kLastLetter; ++ch) {
+        if (!HasCode(ch, table)) continue;
+        const EncodedChar code = ConvertChar(ch, table);
+        for (uint8_t unit = 0; unit < code.count; ++unit) {
+            if (code.units[unit] >= 0x80) used[code.units[unit] & 0xFF] = true;
+        }
+    }
+    return used;
+}
+
 // ═══════════════════════════════════════════════════════════
 // Reverse maps for decoding (built once from forward maps)
 // ═══════════════════════════════════════════════════════════

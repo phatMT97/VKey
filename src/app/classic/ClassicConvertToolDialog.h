@@ -29,6 +29,7 @@ private:
     void RefreshHotkeyDisplay();
     void DoConvert();
     void BrowseFile(bool isSource);
+    [[nodiscard]] static std::wstring SelectedFile(HWND edit);
     void UpdateFileMode();
 
     static LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);

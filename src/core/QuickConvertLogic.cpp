@@ -10,46 +10,39 @@ namespace NextKey {
 std::wstring ApplyQuickConvertOption(const std::wstring& input,
                                      QuickConvertOption option,
                                      const ConvertConfig& config) {
-    switch (option) {
-        case QuickConvertOption::Encoding: {
-            const auto source = static_cast<CodeTable>(config.sourceEncoding);
-            const auto destination = static_cast<CodeTable>(config.destEncoding);
-            return CodeTableConverter::EncodeString(
-                CodeTableConverter::DecodeString(input, source), destination);
-        }
-        case QuickConvertOption::Upper:
-            return CodeTableConverter::ToUpper(input);
-        case QuickConvertOption::Lower:
-            return CodeTableConverter::ToLower(input);
-        case QuickConvertOption::SentenceCase:
-            return CodeTableConverter::ToSentenceCase(input);
-        case QuickConvertOption::TitleCase:
-            return CodeTableConverter::ToTitleCase(input);
-        case QuickConvertOption::RemoveDiacritics:
-            return CodeTableConverter::RemoveDiacritics(input);
-    }
-    return input;
+    ConvertConfig single;
+    single.sourceEncoding = config.sourceEncoding;
+    single.destEncoding = option == QuickConvertOption::Encoding
+        ? config.destEncoding : config.sourceEncoding;
+    single.allCaps = option == QuickConvertOption::Upper;
+    single.allLower = option == QuickConvertOption::Lower;
+    single.capsFirst = option == QuickConvertOption::SentenceCase;
+    single.capsEach = option == QuickConvertOption::TitleCase;
+    single.removeMark = option == QuickConvertOption::RemoveDiacritics;
+    return ApplyQuickConvertConfig(input, single);
+}
+
+std::wstring ApplyTextOptions(const std::wstring& text, const ConvertConfig& config) {
+    const std::wstring result = config.removeMark
+        ? CodeTableConverter::RemoveDiacritics(text) : text;
+    if (config.allCaps) return CodeTableConverter::ToUpper(result);
+    if (config.allLower) return CodeTableConverter::ToLower(result);
+    if (config.capsFirst) return CodeTableConverter::ToSentenceCase(result);
+    if (config.capsEach) return CodeTableConverter::ToTitleCase(result);
+    return result;
 }
 
 std::wstring ApplyQuickConvertConfig(const std::wstring& input,
                                      const ConvertConfig& config) {
-    std::wstring result = input;
-    if (config.sourceEncoding != config.destEncoding) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::Encoding, config);
-    }
-    if (config.removeMark) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::RemoveDiacritics, config);
-    }
-    if (config.allCaps) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::Upper, config);
-    } else if (config.allLower) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::Lower, config);
-    } else if (config.capsFirst) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::SentenceCase, config);
-    } else if (config.capsEach) {
-        result = ApplyQuickConvertOption(result, QuickConvertOption::TitleCase, config);
-    }
-    return result;
+    // The options come between decoding and encoding: in a legacy table the same
+    // code is another letter, so upper-casing it there gives a wrong one.
+    const std::wstring text = CodeTableConverter::DecodeString(
+        input, static_cast<CodeTable>(config.sourceEncoding));
+    const std::wstring result = ApplyTextOptions(text, config);
+    // Without a conversion, text that was not in the source table must not end up in it.
+    if (config.sourceEncoding == config.destEncoding && text == input) return result;
+    return CodeTableConverter::EncodeString(
+        result, static_cast<CodeTable>(config.destEncoding));
 }
 
 std::vector<QuickConvertOption> GetEnabledQuickConvertOptions(

@@ -7,12 +7,12 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
-#include "core/engine/CodeTableConverter.h"
+#include "app/helpers/ConvertFile.h"
+#include "core/QuickConvertLogic.h"
 #include "core/hotkey/HotkeyLabel.h"
 #include "core/Strings.h"
 
 #include <windowsx.h>
-#include <commdlg.h>
 #include <exception>
 
 namespace NextKey::Classic {
@@ -322,170 +322,58 @@ void ClassicConvertToolDialog::SaveConfig() {
 void ClassicConvertToolDialog::DoConvert() {
     SaveConfig();
 
-    auto srcTable = static_cast<CodeTable>(config_.sourceEncoding);
-    auto dstTable = static_cast<CodeTable>(config_.destEncoding);
-    std::wstring input;
-
     if (fileMode_) {
-        // ── File mode: read source file ──
-        wchar_t srcPath[MAX_PATH] = {};
-        GetWindowTextW(editSourcePath_, srcPath, MAX_PATH);
-        if (srcPath[0] == 0) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_NO_SOURCE_FILE), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        // Use ConvertToolDialog's static readFileContent (same logic)
-        HANDLE hFile = CreateFileW(srcPath, GENERIC_READ, FILE_SHARE_READ,
-                                   nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (hFile == INVALID_HANDLE_VALUE) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_READ_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-        DWORD fileSize = GetFileSize(hFile, nullptr);
-        if (fileSize == INVALID_FILE_SIZE || fileSize == 0) {
-            CloseHandle(hFile);
-            MessageBoxW(hwnd_, S(StringId::CONVERT_READ_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-        std::vector<BYTE> buffer(fileSize);
-        DWORD bytesRead = 0;
-        if (!ReadFile(hFile, buffer.data(), fileSize, &bytesRead, nullptr)) {
-            CloseHandle(hFile);
-            MessageBoxW(hwnd_, S(StringId::CONVERT_READ_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-        CloseHandle(hFile);
-
-        if (CodeTableConverter::IsUnicodeText(srcTable)) {
-            int wideLen = MultiByteToWideChar(CP_UTF8, 0,
-                reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead), nullptr, 0);
-            if (wideLen > 0) {
-                input.resize(wideLen);
-                MultiByteToWideChar(CP_UTF8, 0,
-                    reinterpret_cast<const char*>(buffer.data()), static_cast<int>(bytesRead),
-                    input.data(), wideLen);
-            }
-        } else {
-            input.reserve(bytesRead);
-            for (DWORD i = 0; i < bytesRead; ++i)
-                input += static_cast<wchar_t>(buffer[i]);
-        }
-    } else {
-        // ── Clipboard mode ──
-        if (!OpenClipboard(hwnd_)) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-        if (!hData) { CloseClipboard(); MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING); return; }
-        auto* pText = static_cast<const wchar_t*>(GlobalLock(hData));
-        if (!pText) { CloseClipboard(); MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING); return; }
-        input = pText;
-        GlobalUnlock(hData);
-        CloseClipboard();
-    }
-
-    if (input.empty()) {
-        MessageBoxW(hwnd_,
-            S(fileMode_ ? StringId::CONVERT_READ_ERROR : StringId::CONVERT_CLIPBOARD_EMPTY),
-            L"VKey", MB_OK | MB_ICONWARNING);
+        ConvertFile(hwnd_, SelectedFile(editSourcePath_), SelectedFile(editDestPath_), config_);
         return;
     }
 
-    // Decode → transform → encode
-    std::wstring unicode = CodeTableConverter::DecodeString(input, srcTable);
-    if (config_.removeMark) unicode = CodeTableConverter::RemoveDiacritics(unicode);
-    if (config_.allCaps) unicode = CodeTableConverter::ToUpper(unicode);
-    else if (config_.allLower) unicode = CodeTableConverter::ToLower(unicode);
-    else if (config_.capsFirst) unicode = CodeTableConverter::ToSentenceCase(unicode);
-    else if (config_.capsEach) unicode = CodeTableConverter::ToTitleCase(unicode);
-    std::wstring output = CodeTableConverter::EncodeString(unicode, dstTable);
-
-    if (fileMode_) {
-        // ── Write to dest file ──
-        wchar_t dstPath[MAX_PATH] = {};
-        GetWindowTextW(editDestPath_, dstPath, MAX_PATH);
-        if (dstPath[0] == 0) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_NO_DEST_FILE), L"VKey", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        HANDLE hFile = CreateFileW(dstPath, GENERIC_WRITE, 0,
-                                   nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (hFile == INVALID_HANDLE_VALUE) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-        DWORD bytesWritten = 0;
-        bool ok = false;
-        if (CodeTableConverter::IsUnicodeText(dstTable)) {
-            int utf8Len = WideCharToMultiByte(CP_UTF8, 0, output.c_str(), static_cast<int>(output.size()),
-                                              nullptr, 0, nullptr, nullptr);
-            if (utf8Len > 0) {
-                std::vector<char> utf8(utf8Len);
-                WideCharToMultiByte(CP_UTF8, 0, output.c_str(), static_cast<int>(output.size()),
-                                    utf8.data(), utf8Len, nullptr, nullptr);
-                ok = WriteFile(hFile, utf8.data(), utf8Len, &bytesWritten, nullptr) != FALSE;
+    std::wstring input;
+    if (OpenClipboard(hwnd_)) {
+        if (HANDLE hData = GetClipboardData(CF_UNICODETEXT)) {
+            if (const auto* pText = static_cast<const wchar_t*>(GlobalLock(hData))) {
+                input = pText;
+                GlobalUnlock(hData);
             }
-        } else {
-            std::vector<BYTE> bytes;
-            bytes.reserve(output.size());
-            for (wchar_t ch : output) bytes.push_back(static_cast<BYTE>(ch & 0xFF));
-            ok = WriteFile(hFile, bytes.data(), static_cast<DWORD>(bytes.size()), &bytesWritten, nullptr) != FALSE;
-        }
-        CloseHandle(hFile);
-        if (!ok) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-    } else {
-        // ── Write to clipboard ──
-        if (!OpenClipboard(hwnd_)) {
-            MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
-            return;
-        }
-        EmptyClipboard();
-        size_t bytes = (output.size() + 1) * sizeof(wchar_t);
-        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (!hMem) { CloseClipboard(); return; }
-        auto* pDst = static_cast<wchar_t*>(GlobalLock(hMem));
-        if (pDst) {
-            memcpy(pDst, output.c_str(), bytes);
-            GlobalUnlock(hMem);
-            SetClipboardData(CF_UNICODETEXT, hMem);
         }
         CloseClipboard();
     }
+    if (input.empty()) {
+        MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_EMPTY), L"VKey", MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    const std::wstring output = ApplyQuickConvertConfig(input, config_);
+    if (!OpenClipboard(hwnd_)) {
+        MessageBoxW(hwnd_, S(StringId::CONVERT_CLIPBOARD_WRITE_ERROR), L"VKey", MB_OK | MB_ICONERROR);
+        return;
+    }
+    EmptyClipboard();
+    size_t bytes = (output.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hMem) { CloseClipboard(); return; }
+    auto* pDst = static_cast<wchar_t*>(GlobalLock(hMem));
+    if (pDst) {
+        memcpy(pDst, output.c_str(), bytes);
+        GlobalUnlock(hMem);
+        SetClipboardData(CF_UNICODETEXT, hMem);
+    }
+    CloseClipboard();
 
     if (config_.alertDone) {
         MessageBoxW(hwnd_, S(StringId::CONVERT_SUCCESS), L"VKey", MB_OK | MB_ICONINFORMATION);
     }
 }
 
+std::wstring ClassicConvertToolDialog::SelectedFile(HWND edit) {
+    wchar_t path[MAX_PATH] = {};
+    GetWindowTextW(edit, path, MAX_PATH);
+    return path;
+}
+
 void ClassicConvertToolDialog::BrowseFile(bool isSource) {
-    WCHAR szFile[MAX_PATH] = {};
-    OPENFILENAMEW ofn = {};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = hwnd_;
-    ofn.lpstrFile = szFile;
-    ofn.nMaxFile = MAX_PATH;
-    ofn.lpstrFilter = L"Text Files (*.txt)\0*.txt\0"
-                      L"Rich Text Format (*.rtf)\0*.rtf\0"
-                      L"All Files (*.*)\0*.*\0";
-    ofn.nFilterIndex = 1;
-
-    BOOL result = FALSE;
-    if (isSource) {
-        ofn.lpstrTitle = L"Ch\x1ECDn file ngu\x1ED3n";
-        ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
-        result = GetOpenFileNameW(&ofn);
-    } else {
-        ofn.lpstrTitle = L"Ch\x1ECDn file \x0111\x00EDch";
-        ofn.Flags = OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-        result = GetSaveFileNameW(&ofn);
-    }
-    if (!result) return;
-
-    SetWindowTextW(isSource ? editSourcePath_ : editDestPath_, szFile);
+    const std::wstring source = SelectedFile(editSourcePath_);
+    const std::wstring path = PickConvertFile(hwnd_, isSource ? nullptr : &source);
+    if (!path.empty()) SetWindowTextW(isSource ? editSourcePath_ : editDestPath_, path.c_str());
 }
 
 void ClassicConvertToolDialog::UpdateFileMode() {

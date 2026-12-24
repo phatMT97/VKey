@@ -80,6 +80,11 @@ static const wchar_t* const kVietnamese[] = {
     L"Không thể ghi file đích.",                     // CONVERT_WRITE_ERROR
     L"Không thể ghi vào clipboard.",                 // CONVERT_CLIPBOARD_WRITE_ERROR
     L"Chuyển mã thành công!",                        // CONVERT_SUCCESS
+    L"Đã chuyển mã, nhưng %u ký tự không có trong bảng mã đích nên được ghi thành dấu \"?\".", // CONVERT_CHARS_LOST
+    L"VKey chỉ chuyển mã được file văn bản thường (.txt) và file .rtf.\nVới file Word, hãy lưu thành .rtf rồi chuyển mã.", // CONVERT_NOT_TEXT
+    L"\n\nĐịnh dạng được giữ nguyên, kể cả font. Hãy mở file và đổi sang font của bảng mã đích (Unicode: Times New Roman, VNI: VNI-Times, TCVN3: .VnTime).", // CONVERT_RTF_FONT_HINT
+    L"Chọn file nguồn",                              // CONVERT_SOURCE_TITLE
+    L"Chọn file đích",                               // CONVERT_DEST_TITLE
     L"Đã đăng ký TSF thành công.\n"                  // TSF_REGISTER_SUCCESS
     L"Cần khởi động lại các ứng dụng đang mở để thay đổi có hiệu lực.",
     L"Không thể đăng ký TSF.\n"                      // TSF_REGISTER_FAILED
@@ -239,6 +244,11 @@ static const wchar_t* const kEnglish[] = {
     L"Cannot write destination file.",               // CONVERT_WRITE_ERROR
     L"Cannot write to clipboard.",                   // CONVERT_CLIPBOARD_WRITE_ERROR
     L"Conversion successful!",                       // CONVERT_SUCCESS
+    L"Converted, but %u character(s) do not exist in the target encoding and were written as \"?\".", // CONVERT_CHARS_LOST
+    L"VKey can only convert plain text (.txt) and .rtf files.\nSave a Word document as .rtf first.", // CONVERT_NOT_TEXT
+    L"\n\nAll formatting is kept, fonts included. Open the file and switch the text to a font of the target code table (Unicode: Times New Roman, VNI: VNI-Times, TCVN3: .VnTime).", // CONVERT_RTF_FONT_HINT
+    L"Select source file",                           // CONVERT_SOURCE_TITLE
+    L"Select destination file",                      // CONVERT_DEST_TITLE
     L"TSF registered successfully.\n"                // TSF_REGISTER_SUCCESS
     L"Please restart open applications for changes to take effect.",
     L"Unable to register TSF.\n"                     // TSF_REGISTER_FAILED

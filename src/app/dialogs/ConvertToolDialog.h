@@ -31,8 +31,6 @@ private:
     [[nodiscard]] std::wstring getHiddenValue(const char* id);
     [[nodiscard]] static std::wstring readClipboardText();
     [[nodiscard]] static bool writeClipboardText(const std::wstring& text);
-    [[nodiscard]] static std::wstring readFileContent(const std::wstring& path, CodeTable sourceTable);
-    [[nodiscard]] static bool writeFileContent(const std::wstring& path, const std::wstring& text, CodeTable destTable);
 
     void saveConvertConfig();
     void setToggleUI(const char* toggleId, const char* hiddenId, bool value);

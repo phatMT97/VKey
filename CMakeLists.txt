@@ -122,6 +122,10 @@ set(NEXTKEY_ENGINE_SOURCES
     src/core/config/ConfigSnapshot.h
     src/core/QuickConvertLogic.cpp
     src/core/QuickConvertLogic.h
+    src/core/RtfConverter.cpp
+    src/core/RtfConverter.h
+    src/core/TextFileCodec.cpp
+    src/core/TextFileCodec.h
     src/core/engine/TypingEngine.cpp
     src/core/engine/TypingEngine.h
     src/core/engine/EngineFactory.cpp
@@ -1042,6 +1046,8 @@ set(NEXTKEY_TEST_SOURCES
     tests/CustomKeyMapTest.cpp
     tests/CodeTableConverterTest.cpp
     tests/QuickConvertLogicTest.cpp
+    tests/RtfConverterTest.cpp
+    tests/TextFileCodecTest.cpp
     tests/UpdateSecurityTest.cpp
     tests/UpdateOutcomeTest.cpp
     tests/AdvancedEngineDownloadPolicyTest.cpp
