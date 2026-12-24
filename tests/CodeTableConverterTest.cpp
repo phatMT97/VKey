@@ -192,6 +192,25 @@ TEST(CodeTableConverter, Compound_ấ_TwoUnits) {
     EXPECT_EQ(r.units[1], 0x0301);  // combining acute
 }
 
+TEST(CodeTableConverter, Compound_EveryLetter_BasePlusMark) {
+    // ă/ơ/ư sit above U+00FF, so a base cut to one byte turns "ắ" into U+0003.
+    static constexpr wchar_t kMarks[] = {0x0301, 0x0300, 0x0309, 0x0303, 0x0323};
+    static constexpr const wchar_t* kRows[] = {
+        L"aáàảãạ", L"ăắằẳẵặ", L"âấầẩẫậ", L"eéèẻẽẹ", L"êếềểễệ", L"iíìỉĩị",
+        L"oóòỏõọ", L"ôốồổỗộ", L"ơớờởỡợ", L"uúùủũụ", L"ưứừửữự", L"yýỳỷỹỵ",
+        L"AÁÀẢÃẠ", L"ĂẮẰẲẴẶ", L"ÂẤẦẨẪẬ", L"EÉÈẺẼẸ", L"ÊẾỀỂỄỆ", L"IÍÌỈĨỊ",
+        L"OÓÒỎÕỌ", L"ÔỐỒỔỖỘ", L"ƠỚỜỞỠỢ", L"UÚÙỦŨỤ", L"ƯỨỪỬỮỰ", L"YÝỲỶỸỴ"};
+    for (const wchar_t* row : kRows) {
+        for (int tone = 0; tone < 5; ++tone) {
+            const auto encoded =
+                CodeTableConverter::ConvertChar(row[tone + 1], CT::UnicodeCompound);
+            ASSERT_EQ(encoded.count, 2);
+            EXPECT_EQ(encoded.units[0], row[0]);
+            EXPECT_EQ(encoded.units[1], kMarks[tone]);
+        }
+    }
+}
+
 // ============================================================================
 // CP 1258 (Vietnamese Locale) — 1 or 2 units
 // ============================================================================
