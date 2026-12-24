@@ -208,7 +208,7 @@ VKey cung cấp công cụ chuyển đổi bảng mã và biến đổi chữ c�
 - **Phím tắt chuyển nhanh:** Đặt phím tắt tuỳ ý (VD: `Ctrl+Shift+C`) để chuyển mã mà không cần mở cửa sổ. 
 - **Tự động dán + bôi đen:** Khi bật tuỳ chọn này, sau khi chuyển mã xong, VKey sẽ tự động dán kết quả đè lên đoạn đã chọn **và bôi đen lại** đoạn chữ vừa dán. Điều này giúp bạn dễ dàng kiểm tra kết quả hoặc tiếp tục chuyển đổi mà không cần bôi đen lại thủ công.
 - **Convert tuần tự (Sequential):** Khi bật cả "Tự động dán + bôi đen" và "Convert tuần tự", mỗi lần nhấn phím tắt sẽ **lần lượt áp dụng từng phép chuyển đổi** đã bật thay vì áp dụng tất cả cùng lúc 🔄.
-  - Ví dụ: Bạn bật cả "chữ HOA" và "Loại bỏ dấu câu", bôi đen "Xin chào":
+  - Ví dụ: Bạn bật cả "chữ HOA" và "Loại bỏ dấu", bôi đen "Xin chào":
     - Nhấn lần 1 → `XIN CHÀO` (chữ HOA)
     - Nhấn lần 2 → `Xin chao` (loại bỏ dấu)
     - Nhấn lần 3 → `Xin chào` (quay về bản gốc)

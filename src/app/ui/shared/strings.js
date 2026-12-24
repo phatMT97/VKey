@@ -292,6 +292,7 @@ var STRINGS = {
         // ── User Defined Input dialog ──
         "ud.title": "User-defined Input Method",
         "ud.key": "Key",
+        "ud.key_ph": "e.g.: s",
         "ud.action": "Action",
         "ud.apply": "Apply",
         "ud.clear_key": "Clear key",

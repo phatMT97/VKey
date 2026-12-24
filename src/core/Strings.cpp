@@ -140,9 +140,9 @@ static const wchar_t* const kVietnamese[] = {
     L"Ngoại lệ chính tả chứa ký tự không hợp lệ.",   // LEXICON_EXCL_BAD_CHAR
     L"Dòng không phải UTF-8 hợp lệ.",                // LEXICON_LINE_NOT_UTF8
     L"Lỗi giải mã UTF-16.",                          // LEXICON_LINE_DECODE_FAILED
-    L"Danh sách từ cá nhân vượt quá giới hạn tối đa (%zu từ). Hiện có %zu từ.", // LEXICON_DICT_TOO_MANY
+    L"Danh sách từ cá nhân vượt quá giới hạn tối đa (%zu từ). Sau khi nhập sẽ có %zu từ.", // LEXICON_DICT_TOO_MANY
     L"Tổng kích thước danh sách từ cá nhân vượt quá giới hạn (%zu đơn vị UTF-16).", // LEXICON_DICT_TOO_LARGE
-    L"Danh sách ngoại lệ chính tả vượt quá giới hạn tối đa (%zu từ). Hiện có %zu từ.", // LEXICON_EXCL_TOO_MANY
+    L"Danh sách ngoại lệ chính tả vượt quá giới hạn tối đa (%zu từ). Sau khi nhập sẽ có %zu từ.", // LEXICON_EXCL_TOO_MANY
     L"Không thể tự khởi động lại để bỏ quyền Admin.\n"   // ADMIN_DEELEVATION_FAILED
     L"Vui lòng thoát và khởi động lại VKey thủ công.",
     L"Đã tắt tự khởi động lại. VKey sẽ không tự bật lại nếu thoát đột ngột.", // WATCHDOG_STOPPED_BODY

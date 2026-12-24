@@ -171,7 +171,7 @@ struct ConvertConfig {
     bool allLower = false;        // Chuyển sang chữ thường
     bool capsFirst = false;       // Đặt chữ Hoa đầu câu
     bool capsEach = false;        // Đặt chữ Hoa Sau Mỗi Từ
-    bool removeMark = false;      // Loại bỏ dấu câu
+    bool removeMark = false;      // Loại bỏ dấu
     bool alertDone = false;       // Thông báo khi chuyển xong
     bool autoPaste = false;       // Tự động dán + bôi đen
     bool sequential = false;      // Convert tuần tự
