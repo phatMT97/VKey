@@ -32,9 +32,13 @@ protected:
         std::ofstream file("test_config.toml");
         file << content;
         file.close();
+        // The config cache compares time and size; two quick writes can share both.
+        writeTime_ += std::chrono::seconds(1);
+        std::filesystem::last_write_time(std::filesystem::path(testConfigPath_), writeTime_);
     }
     
     std::wstring testConfigPath_;
+    std::filesystem::file_time_type writeTime_ = std::filesystem::file_time_type::clock::now();
 };
 
 // Use an isolated directory so .tmp/.corrupt files cannot leak between tests.
