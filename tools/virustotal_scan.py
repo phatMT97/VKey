@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -116,7 +117,7 @@ class VirusTotalClient:
                 error_msg = e.read().decode("utf-8", errors="replace")
                 print(f"  [HTTP Error {e.code}] {error_msg}", file=sys.stderr)
                 raise
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
                 retry_wait = 15.0 * attempt
                 print(f"  [Network Error] {e}. Retrying in {retry_wait:.0f}s (attempt {attempt}/{max_retries})...")
                 time.sleep(retry_wait)
@@ -145,86 +146,79 @@ class VirusTotalClient:
             raise RuntimeError(f"Unexpected response when uploading {filepath}: {resp}")
         return resp["data"]["id"]
 
-    def poll_analysis(self, analysis_id: str, timeout_sec: int = 600) -> Dict[str, Any]:
-        """Poll analysis ID until status is 'completed'."""
-        start = time.time()
-        while time.time() - start < timeout_sec:
-            res = self.request(f"analyses/{analysis_id}")
-            if not res or "data" not in res:
-                time.sleep(self.delay)
-                continue
-
-            attr = res["data"].get("attributes", {})
-            status = attr.get("status")
-            if status == "completed":
-                return res
-
-            print(f"  Analysis status: '{status}'... waiting {self.delay:.1f}s")
-            time.sleep(self.delay)
-
-        raise TimeoutError(f"VirusTotal analysis {analysis_id} timed out after {timeout_sec}s")
+    def get_finished_analysis(self, analysis_id: str) -> Optional[Dict[str, Any]]:
+        """Return the attributes of a finished analysis, or None while it is still queued."""
+        res = self.request(f"analyses/{analysis_id}")
+        attr = (res or {}).get("data", {}).get("attributes", {})
+        return attr if attr.get("status") == "completed" else None
 
 
 class ScanResult:
-    def __init__(
-        self,
-        display_name: str,
-        sha256: str,
-        malicious: int,
-        suspicious: int,
-        scan_time_utc: str,
-    ):
+    def __init__(self, display_name: str, sha256: str):
         self.display_name = display_name
         self.sha256 = sha256
-        self.malicious = malicious
-        self.suspicious = suspicious
-        self.scan_time_utc = scan_time_utc
+        self.malicious = 0
+        self.suspicious = 0
+        self.scan_time_utc: Optional[str] = None  # None: VirusTotal has not answered yet
+
+    def set_stats(self, stats: Dict[str, int], engines: Dict[str, Dict[str, Any]], timestamp: int) -> None:
+        self.malicious = stats.get("malicious", 0)
+        self.suspicious = stats.get("suspicious", 0)
+        self.scan_time_utc = datetime.datetime.fromtimestamp(timestamp, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        print(f"  -> {self.display_name}: {self.malicious} malicious, {self.suspicious} suspicious ({self.scan_time_utc} UTC)")
+        flagged = [f"{name} ({r.get('result')})" for name, r in sorted(engines.items())
+                   if r.get("category") in ("malicious", "suspicious")]
+        if flagged:
+            # An annotation, so that whoever approves the release sees who flagged what.
+            print(f"::notice title=VirusTotal::{self.display_name}: {', '.join(flagged)}")
 
     @property
     def vt_url(self) -> str:
         return f"https://www.virustotal.com/gui/file/{self.sha256}/detection"
 
 
-def scan_single_file(client: VirusTotalClient, filepath: str, display_name: str) -> ScanResult:
-    """Scan or retrieve existing analysis for a single file."""
-    sha256 = compute_sha256(filepath)
-    print(f"\n[*] Processing: {display_name} (SHA-256: {sha256})")
+def scan_files(client: VirusTotalClient, files: List[Tuple[str, str]], wait_minutes: float) -> List[ScanResult]:
+    """
+    Hand every file to VirusTotal first, then collect the results.
 
-    # Step 1: Check if already analyzed on VirusTotal
-    report = client.get_file_report(sha256)
-    if report and "data" in report:
-        attr = report["data"].get("attributes", {})
-        stats = attr.get("last_analysis_stats", {})
-        last_date = attr.get("last_analysis_date")
-        if last_date:
-            scan_time = datetime.datetime.fromtimestamp(last_date, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        else:
-            scan_time = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    A file can sit in VirusTotal's queue for many minutes. Waiting for one file
+    before sending the next adds those waits up; queued together they overlap.
+    """
+    results: List[ScanResult] = []
+    queued: Dict[str, ScanResult] = {}
 
-        malicious = stats.get("malicious", 0)
-        suspicious = stats.get("suspicious", 0)
-        print(f"  -> Existing report found: {malicious} malicious, {suspicious} suspicious ({scan_time} UTC)")
-        return ScanResult(display_name, sha256, malicious, suspicious, scan_time)
+    for path, name in files:
+        result = ScanResult(name, compute_sha256(path))
+        results.append(result)
+        print(f"\n[*] {name} (SHA-256: {result.sha256})")
+        try:
+            report = client.get_file_report(result.sha256)
+            attr = (report or {}).get("data", {}).get("attributes", {})
+            # Files unpacked from an archive are known before they are scanned:
+            # without a date the zeros in the stats mean "not scanned yet".
+            if attr.get("last_analysis_date"):
+                result.set_stats(attr.get("last_analysis_stats", {}), attr.get("last_analysis_results", {}),
+                                 attr["last_analysis_date"])
+                continue
+            queued[client.upload_file(path)] = result
+            print("  -> Sent, waiting in VirusTotal's queue.")
+        except (RuntimeError, urllib.error.HTTPError) as e:
+            print(f"  -> Not sent: {e}", file=sys.stderr)
 
-    # Step 2: Upload file if report does not exist
-    print("  -> File not found on VirusTotal. Uploading...")
-    analysis_id = client.upload_file(filepath)
-    print(f"  -> Uploaded successfully (Analysis ID: {analysis_id}). Waiting for analysis...")
+    deadline = time.monotonic() + wait_minutes * 60
+    while queued and time.monotonic() < deadline:
+        print(f"\n[*] {len(queued)} of {len(files)} files still in the queue")
+        for analysis_id, result in list(queued.items()):
+            try:
+                attr = client.get_finished_analysis(analysis_id)
+            except (RuntimeError, urllib.error.HTTPError) as e:
+                print(f"  -> {result.display_name}: {e}", file=sys.stderr)
+                continue
+            if attr:
+                result.set_stats(attr.get("stats", {}), attr.get("results", {}), attr.get("date") or int(time.time()))
+                del queued[analysis_id]
 
-    # Step 3: Poll analysis completion
-    analysis = client.poll_analysis(analysis_id)
-    attr = analysis["data"].get("attributes", {})
-    stats = attr.get("stats", {})
-    date_val = attr.get("date")
-    if date_val:
-        scan_time = datetime.datetime.fromtimestamp(date_val, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    else:
-        scan_time = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-
-    malicious = stats.get("malicious", 0)
-    suspicious = stats.get("suspicious", 0)
-    print(f"  -> Scan completed: {malicious} malicious, {suspicious} suspicious ({scan_time} UTC)")
-    return ScanResult(display_name, sha256, malicious, suspicious, scan_time)
+    return results
 
 
 def build_markdown_table(results: List[ScanResult], tag: str) -> str:
@@ -236,7 +230,8 @@ def build_markdown_table(results: List[ScanResult], tag: str) -> str:
         "|---|---|---|---|",
     ]
     for r in results:
-        lines.append(f"| [{r.display_name}]({r.vt_url}) | {r.malicious} | {r.suspicious} | {r.scan_time_utc} |")
+        cells = f"{r.malicious} | {r.suspicious} | {r.scan_time_utc}" if r.scan_time_utc else "chưa có kết quả | – | –"
+        lines.append(f"| [{r.display_name}]({r.vt_url}) | {cells} |")
 
     lines.extend([
         "",
@@ -403,7 +398,7 @@ def main() -> int:
     # default encoding is cp1252.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
     parser = argparse.ArgumentParser(description="Scan VKey release assets with VirusTotal & update GitHub Release.")
     parser.add_argument("--api-key", default=os.environ.get("VIRUSTOTAL_API_KEY"), help="VirusTotal API Key")
@@ -412,6 +407,7 @@ def main() -> int:
     parser.add_argument("--dir", help="Directory containing release assets")
     parser.add_argument("--files", nargs="*", help="Specific files to scan")
     parser.add_argument("--delay", type=float, default=15.5, help="Delay in seconds between API calls (default 15.5s)")
+    parser.add_argument("--wait-minutes", type=float, default=30, help="How long to wait for queued files (default 30)")
     parser.add_argument("--no-update-release", action="store_true", help="Do not update GitHub Release body")
     parser.add_argument("--dry-run", action="store_true", help="Perform SHA-256 calculation and preview without calling VT API")
     args = parser.parse_args()
@@ -443,12 +439,19 @@ def main() -> int:
             for path, name in files_to_scan:
                 digest = compute_sha256(path)
                 print(f"  {name}: {digest}")
-                scan_results.append(ScanResult(name, digest, 0, 0, now_str))
+                result = ScanResult(name, digest)
+                result.scan_time_utc = now_str
+                scan_results.append(result)
         else:
             client = VirusTotalClient(args.api_key, delay_between_calls=args.delay)
-            for path, name in files_to_scan:
-                res = scan_single_file(client, path, name)
-                scan_results.append(res)
+            scan_results = scan_files(client, files_to_scan, args.wait_minutes)
+
+        missing = [r.display_name for r in scan_results if not r.scan_time_utc]
+        if missing:
+            # The step is allowed to fail, so without an annotation the run would look fully scanned.
+            print(f"::warning title=VirusTotal::No result for {len(missing)} of {len(scan_results)} files: {', '.join(missing)}")
+        if len(missing) == len(scan_results):
+            return 1
 
         table_md = build_markdown_table(scan_results, args.tag)
         print("\n=== Formatted Markdown Table ===")
@@ -467,7 +470,7 @@ def main() -> int:
             if not success:
                 print("Warning: Failed to update GitHub Release notes, but scan finished.", file=sys.stderr)
 
-    return 0
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":
