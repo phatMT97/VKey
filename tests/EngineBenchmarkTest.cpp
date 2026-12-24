@@ -15,7 +15,9 @@
 namespace NextKey {
 namespace {
 
-using Clock = std::chrono::high_resolution_clock;
+// Not high_resolution_clock: with libstdc++ that is the wall clock, which a time sync can
+// move in the middle of a run.
+using Clock = std::chrono::steady_clock;
 using Nanoseconds = std::chrono::nanoseconds;
 using Testing::TypeString;
 
