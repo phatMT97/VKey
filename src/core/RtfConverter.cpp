@@ -398,34 +398,36 @@ bool IsVietnameseLetter(wchar_t value) noexcept {
 }
 
 /// Corrects the tables that the fonts gave:
-/// - Without a single `source` letter in a font of that table, the fonts were switched or
-///   never named, and the other fonts hold text in the table.
-/// - Letters beyond a byte in a TCVN3 or VNI font are Unicode text, left by a conversion
-///   whose fonts were not switched yet.
+/// - A Vietnamese letter beyond a byte shows that the text in such fonts is Unicode. A
+///   conversion leaves it in a TCVN3 or VNI font until the user switches the font.
+/// - Without such a letter, and without a single `source` letter in a font of that table,
+///   the fonts were switched or never named, and the ordinary ones hold text in the table.
 void SettleTables(std::vector<Flow>& flows, CodeTable source) {
     const auto sourceCodes = CodeTableConverter::LetterCodes(source);
     bool hasSourceFont = false;
     std::array<bool, 5> holdsUnicode{};  // by CodeTable
+    const auto isUnicode = [&holdsUnicode](CodeTable table) -> bool& {
+        return holdsUnicode[static_cast<size_t>(table)];
+    };
     for (const Flow& flow : flows) {
         for (const Character& character : flow) {
-            if (character.fixed || !NeedsOwnFont(character.table)) continue;
+            if (character.fixed) continue;
             if (character.value > 0xFF) {
                 const bool isMark = character.value >= 0x0300 && character.value <= 0x0323;
-                if (isMark || IsVietnameseLetter(character.value)) {
-                    holdsUnicode[static_cast<size_t>(character.table)] = true;
-                }
+                if (isMark || IsVietnameseLetter(character.value)) isUnicode(character.table) = true;
             } else if (character.table == source && sourceCodes[character.value]) {
                 hasSourceFont = true;
             }
         }
     }
+    const bool fontsWereSwitched =
+        !hasSourceFont && !isUnicode(source) && !isUnicode(CodeTable::UnicodeCompound);
     for (Flow& flow : flows) {
         for (Character& character : flow) {
-            if (character.table == source) continue;
-            if (!NeedsOwnFont(character.table)) {
-                if (!hasSourceFont) character.table = source;
-            } else if (holdsUnicode[static_cast<size_t>(character.table)]) {
+            if (isUnicode(character.table)) {
                 character.table = CodeTable::UnicodeCompound;
+            } else if (fontsWereSwitched && !NeedsOwnFont(character.table)) {
+                character.table = source;
             }
         }
         // WordPad also writes the TCVN3 letter "ư" (0xAD) as an optional hyphen.

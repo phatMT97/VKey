@@ -17,7 +17,7 @@ Bản cập nhật giúp VKey **ít sửa nhầm từ tiếng Anh hơn**, sửa 
 - **Chế độ TSF:** dùng được kiểu gõ **Telex + VNI** và **Tự định nghĩa**; từ ngoại lệ có tác dụng cả khi không dùng engine Nâng cao.
 - **Trình duyệt:** biểu tượng V/E trên extension đổi gần như ngay; VKey cập nhật được mà không cần đóng trình duyệt.
 - **Chuyển mã nhanh:** nhận đúng phần bôi đen ở nhiều ứng dụng hơn, không làm mất ảnh hoặc file đã copy; đổi hoa/thường hay bỏ dấu với TCVN3, VNI không còn ra sai chữ. Phím tắt phải kèm Ctrl, Alt hoặc Win, trừ F1–F24.
-- **Chuyển mã file:** file `.rtf` được chuyển thật và giữ nguyên định dạng, file lẫn nhiều font thì chỉ chuyển phần thuộc bảng mã nguồn; chuyển xong bạn tự đổi font. Không còn hỏng dấu ngoặc kép và file UTF-16, hỏi lại trước khi ghi đè.
+- **Chuyển mã file:** file `.rtf` được chuyển thật và giữ nguyên định dạng, file lẫn nhiều font thì chỉ chuyển phần thuộc bảng mã nguồn, chọn nhầm bảng mã nguồn thì báo chứ không ghi file; chuyển xong bạn tự đổi font. Không còn hỏng dấu ngoặc kép và file UTF-16, hỏi lại trước khi ghi đè.
 - **Bảng mã:** đổi xong không còn tự quay về bảng cũ; **Unicode tổ hợp** không còn sai chữ `ă`, `ơ`, `ư` có dấu.
 - **Cài đặt:** các cửa sổ không còn ghi đè thay đổi của nhau.
 - **Giao diện tiếng Anh:** đã dịch đủ mọi hộp và thông báo.

@@ -153,6 +153,26 @@ TEST(RtfConverter, TellsWhenNoTextIsInTheSourceTable) {
     EXPECT_FALSE(wrongSource(tcvn3, CodeTable::Unicode, CodeTable::Unicode));
     EXPECT_FALSE(wrongSource(R"(\f0 l\'e0 \f4 Vi\'d6t)", CodeTable::Unicode, CodeTable::VNIWindows));
     EXPECT_FALSE(wrongSource(R"(\f4 plain \'93text\'94)", CodeTable::Unicode, CodeTable::VNIWindows));
+
+    // A Vietnamese letter beyond a byte shows Unicode text, also in the old font of a file
+    // that was converted before.
+    for (const CodeTable from : {CodeTable::TCVN3, CodeTable::VNIWindows}) {
+        for (const char* const font : {R"(\f0 )", R"(\f1 )", R"(\f2 )", R"(\f4 )"}) {
+            const std::string words = std::string(font) + R"(ho\'e0 b\'ecnh)";
+            EXPECT_TRUE(wrongSource(words + R"( \u272?\'e2y)", from, CodeTable::Unicode)) << words;
+            EXPECT_TRUE(wrongSource(words + R"( Vie\u803?t)", from, CodeTable::Unicode)) << words;
+        }
+        EXPECT_TRUE(wrongSource(R"(\f0 \'a9 2024 \f4 T\u7921? do)", from, CodeTable::Unicode));
+    }
+    // Which of the letters are Unicode cannot be told, so neither can what to convert.
+    EXPECT_TRUE(wrongSource(R"(\f0 Vi\'d6t \u272?\'e2y)", CodeTable::TCVN3, CodeTable::Unicode));
+}
+
+TEST(RtfConverter, TextOptionsReadUnicodeTextRightWhateverTheSource) {
+    ConvertConfig config = Tables(CodeTable::TCVN3, CodeTable::TCVN3);
+    config.allCaps = true;
+    EXPECT_EQ(ConvertBody(R"(\f0 \u273?\'e2y \f4 \u273?\'e2y)", config),
+              R"(\f0 \u272?\u194?Y \f4 \u272?\u194?Y)");
 }
 
 TEST(RtfConverter, KeepsControlWordsAndEscapesApart) {
