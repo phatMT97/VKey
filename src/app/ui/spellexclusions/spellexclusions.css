@@ -38,7 +38,7 @@
 }
 
 .tab-btn {
-    width: 50%;
+    width: *;
     text-align: center;
     padding: 7px 10px;
     border: none;
