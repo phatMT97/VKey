@@ -31,9 +31,12 @@ namespace NextKey {
 //   Ready  -> Primed : on non-autorepeat BS (after any extra trailing triggers);
 //                      re-injects BS if synthetic events are pending.
 //   Primed -> Idle   : on non-autorepeat alpha/digit/BS replay (via ReplayCommittedChars),
+//                      on an alpha that starts a word joined to the stack top,
 //                      or on autorepeat BS (cancels undo and passes through).
 //   Primed -> Ready  : on Space (re-enters Ready, or replays+expands macro if matched).
-//   *      -> Idle   : on modifier chord (Ctrl/Alt/Win), Enter, navigation keys, or expiry.
+//   Idle   -> Primed : when BS erases a word joined to the stack top (no trigger between).
+//   *      -> Idle   : on modifier chord (Ctrl/Alt/Win), Enter, navigation keys, any
+//                      other key that types nothing, or expiry.
 //
 // Returns:
 //   Eat         → ProcessKeyDown returns true (key consumed by undo machinery).
@@ -237,36 +240,36 @@ HookEngine::KeyOutcome HookEngine::HandleCommitUndoFsm(DWORD vkCode, bool vnMode
         } else if (vkCode >= 0x41 && vkCode <= 0x5A) {
             // Discriminate alpha intent at Primed: a semantic modifier or an
             // engine-approved literal continuation of the committed raw input
-            // reopens the word. Other alphas mean the user started a new word;
-            // DROP stack-top to prevent a later BS-into-empty from re-priming
-            // Ready for it, then let the alpha enter fresh composition. Without
-            // this, catch-all replay concatenated an older stack entry into the
-            // new word (engine/screen divergence).
+            // reopens the word. Other alphas start a fresh composition that
+            // touches the committed word on screen. Keep that word on the stack
+            // and mark the new one as joined to it: erasing the new letters must
+            // lead back to this word, not to an older entry whose own trigger is
+            // still on screen.
             if (!shouldReplayCommittedWord) {
-                HOOK_LOG(L"  commit-undo: drop stack-top '%s' for non-tone alpha '%c' → fresh composition",
+                HOOK_LOG(L"  commit-undo: join non-tone alpha to stack-top '%s' + '%c' → fresh composition",
                          commitState_.StackEmpty() ? L"<empty>" : commitState_.StackTop().text.c_str(),
                          static_cast<char>(vkCode));
                 if (!commitState_.StackEmpty()) {
-                    // The letter lands glued to the dropped word on screen, so
+                    // The letter lands glued to the committed word on screen, so
                     // macro matching must see both as one shortcut ("bb" + "h"
                     // = "bbh", #264) although the engine starts a fresh word.
                     // Same reason "xin" + "ko" must not expand macro "ko".
-                    const CommitEntry& dropped = commitState_.StackTop();
+                    const CommitEntry& joined = commitState_.StackTop();
                     const std::wstring& raw =
-                        !dropped.rawInput.empty() ? dropped.rawInput : dropped.text;
+                        !joined.rawInput.empty() ? joined.rawInput : joined.text;
                     if (macroEnabled_.load(std::memory_order_acquire)
-                        && !dropped.text.empty() && raw.size() < kMaxRawMacroBuffer) {
-                        std::size_t width = dropped.text.size();
+                        && !joined.text.empty() && raw.size() < kMaxRawMacroBuffer) {
+                        std::size_t width = joined.text.size();
                         if (currentCodeTable_.load(std::memory_order_acquire) != CodeTable::Unicode) {
                             width = 0;
-                            for (const uint8_t w : dropped.widths) width += w;
+                            for (const uint8_t w : joined.widths) width += w;
                         }
                         rawMacroBuffer_ = raw;
-                        committedMacroText_ = dropped.text;
+                        committedMacroText_ = joined.text;
                         committedMacroBsCount_ = width;
                         macroCrossCommit_ = true;
                     }
-                    commitState_.PopStackTop();
+                    commitState_.SetCurrentWordJoined(true);
                 }
                 commitState_.SetIdle();
                 return KeyOutcome::Fallthrough;
@@ -343,20 +346,16 @@ HookEngine::KeyOutcome HookEngine::HandleCommitUndoFsm(DWORD vkCode, bool vnMode
             HandleBackspace();
             return KeyOutcome::Eat;
         } else if (!isCommitUndoExempt) {
-            // Any other key → handle trigger action or demote commit-undo.
-            // Exempt keys (tone modifiers, ESC restore-raw) keep state Primed
-            // so the downstream replay / restore handlers can read commitStack_.
-            // Punctuation glued to the committed word ("ạ:" then "D" → "ạ😀")
-            // can be merged by the host, so drop the stack instead of keeping
-            // it for a later BS-into-empty re-arm. Retyping space re-enters
-            // Ready so subsequent Backspace can prime the word again.
+            // Any other key → see DecidePrimedTriggerAction. Exempt keys (tone
+            // modifiers, ESC restore-raw) keep state Primed so the downstream
+            // replay / restore handlers can read commitStack_.
             const bool isTrigger = IsCommitTrigger(vkCode);
             const wchar_t triggerChar = (vkCode == VK_SPACE)
                 ? L' '
                 : (isTrigger ? VkToMacroChar(vkCode) : L'\0');
             switch (DecidePrimedTriggerAction(isTrigger, triggerChar)) {
                 case PrimedTriggerAction::Cancel:
-                    HOOK_LOG(L"  commit-undo: cancel Primed — punctuation glued to committed word (vk=0x%02X)",
+                    HOOK_LOG(L"  commit-undo: cancel Primed — nothing countable after committed word (vk=0x%02X)",
                              vkCode);
                     CancelCommitUndo();
                     break;
@@ -416,19 +415,20 @@ HookEngine::KeyOutcome HookEngine::HandleCommitUndoFsm(DWORD vkCode, bool vnMode
                     }
                     return KeyOutcome::Pass;
                 }
-                case PrimedTriggerAction::Idle:
-                    commitState_.SetIdle();
-                    break;
             }
         }
     }
     if (commitState_.IsReady()) {
         // Navigation keys move cursor → stack entries become stale, clear everything.
+        // Keys that neither start a word nor type a gap char (F-keys, media keys)
+        // are not counted, so what they leave before the caret is unknown.
+        const bool startsWord = vkCode >= 0x41 && vkCode <= 0x5A;
         if ((vkCode >= VK_LEFT && vkCode <= VK_DOWN) ||
             vkCode == VK_HOME || vkCode == VK_END ||
             vkCode == VK_PRIOR || vkCode == VK_NEXT ||
-            vkCode == VK_DELETE) {
-            HOOK_LOG(L"  commit-undo: cancel — navigation key vk=0x%02X", vkCode);
+            vkCode == VK_DELETE ||
+            (!startsWord && !IsCommitTrigger(vkCode))) {
+            HOOK_LOG(L"  commit-undo: cancel — uncountable key vk=0x%02X", vkCode);
             CancelCommitUndo();
         } else {
             // Only spaces are counted into the gap: punctuation can be merged by
@@ -480,6 +480,14 @@ void HookEngine::SetCommitUndoReady() {
     // post-commit Arm path supplies the actual trigger for forward typing.
     commitState_.SetGapGlyph(L'\0');
     commitState_.SetReady();  // sets state + bumps readyTime to GetTickCount()
+    if (commitState_.CurrentWordJoined()) {
+        // Nothing separates the stack top from the caret, so the BS that Ready
+        // would spend on a trigger belongs to the word itself. The macro buffer
+        // still holds that word: same reset as Ready → Primed.
+        commitState_.SetCurrentWordJoined(false);
+        commitState_.SetPrimed();
+        ClearMacroBuffer();
+    }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -518,8 +526,10 @@ bool HookEngine::ReplayCommittedChars(bool preferVisibleText) {
                               : CommittedTextRestorePreference::ReplayHistory);
     }
     if (restored == CommittedTextRestoreResult::Failed) {
+        // The word stays on screen without an entry, so older entries no longer
+        // line up with the caret either.
         commitState_.ClearHistory();
-        commitState_.SetIdle();
+        CancelCommitUndo();
         HOOK_LOG(L"  ReplayCommittedChars: committed-text restore failed for '%s'",
                  entry.text.c_str());
         return false;
@@ -564,6 +574,7 @@ bool HookEngine::ReplayCommittedChars(bool preferVisibleText) {
     // pendingTriggerCount_ so any extra trigger chars sitting between this word and the
     // previous one get backspaced before the next prime.
     commitState_.SetLeadingTriggersForCurrentWord(entry.extraLeadingTriggers);
+    commitState_.SetCurrentWordJoined(entry.joinedToPrevious);
 
     // Reset undo state — HandleBackspace will re-enter state 1 if engine becomes
     // empty again and stack still has entries (enabling multi-word backward).

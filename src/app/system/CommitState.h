@@ -55,6 +55,8 @@ public:
         wchar_t              precedingBoundary = L'\0';
             ///< Engine boundary before this word (e.g. '.'); reviving resets
             ///< the engine, which drops it, so it is re-applied after restore.
+        bool                 joinedToPrevious = false;
+            ///< Typed straight after the previous entry: no trigger between them.
     };
 
     /// Backspace marker in inputHistory_ — flags a BS keystroke for replay
@@ -122,6 +124,13 @@ public:
         leadingTriggersForCurrentWord_ = v;
     }
 
+    // ── Joined word ───────────────────────────────────────────────────
+    /// The user deleted the trigger after the stack top and typed on, so the
+    /// current word touches it. Erasing the current word leaves the caret right
+    /// after the stack top, with no trigger left for a BS to consume first.
+    [[nodiscard]] bool CurrentWordJoined() const noexcept { return currentWordJoined_; }
+    void SetCurrentWordJoined(bool v) noexcept { currentWordJoined_ = v; }
+
     // ── Gap shape (see DecideReadyGapKey) ─────────────────────────────
     /// Trigger that armed Ready, so ordinary punctuation can be distinguished
     /// from host-transformable emoticon openers. Zero after backward re-arm.
@@ -174,6 +183,7 @@ public:
         state_ = State::Idle;
         pendingTriggerCount_ = 0;
         leadingTriggersForCurrentWord_ = 0;
+        currentWordJoined_ = false;
         gapGlyph_ = L'\0';
         stack_.clear();
     }
@@ -200,6 +210,7 @@ private:
     State                  state_                          = State::Idle;
     std::vector<Entry>     stack_;          ///< LIFO; max kMaxStack entries
     bool                   pushedToStack_                  = false;
+    bool                   currentWordJoined_              = false;
     wchar_t                gapGlyph_                       = L'\0';
     wchar_t                prevKeyGlyph_                   = L'\0';
     wchar_t                wordOpenGlyph_                  = L'\0';

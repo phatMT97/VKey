@@ -2729,12 +2729,17 @@ bool HookEngine::CommitComposition(CommitMode mode,
         entry.widths = previousEncodedWidths_;
         entry.extraLeadingTriggers = commitState_.LeadingTriggersForCurrentWord();
         entry.precedingBoundary = precedingBoundary;
+        entry.joinedToPrevious = commitState_.CurrentWordJoined();
         commitState_.SetLeadingTriggersForCurrentWord(0);
+        commitState_.SetCurrentWordJoined(false);
         commitState_.PushEntry(std::move(entry));
         // PushEntry evicts oldest entry when at capacity — no manual cap needed.
         commitState_.SetPushedToStack(true);
         HOOK_LOG(L"  CommitComposition: pushed to stack (size=%zu, leadingTriggers=%u, restored=%d)",
                  commitState_.StackSize(), commitState_.StackTop().extraLeadingTriggers, restored ? 1 : 0);
+    } else if (!previousComposition_.empty()) {
+        // An untracked word now sits between the stacked words and the caret.
+        CancelCommitUndo();
     }
 
     if (outCommittedText) {
@@ -3936,7 +3941,11 @@ HookEngine::KeyOutcome HookEngine::TryEscRestoreRaw() {
 
     // Path 1: live composition (existing behavior).
     if (engine_->Count() > 0) {
-        const size_t composedCount = engine_->Count();
+        size_t composedCount = engine_->Count();
+        if (currentCodeTable_.load(std::memory_order_acquire) != CodeTable::Unicode) {
+            composedCount = 0;
+            for (const auto w : previousEncodedWidths_) composedCount += w;
+        }
         const std::wstring raw = engine_->PeekRaw();
         if (raw.empty()) return KeyOutcome::Fallthrough;
         HOOK_LOG(L"  EscRestoreRaw[live]: bs=%zu raw='%ls'", composedCount, raw.c_str());
@@ -3948,9 +3957,11 @@ HookEngine::KeyOutcome HookEngine::TryEscRestoreRaw() {
             // Don't reset on failure — next user action recovers via normal flow.
             return KeyOutcome::Fallthrough;
         }
-        engine_->Reset();
-        ClearMacroBuffer();
-        tempMacroOff_ = false;
+        // The raw text stays on screen as an untracked word: drop everything
+        // about it, or the next letter diffs against text that is gone and the
+        // next Space commits it again.
+        ClearWordState();
+        CancelCommitUndo();
         return KeyOutcome::Eat;
     }
 

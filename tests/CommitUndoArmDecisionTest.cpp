@@ -234,10 +234,11 @@ TEST(CommitUndoArmDecisionTest, Primed_Space_ReEntersReady) {
     EXPECT_EQ(DecidePrimedTriggerAction(true, L' '), PrimedTriggerAction::ReEnterReady);
 }
 
-TEST(CommitUndoArmDecisionTest, Primed_NonPrintableOrNonTrigger_Idle) {
-    // Non-printable triggers (Tab, Esc) or non-trigger keys transition to Idle.
-    EXPECT_EQ(DecidePrimedTriggerAction(true, L'\0'), PrimedTriggerAction::Idle);
-    EXPECT_EQ(DecidePrimedTriggerAction(false, L'\0'), PrimedTriggerAction::Idle);
+TEST(CommitUndoArmDecisionTest, Primed_KeyWithoutGlyph_Cancels) {
+    // Esc / F5 type nothing, so the next word would touch the committed one
+    // while the stack still counts a glyph between them.
+    EXPECT_EQ(DecidePrimedTriggerAction(true, L'\0'), PrimedTriggerAction::Cancel);
+    EXPECT_EQ(DecidePrimedTriggerAction(false, L'\0'), PrimedTriggerAction::Cancel);
 }
 
 // --- Host-replaced words: narrow, only shapes seen in a real host -----------
