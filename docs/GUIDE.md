@@ -244,7 +244,7 @@ VKey chạy một phiên mới và cài lại hook, nhờ đó trở về đầu
 
 #### Màu giao diện (bản Sciter)
 - **Màu nhấn:** màu của nút, công tắc, tab đang chọn và thanh trượt.
-- **Màu tiêu đề:** màu chữ tiêu đề của các cửa sổ VKey (ví dụ dòng `VKey v4.4.0`).
+- **Màu tiêu đề:** màu chữ tiêu đề của các cửa sổ VKey (ví dụ dòng `VKey v4.4.1`).
 - Bấm vào ô màu để mở bảng chọn màu của Windows; bấm **Mặc định** để trở về màu gốc của VKey.
 - Bảng điều khiển đổi màu ngay. Các cửa sổ phụ đang mở (Bảng gõ tắt, Công cụ chuyển mã...) nhận màu mới ở lần mở kế tiếp.
 - *📌 Lưu ý:* Màu đen tuyệt đối được hiểu là "mặc định". Nếu chọn màu nhấn quá nhạt, chữ trắng trên nút có thể khó đọc.

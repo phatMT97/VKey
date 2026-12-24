@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(VKey VERSION 4.4.0 LANGUAGES CXX)
+project(VKey VERSION 4.4.1 LANGUAGES CXX)
 
 set(VKEY_GIT_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/GitVersion.h")
 
