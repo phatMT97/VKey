@@ -20,7 +20,8 @@ Bản cập nhật giúp VKey **ít sửa nhầm tiếng Anh hơn**, gõ ổn đ
 
 ## Riêng bản Sciter
 
-- **Kiểm tra chính tả nâng cao** không còn làm mất chữ trong nhiều từ tiếng Anh khi gõ Telex: `error`, `issue`, `office`, `current`, `OKR` giờ giữ nguyên.
+- **Kiểm tra chính tả nâng cao** không còn sửa nhầm nhiều từ tiếng Anh khi gõ Telex: `error`, `issue`, `office`, `current`, `things`, `OKR` giờ giữ nguyên.
+- Cũng ở chế độ này, đặt dấu đúng hơn, như `ro26i` → `rồi`, `tha16y` → `thấy`; xoá vài chữ cuối rồi gõ lại ít bị mất dấu hơn.
 
 ## Riêng bản Classic
 
