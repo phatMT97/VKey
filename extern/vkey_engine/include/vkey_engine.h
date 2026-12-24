@@ -235,9 +235,12 @@ bool vkey_engine_set_spell_exclusions_utf16(const uint16_t *buf, size_t len);
 
 /* Whether a session owner should reopen a committed word before applying
  * `codepoint`. `raw` is the case-preserved physical-key snapshot captured at
- * commit time. Returns true when the key transforms the word or appends a
- * literal that keeps a live Vietnamese shape; false for invalid UTF-16,
- * invalid codepoints, capacity overflow, or an unrelated new-word key.
+ * commit time. Returns true when the word with the key is still a live
+ * Vietnamese shape, when the key works on the word's marks, or when the word
+ * has no vowel yet. Returns false for an empty word, invalid UTF-16, invalid
+ * codepoints, capacity overflow, a complete English word, or a key that starts
+ * a new word, including one that would only turn the word back into its
+ * physical keys (`mons` + `t`).
  * The engine and caller buffer are not mutated. */
 bool vkey_engine_should_replay_key_after_raw_utf16(const VKeyEngine *engine,
                                                     const uint16_t *raw,
