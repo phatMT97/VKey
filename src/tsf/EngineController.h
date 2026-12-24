@@ -294,6 +294,11 @@ private:
     void ReloadMacros(uint8_t generation);
 #ifdef VKEY_USE_RUST_ENGINE
     void RefreshUserDictionarySnapshot(uint32_t epoch, uint8_t generation, bool allowDiskRead);
+    /// Stages one complete lexicon for the word-boundary promotion. `dictionary` is
+    /// null when the C++ engine is going to be used.
+    void StageLexiconSnapshot(bool spellSuggestEnabled,
+                              std::vector<std::wstring> spellExclusions,
+                              std::shared_ptr<const RustUserDictionarySnapshot> dictionary);
     [[nodiscard]] bool TryAttachUserDictionary();
 #endif
     void ClearMacroTrackingAfterCommit() noexcept;
