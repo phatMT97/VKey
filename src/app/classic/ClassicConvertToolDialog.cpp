@@ -169,7 +169,7 @@ void ClassicConvertToolDialog::CreateControls() {
     y += rowH + gap;
 
     int browseW = Dpi(28);
-    int labelW = Dpi(65);
+    int labelW = Dpi(72);
     int editX = x + labelW + Dpi(4);  // gap between label and edit
     int pathW = cw - labelW - browseW - Dpi(4) - Dpi(8);
     int editH = theme_.ModernHeight();
@@ -204,17 +204,18 @@ void ClassicConvertToolDialog::CreateControls() {
     y += editH + gap * 2;
 
     // Section: Bảng mã
-    labelEncodingSource_ = label(Localized(L"Bảng mã nguồn:", L"From encoding:"), x, y + Dpi(4), Dpi(100));
+    int encodingLabelW = Dpi(kEncodingLabelWidth);
+    labelEncodingSource_ = label(Localized(L"Bảng mã nguồn:", L"From encoding:"), x, y + Dpi(4), encodingLabelW);
     comboSource_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
-        x + Dpi(100), y, cw - Dpi(100), Dpi(120),
+        x + encodingLabelW, y, cw - encodingLabelW, Dpi(120),
         hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SOURCE), hInstance_, nullptr);
     y += rowH + gap;
 
-    labelEncodingDest_ = label(Localized(L"Bảng mã đích:", L"To encoding:"), x, y + Dpi(4), Dpi(100));
+    labelEncodingDest_ = label(Localized(L"Bảng mã đích:", L"To encoding:"), x, y + Dpi(4), encodingLabelW);
     comboDest_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
-        x + Dpi(100), y, cw - Dpi(100), Dpi(120),
+        x + encodingLabelW, y, cw - encodingLabelW, Dpi(120),
         hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_DEST), hInstance_, nullptr);
 
     // Populate encoding combos
@@ -405,13 +406,14 @@ void ClassicConvertToolDialog::UpdateFileMode() {
     }
 
     HDWP hdwp = BeginDeferWindowPos(14);
-    
-    hdwp = DeferWindowPos(hdwp, labelEncodingSource_, nullptr, x, y + Dpi(4), Dpi(100), rowH, SWP_NOZORDER | SWP_NOSIZE);
-    hdwp = DeferWindowPos(hdwp, comboSource_, nullptr, x + Dpi(100), y, cw - Dpi(100), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
+
+    int encodingLabelW = Dpi(kEncodingLabelWidth);
+    hdwp = DeferWindowPos(hdwp, labelEncodingSource_, nullptr, x, y + Dpi(4), encodingLabelW, rowH, SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, comboSource_, nullptr, x + encodingLabelW, y, cw - encodingLabelW, Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
     y += rowH + gap;
 
-    hdwp = DeferWindowPos(hdwp, labelEncodingDest_, nullptr, x, y + Dpi(4), Dpi(100), rowH, SWP_NOZORDER | SWP_NOSIZE);
-    hdwp = DeferWindowPos(hdwp, comboDest_, nullptr, x + Dpi(100), y, cw - Dpi(100), Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, labelEncodingDest_, nullptr, x, y + Dpi(4), encodingLabelW, rowH, SWP_NOZORDER | SWP_NOSIZE);
+    hdwp = DeferWindowPos(hdwp, comboDest_, nullptr, x + encodingLabelW, y, cw - encodingLabelW, Dpi(120), SWP_NOZORDER | SWP_NOSIZE);
     y += rowH + gap * 2;
 
     hdwp = DeferWindowPos(hdwp, labelHotkey_,     nullptr, x, y, cw, rowH,

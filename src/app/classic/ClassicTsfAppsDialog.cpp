@@ -123,7 +123,8 @@ void ClassicTsfAppsDialog::CreateControls() {
     y += listH + gap;
 
     // Row: combo running apps + add from list + pick window
-    int comboW = cw - Dpi(60 + 80) - gap * 2;
+    int addW = Dpi(56), pickW = Dpi(90);
+    int comboW = cw - addW - pickW - gap * 2;
     comboRunning_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP,
         x, y, comboW, Dpi(200), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_RUNNING), hInstance_, nullptr);
@@ -136,12 +137,12 @@ void ClassicTsfAppsDialog::CreateControls() {
 
     btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        x + comboW + gap, y, Dpi(60), btnH,
+        x + comboW + gap, y, addW, btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_ADD), hInstance_, nullptr);
 
     btnPick_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_PICK_WINDOW),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        x + comboW + Dpi(60) + gap * 2, y, Dpi(80), btnH,
+        x + comboW + addW + gap * 2, y, pickW, btnH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_PICK), hInstance_, nullptr);
     y += btnH + gap * 2;
 

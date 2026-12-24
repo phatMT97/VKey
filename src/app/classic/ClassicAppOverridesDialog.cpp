@@ -105,13 +105,13 @@ void ClassicAppOverridesDialog::CreateControls() {
     col.cx = Dpi(120);
     ListView_InsertColumn(listView_, 0, &col);
     col.pszText = const_cast<wchar_t*>(S(StringId::MENU_INPUT_METHOD));
-    col.cx = Dpi(90);
+    col.cx = Dpi(98);
     ListView_InsertColumn(listView_, 1, &col);
     col.pszText = const_cast<wchar_t*>(S(StringId::MENU_CODE_TABLE));
     col.cx = Dpi(100);
     ListView_InsertColumn(listView_, 2, &col);
     col.pszText = const_cast<wchar_t*>(Localized(L"Kiểu gửi", L"Send method"));
-    col.cx = cw - Dpi(120 + 90 + 100 + 24);
+    col.cx = cw - Dpi(120 + 98 + 100 + 24);
     ListView_InsertColumn(listView_, 3, &col);
     y += listH + gap;
 
@@ -144,7 +144,7 @@ void ClassicAppOverridesDialog::CreateControls() {
 
     // Row 2: method combo + encoding combo + delete button
     int lblW = Dpi(62);
-    int comboW = Dpi(120);
+    int comboW = (cw - lblW * 2 - gap) / 2;
     int lblH = Dpi(20);
     int labelY = y + (rowH - lblH) / 2;
 
@@ -172,7 +172,6 @@ void ClassicAppOverridesDialog::CreateControls() {
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
         col2X + lblW, y, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_ENCODING), hInstance_, nullptr);
     SendMessageW(comboEncoding_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
-    SendMessageW(comboEncoding_, CB_SETDROPPEDWIDTH, Dpi(160), 0);
     ComboBox_AddString(comboEncoding_, followDefault);
     ComboBox_AddString(comboEncoding_, L"Unicode");
     ComboBox_AddString(comboEncoding_, L"TCVN3");
@@ -188,11 +187,12 @@ void ClassicAppOverridesDialog::CreateControls() {
     CreateWindowExW(0, L"STATIC", Localized(L"Kiểu gửi:", L"Send by:"),
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         x, labelY3, lblW, lblH, hwnd_, nullptr, hInstance_, nullptr);
+    int deleteW = Dpi(70);
     comboSendMethod_ = CreateWindowExW(0, L"COMBOBOX", L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
-        x + lblW, y3, comboW, Dpi(120), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SENDMETHOD), hInstance_, nullptr);
+        x + lblW, y3, cw - lblW - deleteW - gap * 2, Dpi(120),
+        hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SENDMETHOD), hInstance_, nullptr);
     SendMessageW(comboSendMethod_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
-    SendMessageW(comboSendMethod_, CB_SETDROPPEDWIDTH, Dpi(280), 0);
     ComboBox_AddString(comboSendMethod_, followDefault);
     ComboBox_AddString(comboSendMethod_, L"Clipboard");
     ComboBox_AddString(comboSendMethod_, Localized(L"Tương thích Firefox", L"Firefox compatible"));
@@ -206,7 +206,6 @@ void ClassicAppOverridesDialog::CreateControls() {
         Localized(L"Tương thích WebView App", L"WebView App compatible"));
     ComboBox_SetCurSel(comboSendMethod_, 0);
 
-    int deleteW = Dpi(70);
     btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + cw - deleteW, y3, deleteW, rowH, hwnd_, reinterpret_cast<HMENU>(IDC_BTN_DELETE), hInstance_, nullptr);

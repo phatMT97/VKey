@@ -99,7 +99,7 @@ private:
 
     // -- Layout constants (pixels at 96 DPI, scaled by Dpi()) --
     // All values are multiples of 4 for consistent visual rhythm
-    static constexpr int kAdvancedWidth  = 490;
+    static constexpr int kAdvancedWidth  = 512;
     // Must clear the tallest tab column (tab 0 / column 1) plus the "Báo cáo lỗi"
     // link, which is anchored to the tab control's bottom edge — one row too short
     // and the link lands on top of the last button.
