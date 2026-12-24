@@ -1020,6 +1020,11 @@ if(VKEY_NODE_EXECUTABLE)
         COMMAND "${VKEY_NODE_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/MacroSelectionTest.js"
     )
+    add_test(
+        NAME HotkeyCaptureJsTest
+        COMMAND "${VKEY_NODE_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/HotkeyCaptureTest.js"
+    )
 endif()
 
 # Tests are excluded from ALL - build explicitly with --target VKeyTests

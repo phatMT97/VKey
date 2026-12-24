@@ -231,8 +231,9 @@ inline void HandoffFocusToOwner(HWND ownerHwnd) noexcept {
     }
     const int sx = mi.rcWork.right - mi.rcWork.left;
     const int sy = mi.rcWork.bottom - mi.rcWork.top;
-    return { mi.rcWork.left + (sx - width) / 2,
-             mi.rcWork.top + (sy - height) / 2 };
+    // A window larger than the work area must keep its title bar reachable.
+    return { mi.rcWork.left + (std::max)(0, (sx - width) / 2),
+             mi.rcWork.top + (std::max)(0, (sy - height) / 2) };
 }
 #endif
 

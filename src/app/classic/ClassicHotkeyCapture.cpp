@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ClassicHotkeyCapture.h"
+#include "ClassicModal.h"
 
 #ifdef _WIN32
 
@@ -33,6 +34,10 @@ constexpr DWORD kDoubleTapWindowMs = 400;
 [[nodiscard]] bool IsModifierVk(uint32_t vk) noexcept {
     return vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU
         || vk == VK_LWIN  || vk == VK_RWIN;
+}
+
+[[nodiscard]] bool IsFunctionKey(uint32_t vk) noexcept {
+    return vk >= VK_F1 && vk <= VK_F24;
 }
 
 [[nodiscard]] std::wstring PreviewLabel(uint32_t vk, uint32_t mods, bool doubleTap) {
@@ -67,7 +72,6 @@ struct CaptureOverlay {
 
     HotkeyCaptureResult captured{};
     bool     ok         = false;
-    bool     done       = false;
     uint32_t pendingModVk = 0;
     DWORD    pendingModTs = 0;
 
@@ -96,7 +100,6 @@ struct CaptureOverlay {
                                 || ((GetAsyncKeyState(VK_RWIN)   & 0x8000) != 0);
                 if (!ctrl && !shift && !alt && !win) {
                     self->ok = false;
-                    self->done = true;
                     DestroyWindow(hwnd);
                     return 0;
                 }
@@ -125,9 +128,12 @@ struct CaptureOverlay {
             if (GetAsyncKeyState(VK_MENU)    & 0x8000) mods |= kModAlt;
             if ((GetAsyncKeyState(VK_LWIN)   & 0x8000)
              || (GetAsyncKeyState(VK_RWIN)   & 0x8000)) mods |= kModWin;
+            if (mods == 0 && !self->opts.allowBareModifier && !IsFunctionKey(vk)) {
+                SetWindowTextW(self->preview, WaitingText());
+                return 0;
+            }
             self->captured = HotkeyCaptureResult{vk, mods, /*doubleTap=*/false};
             self->ok = true;
-            self->done = true;
             DestroyWindow(hwnd);
             return 0;
         }
@@ -144,7 +150,6 @@ struct CaptureOverlay {
                 KillTimer(hwnd, 1);
                 self->captured = HotkeyCaptureResult{vk, 0, /*doubleTap=*/true};
                 self->ok = true;
-                self->done = true;
                 DestroyWindow(hwnd);
                 return 0;
             }
@@ -160,7 +165,6 @@ struct CaptureOverlay {
             if (otherMods != 0 && self->opts.allowBareModifier) {
                 self->captured = HotkeyCaptureResult{vk, otherMods, /*doubleTap=*/false};
                 self->ok = true;
-                self->done = true;
                 DestroyWindow(hwnd);
                 return 0;
             }
@@ -186,7 +190,6 @@ struct CaptureOverlay {
             self->captured = HotkeyCaptureResult{
                 self->pendingModVk, 0, /*doubleTap=*/false};
             self->ok = true;
-            self->done = true;
             DestroyWindow(hwnd);
             return 0;
         }
@@ -194,7 +197,6 @@ struct CaptureOverlay {
         case WM_COMMAND:
             if (LOWORD(wParam) == 1) {  // cancel button HMENU id
                 self->ok = false;
-                self->done = true;
                 DestroyWindow(hwnd);
                 return 0;
             }
@@ -224,7 +226,6 @@ struct CaptureOverlay {
 
         case WM_CLOSE:
             self->ok = false;
-            self->done = true;
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
@@ -316,21 +317,7 @@ std::optional<HotkeyCaptureResult> ShowHotkeyCaptureDialog(
     SetForegroundWindow(hwnd);
     SetFocus(hwnd);
 
-    EnableWindow(parent, FALSE);
-    MSG msg{};
-    while (!self.done && GetMessageW(&msg, nullptr, 0, 0)) {
-        // Don't pass key messages through IsDialogMessage — it would eat
-        // Tab/Enter/Esc/Alt before our WndProc sees them.
-        if (msg.message != WM_KEYDOWN && msg.message != WM_KEYUP
-         && msg.message != WM_SYSKEYDOWN && msg.message != WM_SYSKEYUP
-         && IsDialogMessageW(hwnd, &msg)) {
-            continue;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-    EnableWindow(parent, TRUE);
-    SetForegroundWindow(parent);
+    RunModalLoop(hwnd, parent, /*rawKeys=*/true);
 
     if (!self.ok) return std::nullopt;
     return self.captured;

@@ -23,12 +23,19 @@ inline LRESULT CALLBACK ModalOwnerProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
+
+[[nodiscard]] inline bool IsKeystroke(UINT msg) noexcept {
+    return msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP;
+}
+
 /// Runs until `dialog` is destroyed, with `owner` (may be null) disabled.
+/// With `rawKeys` the dialog gets Tab, Enter, Esc and Alt itself; otherwise
+/// IsDialogMessage uses them for navigation.
 ///
 /// Sub-dialogs must not end their loop with PostQuitMessage: the owner runs its
 /// own loop on this thread, and a WM_QUIT meant for one could end the other,
 /// leaving a loop with no window that blocked Settings from ever opening again.
-inline void RunModalLoop(HWND dialog, HWND owner) {
+inline void RunModalLoop(HWND dialog, HWND owner, bool rawKeys = false) {
     if (owner && IsWindowEnabled(owner) &&
         SetWindowSubclass(dialog, ModalOwnerProc, kModalOwnerSubclassId,
                           reinterpret_cast<DWORD_PTR>(owner))) {
@@ -46,7 +53,7 @@ inline void RunModalLoop(HWND dialog, HWND owner) {
             if (result == 0) PostQuitMessage(static_cast<int>(msg.wParam));
             break;
         }
-        if (!IsDialogMessageW(dialog, &msg)) {
+        if ((rawKeys && IsKeystroke(msg.message)) || !IsDialogMessageW(dialog, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

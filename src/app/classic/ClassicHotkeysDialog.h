@@ -52,8 +52,10 @@ private:
     int Dpi(int value) const noexcept;
 
     // -- Layout constants (96 DPI baseline) --
-    static constexpr int kWidth        = 460;
-    static constexpr int kHeight       = 698;  // 4 × (kSectionH + kSectionGap) + footer
+    // Two columns: four sections in one are taller than a 1080p screen at 150 %.
+    static constexpr int kColumns      = 2;
+    static constexpr int kColumnW      = 350;
+    static constexpr int kColumnGap    = 20;
     static constexpr int kPadding      = 14;
     static constexpr int kSectionGap   = 10;
     static constexpr int kSectionH     = 148;
@@ -65,6 +67,8 @@ private:
     static constexpr int kDeleteW      = 70;
     static constexpr int kResetW       = 90;
     static constexpr int kCloseW       = 80;
+    static constexpr int kWidth        = 2 * kPadding + kColumns * kColumnW + kColumnGap;
+    static constexpr int kHeight       = 2 * kPadding + 2 * (kSectionH + kSectionGap) + kBtnH;
 
     static constexpr const wchar_t* kClassName = L"VKeyClassicHotkeys";
 

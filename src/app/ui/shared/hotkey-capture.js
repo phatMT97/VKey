@@ -121,7 +121,8 @@
     //   onCancel?()                                    optional
     //   allowDoubleTap?:  bool  (default true)
     //   allowBareModifier?: bool (default false — convert-tool can't fire on
-    //                              modifier-alone; HotkeysDialog flips this on)
+    //                              modifier-alone, and refuses keys without a
+    //                              modifier too; HotkeysDialog flips this on)
     // }
     function create(opts) {
         if (!opts || typeof opts.onCommit !== "function") {
@@ -237,6 +238,15 @@
                 if (evt.shiftKey && vk !== VK.SHIFT)                     mods |= MOD.SHIFT;
                 if (evt.altKey   && vk !== VK.ALT)                       mods |= MOD.ALT;
                 if (evt.metaKey  && vk !== VK.LWIN && vk !== VK.RWIN)    mods |= MOD.WIN;
+            }
+
+            // The bound key is swallowed in every app, so a plain letter would
+            // become untypeable. Only F1-F24 may stand alone.
+            if (!allowBareModifier && !mods && !(vk >= 0x70 && vk <= 0x87)) {
+                resetPending();
+                evt.preventDefault();
+                evt.stopPropagation();
+                return;
             }
 
             // Modifier-as-key arrives here only when allowBareModifier=true

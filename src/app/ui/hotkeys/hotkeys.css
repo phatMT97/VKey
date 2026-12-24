@@ -33,19 +33,20 @@
     font-weight: 600;
     color: var(--text-primary);
     font-size: 13px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     width: *;
-    vertical-align: middle;
+    margin-right: 6px;
+    vertical-align: top;
     line-height: 20px;
 }
+
+/* Titles wrap to different heights: keep the switches of all sections level. */
+.hotkey-section-header .toggle-switch-small { vertical-align: top; }
 
 .hotkey-chips {
     flow: horizontal-wrap;
     margin-bottom: 8px;
     min-height: 28px;
-    max-height: 135px;
+    height: *;
     overflow-y: scroll-indicator;
 }
 
@@ -54,8 +55,8 @@
     padding: 4px 8px;
     margin: 3px 4px 3px 0;
     border-radius: 4px;
-    background: var(--surface-2, rgba(255,255,255,0.08));
-    border: 1px solid var(--border-color, rgba(255,255,255,0.15));
+    background: var(--bg-card);
+    border: 1px solid var(--border-input);
     font-size: 12px;
     align-content: middle;
 }

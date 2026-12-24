@@ -15,6 +15,7 @@
 
 #include <windowsx.h>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 
@@ -214,22 +215,24 @@ void ClassicHotkeysDialog::CreateControls() {
     const int deleteW  = Dpi(kDeleteW);
     const int resetW   = Dpi(kResetW);
     const int btnGap   = Dpi(6);
-    const int contentW = Dpi(kWidth) - pad * 2;
+    const int columnW  = Dpi(kColumnW);
 
-    int y = pad;
-    for (const auto& meta : kSectionMeta) {
+    for (int i = 0; i < static_cast<int>(std::size(kSectionMeta)); ++i) {
+        const SectionMeta& meta = kSectionMeta[i];
         SectionUI& s = sections_[IntentToIndex(meta.intent)];
+        const int x = pad + (i % kColumns) * (columnW + Dpi(kColumnGap));
+        const int y = pad + (i / kColumns) * (sectionH + gap);
 
         // Header label (left) — section title
         s.label = CreateWindowExW(0, L"STATIC", Localized(meta.titleVi, meta.titleEn),
             WS_CHILD | WS_VISIBLE | SS_LEFT,
-            pad, y, contentW - checkW - Dpi(8), headerH,
+            x, y, columnW - checkW - Dpi(8), headerH,
             hwnd_, nullptr, hInstance_, nullptr);
 
         // Enable checkbox (right)
         s.enable = CreateWindowExW(0, L"BUTTON", Localized(L"Bật", L"On"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-            pad + contentW - checkW, y, checkW, headerH,
+            x + columnW - checkW, y, checkW, headerH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idEnable)),
             hInstance_, nullptr);
 
@@ -239,20 +242,20 @@ void ClassicHotkeysDialog::CreateControls() {
         s.listView = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL
                 | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER,
-            pad, listY, contentW, listH,
+            x, listY, columnW, listH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idList)),
             hInstance_, nullptr);
         ListView_SetExtendedListViewStyle(s.listView, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
         LVCOLUMNW col{};
         col.mask = LVCF_TEXT | LVCF_WIDTH;
         col.pszText = const_cast<wchar_t*>(L"");
-        col.cx = contentW - Dpi(24);  // leave space for scrollbar
+        col.cx = columnW - Dpi(24);  // leave space for scrollbar
         ListView_InsertColumn(s.listView, 0, &col);
 
         const int btnY = listY + listH + Dpi(6);
 
         // Buttons row: [+ Thêm] [Xóa] [Mặc định]
-        int bx = pad;
+        int bx = x;
         s.btnAdd = CreateWindowExW(0, L"BUTTON", Localized(L"+ Thêm", L"+ Add"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             bx, btnY, addW, btnH,
@@ -272,8 +275,6 @@ void ClassicHotkeysDialog::CreateControls() {
             bx, btnY, resetW, btnH,
             hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(meta.idReset)),
             hInstance_, nullptr);
-
-        y += sectionH + gap;
     }
 
     // Footer — Close button right-aligned
@@ -281,7 +282,7 @@ void ClassicHotkeysDialog::CreateControls() {
     const int closeY = Dpi(kHeight) - pad - btnH;
     btnClose_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_CLOSE),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_DEFPUSHBUTTON,
-        pad + contentW - closeW, closeY, closeW, btnH,
+        Dpi(kWidth) - pad - closeW, closeY, closeW, btnH,
         hwnd_, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_CLOSE_HK)),
         hInstance_, nullptr);
 }

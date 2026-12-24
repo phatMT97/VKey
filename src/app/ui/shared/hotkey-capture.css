@@ -11,11 +11,14 @@
 }
 .capture-box {
     width: 280px;
-    background: var(--surface-1, rgba(30,30,30,0.95));
+    background: var(--bg-glass);
     padding: 18px;
     border-radius: 6px;
-    border: 1px solid var(--border-color, rgba(255,255,255,0.15));
+    border: 1px solid var(--border-input);
     flow: vertical;
+}
+body.dark .capture-box {
+    background: var(--bg-card-solid-dark);
 }
 .capture-prompt {
     font-size: 13px;
@@ -26,7 +29,7 @@
     font-family: "Cascadia Code", "Consolas", monospace;
     font-size: 16px;
     padding: 8px 12px;
-    background: var(--surface-2, rgba(255,255,255,0.08));
+    background: var(--bg-card);
     border-radius: 4px;
     text-align: center;
     margin-bottom: 12px;
