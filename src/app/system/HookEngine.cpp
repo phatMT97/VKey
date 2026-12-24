@@ -774,6 +774,7 @@ void HookEngine::ReloadFromToml() {
         SharedState state = sharedStatePtr_->Read();
         if (state.IsValid()) {
             config.inputMethod = static_cast<InputMethod>(state.inputMethod);
+            config.codeTable = static_cast<CodeTable>(state.codeTable);
             config.SetSpellCheckLevel(static_cast<SpellCheckLevel>(state.spellCheck));
             DecodeFeatureFlags(state.GetFeatureFlags(), config);
             NEXTKEY_LOG(L"HookEngine: read SharedState (epoch=%u, featureFlags=0x%04X)",
