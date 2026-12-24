@@ -55,10 +55,10 @@ inline constexpr const wchar_t* kIconStyleItemsEn[] = {
     L"Default color", L"Dark", L"Light", L"Custom", L"Auto", nullptr
 };
 inline constexpr const wchar_t* kStartupModeItemsVi[] = {
-    L"Tiếng Việt", L"Tiếng Anh", L"Ghi nhớ", nullptr
+    L"Tiếng Việt", L"Tiếng Anh", nullptr
 };
 inline constexpr const wchar_t* kStartupModeItemsEn[] = {
-    L"Vietnamese", L"English", L"Remember", nullptr
+    L"Vietnamese", L"English", nullptr
 };
 inline constexpr const wchar_t* kStartupDelayItemsVi[] = {
     L"0 giây", L"3 giây", L"5 giây", L"10 giây", L"15 giây", L"30 giây", L"60 giây", nullptr

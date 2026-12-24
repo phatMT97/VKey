@@ -278,7 +278,7 @@ bool HookEngine::Start(HINSTANCE hInstance, const TypingConfig& config,
     // Bug C fix (2026-05-26): persistence used to be gated on startupMode_==2
     // (Remember) — but smart_switch is conceptually independent of the initial
     // mode choice. With smart_switch on, the user expects per-app state to
-    // survive restarts regardless of whether startup begins in V/E/Remember.
+    // survive restarts regardless of whether startup begins in V or E.
     if (config.smartSwitch) {
         (void)focus_.Smart().Create();
         // V2 schema (with legacy [smart_switch].english_mode_apps fallback

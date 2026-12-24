@@ -932,6 +932,17 @@ wire_generation = 9876543210
     EXPECT_EQ(ConfigManager::LoadWireGeneration(testConfigPath_), 9876543211ULL);
 }
 
+// "Remember" (2) is no longer offered; it always started in Vietnamese.
+TEST_F(ConfigManagerTest, SystemConfig_StartupModeKeepsOnlyEnglishAndVietnamese) {
+    const std::pair<const char*, int> modes[] = {{"0", 0}, {"1", 1}, {"2", 0}, {"-1", 0}, {"257", 0}};
+    for (const auto& [stored, expected] : modes) {
+        WriteTestConfig(std::string("[system]\nstartup_mode = ") + stored + "\n");
+        const auto config = ConfigManager::LoadSystemConfig(testConfigPath_);
+        ASSERT_TRUE(config.has_value());
+        EXPECT_EQ(config->startupMode, expected) << stored;
+    }
+}
+
 TEST_F(ConfigManagerTest, SystemConfig_StartupDelayDefault) {
     WriteTestConfig(R"(
 [system]

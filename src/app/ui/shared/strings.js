@@ -90,7 +90,6 @@ var STRINGS = {
         "s.startup_mode": "Default mode",
         "s.startup_mode_v": "Vietnamese",
         "s.startup_mode_e": "English",
-        "s.startup_mode_r": "Remember last",
         "s.startup_delay": "Startup delay",
         "s.startup_delay_tooltip": "Delay startup when running with Windows to prevent hook conflicts with other apps. 0 seconds = no delay",
         "s.startup_delay_none": "0 seconds",

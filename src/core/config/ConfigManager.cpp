@@ -1255,7 +1255,8 @@ std::optional<SystemConfig> ConfigManager::LoadSystemConfig(const std::wstring& 
             config.floatingIconX = static_cast<int32_t>((*system)["floating_icon_x"].value_or(int64_t(INT32_MIN)));
             config.floatingIconY = static_cast<int32_t>((*system)["floating_icon_y"].value_or(int64_t(INT32_MIN)));
             config.autoCheckUpdate = (*system)["auto_check_update"].value_or(true);
-            config.startupMode = static_cast<uint8_t>((*system)["startup_mode"].value_or(0));
+            // Older configs may hold 2 ("Remember"), which always started in Vietnamese.
+            config.startupMode = static_cast<uint8_t>((*system)["startup_mode"].value_or(0) == 1);
             config.startupDelay = static_cast<uint8_t>(std::clamp<int64_t>((*system)["startup_delay"].value_or(int64_t(0)), 0, 60));
             config.forceLightTheme = (*system)["force_light_theme"].value_or(false);
             config.watchdogEnabled = (*system)["watchdog_enabled"].value_or(false);
