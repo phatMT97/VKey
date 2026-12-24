@@ -3058,6 +3058,40 @@ TEST_F(VniModifierSplitGuardTest, Bao_Plus6_Rejected) {
     EXPECT_EQ(engine_->Peek(), L"báo6");
 }
 
+// The rejected mark key stays literal only while the syllable is open. A coda
+// proves it was the mark after all, as "tuafan" does in Telex.
+TEST_F(VniModifierSplitGuardTest, RejectedMark_AppliesOnceCodaClosesRhyme) {
+    struct Case { const wchar_t* keys; const wchar_t* expected; };
+    for (const Case& c : {Case{L"tua26n", L"tuần"}, Case{L"lua56t", L"luật"},
+                          Case{L"chua36n", L"chuẩn"}, Case{L"xua16t", L"xuất"},
+                          Case{L"TUA26N", L"TUẦN"}}) {
+        engine_->Reset();
+        TypeString(*engine_, c.keys);
+        EXPECT_EQ(engine_->Peek(), c.expected);
+        EXPECT_EQ(engine_->Commit(), c.expected);
+    }
+}
+
+TEST_F(VniModifierSplitGuardTest, RejectedMark_StaysLiteralWithoutValidRhyme) {
+    // "cuâk" / "báôn" are not rhymes, and a plain number suffix is not a mark.
+    for (const wchar_t* keys : {L"cua36k", L"cua36 ", L"bao16n", L"tua266n"}) {
+        engine_->Reset();
+        TypeString(*engine_, keys);
+        EXPECT_NE(engine_->Peek().find(L'6'), std::wstring::npos) << engine_->Peek().size();
+    }
+}
+
+TEST_F(VniModifierSplitGuardTest, RejectedMark_ClassicPlacement) {
+    config_.modernOrtho = false;
+    config_.inputMethod = InputMethod::VNI;
+    TypingEngine engine(config_);
+    TypeString(engine, L"hoa58c");  // "họa" + '8' + 'c'
+    EXPECT_EQ(engine.Peek(), L"hoặc");
+    engine.Reset();
+    TypeString(engine, L"xoa18n");
+    EXPECT_EQ(engine.Peek(), L"xoắn");
+}
+
 // Regression: legitimate VNI circumflex still applies when tone and mod
 // target the same vowel.
 TEST_F(VniModifierSplitGuardTest, Bas_Plus6_Applies) {

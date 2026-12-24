@@ -221,7 +221,7 @@ private:
     // it's the same dispatch. Foundation for G-4 customKeyMap.
     bool ProcessModifier(TypingAction action, wchar_t keyChar);
     bool CompletePendingYeTone(TypingAction action);
-    bool CompletePendingCircumflex(wchar_t keyChar, wchar_t lower, bool uppercase);
+    bool CompletePendingVowelMark(wchar_t keyChar, wchar_t lower, bool uppercase);
     void PushKeyImpl(wchar_t keyChar, bool uppercase);
     void RestoreProvisionalYe();
 

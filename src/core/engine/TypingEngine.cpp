@@ -265,7 +265,7 @@ void TypingEngine::PushKeyImpl(wchar_t keyChar, bool uppercase) {
 
     // 3. Regular character (Tone, Modifier, QuickStart, QuickEnd all handled
     // via the rule registry above).
-    if (CompletePendingCircumflex(keyChar, lower, isUpper)) return;
+    if (CompletePendingVowelMark(keyChar, lower, isUpper)) return;
     ProcessChar(keyChar, lower, isUpper);
     FinalizeRegularChar();
 }
@@ -624,27 +624,34 @@ void TypingEngine::FinalizeRegularChar() {
     if (IsTelexMode()) CheckZwjfInitialBias(states_.data(), states_.size(), config_, engProt_);
 }
 
-bool TypingEngine::CompletePendingCircumflex(wchar_t keyChar, wchar_t lower, bool uppercase) {
-    // An open syllable may reject a repeated vowel as a typo. A subsequent
-    // rhyme closure can prove that it was the circumflex key after all.
+bool TypingEngine::CompletePendingVowelMark(wchar_t keyChar, wchar_t lower, bool uppercase) {
+    // An open syllable may reject a mark key as a typo: the repeated vowel of
+    // "cuar" + 'a', the VNI digit of "cua3" + '6'. A subsequent rhyme closure
+    // can prove that it was the mark after all.
     // Keep the rejected spelling literal until the complete candidate validates.
     const size_t count = states_.size();
     if (!config_.spellCheckEnabled || escape_.isEscaped() || count < 3 ||
         count > kVowelCap || rawInput_.size() < 3) return false;
     const auto& literal = states_.back();
     const auto& vowel = states_[count - 2];
-    if (literal.base != vowel.base || literal.mod != Modifier::None ||
-        vowel.mod != Modifier::None || literal.HasTone() ||
-        (vowel.base != L'a' && vowel.base != L'e' && vowel.base != L'o') ||
-        literal.rawIdx != rawInput_.size() - 2) return false;
+    if (literal.mod != Modifier::None || vowel.mod != Modifier::None ||
+        literal.HasTone() || literal.rawIdx != rawInput_.size() - 2) return false;
     const TypingAction previous = ResolveKeyAction(towlower(rawInput_[literal.rawIdx]));
-    if (ActionToVowel(previous) != vowel.base ||
-        (previous != TypingAction::CircumflexA && previous != TypingAction::CircumflexE &&
-         previous != TypingAction::CircumflexO)) return false;
+    const bool takesCircumflex =
+        vowel.base == L'a' || vowel.base == L'e' || vowel.base == L'o';
+    Modifier mark = Modifier::None;
+    if (previous == TypingAction::VniBreve) {
+        if (vowel.base == L'a') mark = Modifier::Breve;
+    } else if (takesCircumflex &&
+               (previous == TypingAction::VniCircumflex ||
+                (ActionToVowel(previous) == vowel.base && literal.base == vowel.base))) {
+        mark = Modifier::Circumflex;
+    }
+    if (mark == Modifier::None) return false;
     std::array<CharState, kVowelCap> saved;
     std::copy_n(states_.begin(), count, saved.begin());
     states_.pop_back();
-    SetVowelMod(count - 2, Modifier::Circumflex);
+    SetVowelMod(count - 2, mark);
     RelocateToneToTarget();
     ProcessChar(keyChar, lower, uppercase);
     if (Phonology::ValidateSyllableState(states_.data(), states_.size(), config_.allowZwjf)
