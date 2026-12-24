@@ -1486,7 +1486,11 @@ void ConfigManager::SaveCustomKeyMap(void* table_ptr, const TypingConfig& config
 bool ConfigManager::ImportCustomKeyMap(const std::wstring& path, TypingConfig& config) {
     try {
         auto tbl = ParseTomlCached(WideToUtf8(path));
-        LoadCustomKeyMap(&tbl, config);
+        TypingConfig imported;
+        LoadCustomKeyMap(&tbl, imported);
+        // Any TOML file parses, one of another kind just has no key in it.
+        if (imported.customKeyMap == TypingConfig{}.customKeyMap) return false;
+        config.customKeyMap = imported.customKeyMap;
         return true;
     } catch (...) {
         return false;

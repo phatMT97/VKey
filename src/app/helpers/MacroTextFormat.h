@@ -69,6 +69,7 @@ template <typename Entries>
         key += line[i];
     }
     if (i >= line.size() || key.empty() || i + 1 == line.size()) return std::nullopt;
+    if (HasControlChar(key)) return std::nullopt;
     return std::pair{std::move(key), line.substr(i + 1)};
 }
 
@@ -89,14 +90,17 @@ void ParseMacroText(std::istream& input, Handler handler) {
 #ifdef _WIN32
 using MacroMap = std::unordered_map<std::wstring, std::wstring>;
 
-/// Adds every entry the config can store to `macros`.
-inline void ImportMacros(std::istream& input, MacroMap& macros) {
+/// Adds every entry the config can store to `macros` and returns how many it read.
+[[nodiscard]] inline size_t ImportMacros(std::istream& input, MacroMap& macros) {
+    size_t count = 0;
     ParseMacroText(input, [&](const std::string& key, const std::string& value) {
         std::wstring wideKey = Utf8ToWide(key);
         std::wstring wideValue = Utf8ToWide(value);
         if (!ConfigManager::IsMacroWithinLimits(wideKey, wideValue)) return;
         macros[std::move(wideKey)] = std::move(wideValue);
+        ++count;
     });
+    return count;
 }
 
 [[nodiscard]] inline std::string ExportMacros(const MacroMap& macros) {

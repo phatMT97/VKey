@@ -3,16 +3,20 @@
 //
 // Pure data logic for the per-app E/V list, shared by the Sciter dialog
 // (ExcludedAppsDialog) and the Classic dialog (ClassicExcludedAppsDialog).
+// The TSF app dialogs share the import-file parsing.
 // UI reactions (message boxes, list controls, prompts) stay per call site —
 // same split as the ParseConfigLines note in AppHelpers.h.
 
 #pragma once
 
 #include "core/config/ConfigManager.h"
+#include "core/PathUtil.h"
 #include "core/WinStrings.h"
 #include "helpers/AppHelpers.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <istream>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -65,23 +69,56 @@ inline void SaveTaggedAppList(const TaggedAppList& list) {
     SignalConfigChange();
 }
 
-/// Merge one import-file line into the list. Per-app mode tag (D4):
+/// Lowercase exe name in one import-file line (a name or a path); empty when the line
+/// cannot name a file, as in a file that is not an app list.
+[[nodiscard]] inline std::wstring AppNameFromImportLine(const std::string& utf8Line) {
+    if (HasControlChar(utf8Line)) return {};
+    std::wstring name = ToLowerAscii(AppNameFromInput(Utf8ToWide(utf8Line)));
+    if (name.find_first_of(L"<>:|?*") != std::wstring::npos) return {};
+    return name;
+}
+
+/// Merge one import-file line into the list; false when it holds no app name.
+/// Per-app mode tag (D4):
 /// "name|V" → force-V, plain "name" → E — untagged lines stay E so files
 /// exported before this feature import unchanged. Dedup by name → update mode.
-inline void MergeTaggedAppLine(TaggedAppList& list, const std::string& utf8Line) {
-    std::wstring entry = Utf8ToWide(utf8Line);
+inline bool MergeTaggedAppLine(TaggedAppList& list, const std::string& utf8Line) {
+    std::string entry = utf8Line;
     int mode = kTaggedModeE;
-    auto bar = entry.find_last_of(L'|');
-    if (bar != std::wstring::npos) {
-        if (ToLowerAscii(entry.substr(bar + 1)) == L"v") mode = kTaggedModeV;
-        entry = entry.substr(0, bar);
+    auto bar = entry.find_last_of('|');
+    if (bar != std::string::npos) {
+        const std::string tag = entry.substr(bar + 1);
+        if (tag == "V" || tag == "v") mode = kTaggedModeV;
+        entry.erase(bar);
     }
-    std::wstring lower = ToLowerAscii(entry);
-    if (lower.empty()) return;
+    std::wstring lower = AppNameFromImportLine(entry);
+    if (lower.empty()) return false;
     for (auto& a : list) {
-        if (a.first == lower) { a.second = mode; return; }
+        if (a.first == lower) { a.second = mode; return true; }
     }
-    list.emplace_back(lower, mode);
+    list.emplace_back(std::move(lower), mode);
+    return true;
+}
+
+/// Merge every line of an import file; returns how many held an app name.
+[[nodiscard]] inline size_t ImportTaggedApps(std::istream& input, TaggedAppList& list) {
+    size_t count = 0;
+    ParseConfigLines(input, [&](const std::string& line) {
+        if (MergeTaggedAppLine(list, line)) ++count;
+    });
+    return count;
+}
+
+/// The same for a list without modes (the TSF apps).
+[[nodiscard]] inline size_t ImportAppNames(std::istream& input, std::vector<std::wstring>& list) {
+    size_t count = 0;
+    ParseConfigLines(input, [&](const std::string& line) {
+        std::wstring name = AppNameFromImportLine(line);
+        if (name.empty()) return;
+        ++count;
+        if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(std::move(name));
+    });
+    return count;
 }
 
 /// Write the export-file format: comment header + sorted "name" / "name|V" lines.

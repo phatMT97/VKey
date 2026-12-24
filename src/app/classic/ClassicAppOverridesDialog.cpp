@@ -4,6 +4,7 @@
 #include "ClassicAppOverridesDialog.h"
 #include "ClassicModal.h"
 #include "core/CrashLog.h"
+#include "core/PathUtil.h"
 #include "core/Strings.h"
 #include "app/helpers/AppHelpers.h"
 
@@ -121,7 +122,7 @@ void ClassicAppOverridesDialog::CreateControls() {
     int addW = Dpi(60);
     int appComboW = cw - addW - pickW - gap * 2;
     comboApp_ = CreateWindowExW(0, L"COMBOBOX", L"",
-        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP,
         x, y, appComboW, Dpi(200), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_APP), hInstance_, nullptr);
     SendMessageW(comboApp_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
 
@@ -269,9 +270,7 @@ void ClassicAppOverridesDialog::PopulateList() {
 // ════════════════════════════════════════════════════════════
 
 void ClassicAppOverridesDialog::AddOverride() {
-    wchar_t buf[256] = {};
-    GetWindowTextW(comboApp_, buf, 256);
-    std::wstring app = ToLowerAscii(buf);
+    std::wstring app = ToLowerAscii(AppNameFromInput(GetControlText(comboApp_)));
     if (app.empty()) return;
 
     int methodSel = ComboBox_GetCurSel(comboMethod_);

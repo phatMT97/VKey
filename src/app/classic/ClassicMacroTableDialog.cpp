@@ -7,7 +7,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
-#include "app/helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
 #include "core/Strings.h"
 
 #include <windowsx.h>
@@ -323,15 +323,7 @@ void ClassicMacroTableDialog::ImportFromFile() {
     const ImportMode mode = AskImportMode(hwnd_);
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể mở file.", L"Lỗi", MB_ICONERROR);
-        return;
-    }
-
-    if (mode == ImportMode::Replace) macros_.clear();
-
-    ImportMacros(file, macros_);
+    if (!ImportListFile(hwnd_, path, mode, macros_, ImportMacros)) return;
 
     PopulateList();
     SaveData();

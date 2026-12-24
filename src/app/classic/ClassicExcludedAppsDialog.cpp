@@ -6,7 +6,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
-#include "app/helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
 #include "app/helpers/ExcludedAppsStore.h"
 #include "core/PathUtil.h"
 #include "core/Strings.h"
@@ -134,7 +134,7 @@ void ClassicExcludedAppsDialog::CreateControls() {
     int modeW = Dpi(56);
     int comboW = cw - modeW - Dpi(60 + 80) - gap * 3;
     comboRunning_ = CreateWindowExW(0, L"COMBOBOX", L"",
-        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP,
         x, y, comboW, Dpi(200), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_RUNNING), hInstance_, nullptr);
 
     // Populate running apps
@@ -194,11 +194,10 @@ void ClassicExcludedAppsDialog::PopulateList() {
 // ════════════════════════════════════════════════════════════
 
 void ClassicExcludedAppsDialog::AddApp(const std::wstring& name, int mode) {
-    if (name.empty()) return;
-
     // #209: normalize a pasted/typed full path to its exe basename (see
     // ClassicTsfAppsDialog) so native apps can be added by pasting their path.
-    std::wstring lower = ToLowerAscii(PathBasename(name));
+    std::wstring lower = ToLowerAscii(AppNameFromInput(name));
+    if (lower.empty()) return;
 
     // Block VKey itself.
     if (IsVKeyOwnExe(lower)) {
@@ -249,17 +248,7 @@ void ClassicExcludedAppsDialog::ImportFromFile() {
     const ImportMode mode = AskImportMode(hwnd_);
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể mở file.", L"Lỗi", MB_ICONERROR);
-        return;
-    }
-
-    if (mode == ImportMode::Replace) appList_.clear();
-
-    ParseConfigLines(file, [&](const std::string& line) {
-        MergeTaggedAppLine(appList_, line);
-    });
+    if (!ImportListFile(hwnd_, path, mode, appList_, ImportTaggedApps)) return;
 
     std::sort(appList_.begin(), appList_.end(),
               [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -336,10 +325,8 @@ LRESULT CALLBACK ClassicExcludedAppsDialog::WndProc(HWND hwnd, UINT msg, WPARAM 
 
             switch (id) {
                 case IDC_BTN_ADD: {
-                    wchar_t buf[256] = {};
-                    GetWindowTextW(self->comboRunning_, buf, 256);
                     int mode = (ComboBox_GetCurSel(self->comboMode_) == kModeV) ? kModeV : kModeE;
-                    self->AddApp(buf, mode);
+                    self->AddApp(GetControlText(self->comboRunning_), mode);
                     SetWindowTextW(self->comboRunning_, L"");
                     SetFocus(self->comboRunning_);
                     return 0;

@@ -9,11 +9,13 @@
 #ifdef _WIN32
 #include "core/ipc/SharedConstants.h"
 #endif
+#include <algorithm>
 #include <cwctype>
 #include <istream>
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #ifndef _WIN32
 // Stub for non-Windows builds (Linux tests)
@@ -129,6 +131,13 @@ inline void ParseConfigLines(std::istream& input, Handler handler) {
         if (line.empty() || line[0] == ';' || line[0] == '#') continue;
         handler(line);
     }
+}
+
+/// No name or key the user can type holds a control character, but a line of another
+/// kind of file often does (tabs, the NULs of UTF-16 without a BOM).
+[[nodiscard]] inline bool HasControlChar(std::string_view utf8) noexcept {
+    return std::any_of(utf8.begin(), utf8.end(),
+                       [](char ch) { return static_cast<unsigned char>(ch) < 0x20; });
 }
 
 #ifdef _WIN32

@@ -25,4 +25,15 @@ namespace NextKey {
     return (slash == std::wstring::npos) ? path : path.substr(slash + 1);
 }
 
+/// The app's file name in text a user typed or pasted: a name, or a path that may be
+/// quoted (Explorer's "Copy as path") and followed by arguments (a shortcut's target).
+[[nodiscard]] inline std::wstring AppNameFromInput(const std::wstring& input) {
+    const auto start = input.find_first_not_of(L" \t\r\n\"");
+    if (start == std::wstring::npos) return {};
+    // A file name cannot contain a quote, so the next one ends the path.
+    std::wstring path = input.substr(start, input.find(L'"', start) - start);
+    path.erase(path.find_last_not_of(L" \t\r\n") + 1);
+    return PathBasename(path);
+}
+
 }  // namespace NextKey

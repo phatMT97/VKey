@@ -975,5 +975,31 @@ startup_delay = -5
     EXPECT_EQ(config->startupDelay, 0);
 }
 
+TEST_F(ConfigDurabilityTest, KeyMapImportRejectsFilesWithoutKeys) {
+    const std::pair<const char*, const char*> files[] = {
+        {"empty", ""},
+        {"comment", "# keymap\n"},
+        {"other", "title = \"not a keymap\"\n[input]\nmethod = \"telex\"\n"},
+        {"broken", "s = \n"},
+    };
+    for (const auto& [name, content] : files) {
+        const std::wstring path = (dir_ / name).wstring();
+        Write(path, content);
+        TypingConfig config;
+        config.customKeyMap['s'] = TypingAction::ToneAcute;
+        EXPECT_FALSE(ConfigManager::ImportCustomKeyMap(path, config)) << name;
+        EXPECT_EQ(config.customKeyMap['s'], TypingAction::ToneAcute) << name;
+    }
+
+    TypingConfig exported;
+    exported.customKeyMap['q'] = TypingAction::ToneAcute;
+    const std::wstring path = (dir_ / "real").wstring();
+    ASSERT_TRUE(ConfigManager::ExportCustomKeyMap(path, exported));
+    TypingConfig config;
+    config.customKeyMap['s'] = TypingAction::ToneAcute;
+    EXPECT_TRUE(ConfigManager::ImportCustomKeyMap(path, config));
+    EXPECT_EQ(config.customKeyMap, exported.customKeyMap);
+}
+
 }  // namespace
 }  // namespace NextKey

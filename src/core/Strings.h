@@ -115,6 +115,7 @@ enum class StringId : uint16_t {
     IMPORT_MODE_REPLACE,
     IMPORT_MODE_CANCEL,
     IMPORT_FILE_OPEN_FAILED,
+    IMPORT_NOTHING_VALID,
     EXPORT_FILE_WRITE_FAILED,
 
     // Hotkeys dialog

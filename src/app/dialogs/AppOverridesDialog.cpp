@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "AppOverridesDialog.h"
+#include "core/PathUtil.h"
 #include "helpers/AppHelpers.h"
 #include "sciter-x-dom.hpp"
 
@@ -111,7 +112,8 @@ void AppOverridesDialog::populateList() {
 }
 
 void AppOverridesDialog::addEntry(const std::wstring& name, int8_t encoding, int8_t inputMethod, int8_t sendMethod) {
-    std::wstring lower = ToLowerAscii(name);
+    std::wstring lower = ToLowerAscii(AppNameFromInput(name));
+    if (lower.empty()) return;
     AppOverrideEntry entry;
     entry.encodingOverride = encoding;
     entry.inputMethod = inputMethod;

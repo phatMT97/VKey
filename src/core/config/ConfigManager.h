@@ -164,7 +164,8 @@ public:
     static bool SaveAppOverrides(const std::wstring& path,
                                                 const std::unordered_map<std::wstring, AppOverrideEntry>& entries);
 
-    /// Import custom keymap from a standalone .keymap (TOML) file
+    /// Import custom keymap from a standalone .keymap (TOML) file. False, with `config`
+    /// unchanged, when the file cannot be read or assigns no key.
     [[nodiscard]] static bool ImportCustomKeyMap(const std::wstring& path, TypingConfig& config);
 
     /// Export custom keymap to a standalone .keymap (TOML) file

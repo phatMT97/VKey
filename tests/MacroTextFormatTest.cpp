@@ -43,6 +43,11 @@ TEST(MacroTextFormat, SkipsMalformedEntries) {
     EXPECT_TRUE(Parse(":x\nkey\nkey:\n").empty());
 }
 
+TEST(MacroTextFormat, TabSeparatedLineIsNotAnEntry) {
+    EXPECT_EQ(Parse("kg\tKính gửi:\nweb\thttps://a.vn\nok:one\ttwo\n"),
+              (Macros{{"ok", "one\ttwo"}}));
+}
+
 TEST(MacroTextFormat, LimitCountsCharactersNotBytes) {
     const std::wstring key(32, L'ế');
     EXPECT_TRUE(ConfigManager::IsMacroWithinLimits(key, std::wstring(20480, L'ệ')));

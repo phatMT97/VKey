@@ -5,6 +5,7 @@
 #include "ClassicModal.h"
 #include "core/config/ConfigManager.h"
 #include "app/helpers/AppHelpers.h"
+#include "app/helpers/ImportModePrompt.h"
 #include "core/Strings.h"
 
 #include <windowsx.h>
@@ -376,11 +377,13 @@ void ClassicUserDefinedDialog::ImportFromFile() {
     if (path.empty()) return;
 
     TypingConfig imported;
-    if (ConfigManager::ImportCustomKeyMap(path, imported)) {
-        keyMap_ = imported.customKeyMap;
-        SaveData();
-        PopulateList();
+    if (!ConfigManager::ImportCustomKeyMap(path, imported)) {
+        ShowNothingImported(hwnd_);
+        return;
     }
+    keyMap_ = imported.customKeyMap;
+    SaveData();
+    PopulateList();
 }
 
 void ClassicUserDefinedDialog::ExportToFile() {

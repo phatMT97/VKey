@@ -5,7 +5,8 @@
 #include "DialogUtils.h"
 #include "core/config/ConfigManager.h"
 #include "helpers/AppHelpers.h"
-#include "helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
+#include "helpers/ExcludedAppsStore.h"
 #include "core/Strings.h"
 #include "core/WinStrings.h"
 #include "core/PathUtil.h"
@@ -128,7 +129,8 @@ void TsfAppsDialog::addApp(const std::wstring& name) {
     // Match key is the exe basename (the classifier compares cls->exeName). A
     // browsed/typed full path ("C:\\Windows\\System32\\Taskmgr.exe") must be
     // reduced to its basename or it would never match. No-op for a plain name.
-    std::wstring lower = ToLowerAscii(PathBasename(name));
+    std::wstring lower = ToLowerAscii(AppNameFromInput(name));
+    if (lower.empty()) return;
 
     // Never add VKey to its own TSF list — covers every path (manual, browse,
     // window-picker, import). The picker also shows a message; skip silently here
@@ -167,20 +169,7 @@ void TsfAppsDialog::importApps() {
     const ImportMode mode = AskImportMode(get_hwnd());
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream infile(path);
-    if (!infile.is_open()) return;
-
-    if (mode == ImportMode::Replace) {
-        appList_.clear();
-    }
-
-    ParseConfigLines(infile, [&](const std::string& line) {
-        std::wstring wName = ToLowerAscii(Utf8ToWide(line));
-        if (wName.empty()) return;
-        if (std::find(appList_.begin(), appList_.end(), wName) == appList_.end()) {
-            appList_.push_back(wName);
-        }
-    });
+    if (!ImportListFile(get_hwnd(), path, mode, appList_, ImportAppNames)) return;
 
     populateList();
     persistAndSignal();

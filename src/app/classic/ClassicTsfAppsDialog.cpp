@@ -6,7 +6,8 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
-#include "app/helpers/ImportModePrompt.h"
+#include "app/helpers/ExcludedAppsStore.h"
+#include "app/helpers/ListImport.h"
 #include "core/PathUtil.h"
 #include "core/Strings.h"
 
@@ -124,7 +125,7 @@ void ClassicTsfAppsDialog::CreateControls() {
     // Row: combo running apps + add from list + pick window
     int comboW = cw - Dpi(60 + 80) - gap * 2;
     comboRunning_ = CreateWindowExW(0, L"COMBOBOX", L"",
-        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP,
         x, y, comboW, Dpi(200), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_RUNNING), hInstance_, nullptr);
 
     // Populate running apps
@@ -174,12 +175,11 @@ void ClassicTsfAppsDialog::PopulateList() {
 // ════════════════════════════════════════════════════════════
 
 void ClassicTsfAppsDialog::AddApp(const std::wstring& name) {
-    if (name.empty()) return;
-
     // #209: normalize a pasted/typed full path to its exe basename (the classifier
     // compares the basename) so native apps — Taskmgr.exe, Windows Search, etc. —
     // can be added by pasting their path into the editable box. No-op for a plain name.
-    std::wstring lower = ToLowerAscii(PathBasename(name));
+    std::wstring lower = ToLowerAscii(AppNameFromInput(name));
+    if (lower.empty()) return;
 
     // Block VKey itself — adding the host process to its own TSF whitelist is meaningless
     if (lower == L"vkey.exe" || lower == L"vkeylite.exe" || lower == L"vkeyclassic.exe") {
@@ -217,21 +217,7 @@ void ClassicTsfAppsDialog::ImportFromFile() {
     const ImportMode mode = AskImportMode(hwnd_);
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể mở file.", L"Lỗi", MB_ICONERROR);
-        return;
-    }
-
-    if (mode == ImportMode::Replace) appList_.clear();
-
-    ParseConfigLines(file, [&](const std::string& line) {
-        std::wstring lower = ToLowerAscii(Utf8ToWide(line));
-        if (lower.empty()) return;
-        bool dup = false;
-        for (auto& e : appList_) { if (e == lower) { dup = true; break; } }
-        if (!dup) appList_.push_back(lower);
-    });
+    if (!ImportListFile(hwnd_, path, mode, appList_, ImportAppNames)) return;
 
     std::sort(appList_.begin(), appList_.end());
     PopulateList();
@@ -313,9 +299,7 @@ LRESULT CALLBACK ClassicTsfAppsDialog::WndProc(HWND hwnd, UINT msg, WPARAM wPara
 
             switch (id) {
                 case IDC_BTN_ADD: {
-                    wchar_t buf[256] = {};
-                    GetWindowTextW(self->comboRunning_, buf, 256);
-                    self->AddApp(buf);
+                    self->AddApp(GetControlText(self->comboRunning_));
                     SetWindowTextW(self->comboRunning_, L"");
                     SetFocus(self->comboRunning_);
                     return 0;

@@ -5,7 +5,7 @@
 #include "DialogUtils.h"
 #include "core/config/ConfigManager.h"
 #include "helpers/AppHelpers.h"
-#include "helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
 #include "helpers/ExcludedAppsStore.h"
 #include "core/PathUtil.h"
 #include "core/Strings.h"
@@ -145,7 +145,8 @@ void ExcludedAppsDialog::addApp(const std::wstring& name, int mode) {
     // typed or browsed full path ("C:\\Windows\\System32\\Taskmgr.exe") would never
     // match — strip the directory so path entry and the Browse button both resolve
     // to the basename. No-op for plain names (#209: add native apps by path).
-    std::wstring lower = ToLowerAscii(PathBasename(name));
+    std::wstring lower = ToLowerAscii(AppNameFromInput(name));
+    if (lower.empty()) return;
 
     // Never add VKey to its own list — covers every path (manual, browse, picker,
     // import); the window-picker also shows a message. Skip silently here.
@@ -200,16 +201,7 @@ void ExcludedAppsDialog::importApps() {
     const ImportMode mode = AskImportMode(get_hwnd());
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream infile(path);
-    if (!infile.is_open()) return;
-
-    if (mode == ImportMode::Replace) {
-        appList_.clear();
-    }
-
-    ParseConfigLines(infile, [&](const std::string& line) {
-        MergeTaggedAppLine(appList_, line);
-    });
+    if (!ImportListFile(get_hwnd(), path, mode, appList_, ImportTaggedApps)) return;
 
     std::sort(appList_.begin(), appList_.end(),
               [](const auto& a, const auto& b) { return a.first < b.first; });

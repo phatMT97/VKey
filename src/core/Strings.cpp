@@ -100,6 +100,7 @@ static const wchar_t* const kVietnamese[] = {
     L"Thay thế",                                     // IMPORT_MODE_REPLACE
     L"Hủy",                                          // IMPORT_MODE_CANCEL
     L"Không thể mở file để nạp dữ liệu.",                // IMPORT_FILE_OPEN_FAILED
+    L"Không đọc được mục hợp lệ nào trong file.\nDữ liệu hiện tại được giữ nguyên.", // IMPORT_NOTHING_VALID
     L"Không thể ghi file để xuất dữ liệu.",              // EXPORT_FILE_WRITE_FAILED
     L"VKey - Phím tắt",                              // HOTKEYS_WINDOW_TITLE
     L" (giữ-thả)",                                   // HOTKEY_MODIFIER_TAP
@@ -264,6 +265,7 @@ static const wchar_t* const kEnglish[] = {
     L"Replace",                                      // IMPORT_MODE_REPLACE
     L"Cancel",                                       // IMPORT_MODE_CANCEL
     L"Could not open file for import.",              // IMPORT_FILE_OPEN_FAILED
+    L"No valid entry was found in the file.\nYour current data was kept.", // IMPORT_NOTHING_VALID
     L"Could not write file for export.",             // EXPORT_FILE_WRITE_FAILED
     L"VKey - Hotkeys",                               // HOTKEYS_WINDOW_TITLE
     L" (tap)",                                       // HOTKEY_MODIFIER_TAP

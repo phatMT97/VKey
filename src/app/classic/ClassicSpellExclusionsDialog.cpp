@@ -6,7 +6,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/CrashLog.h"
 #include "app/helpers/AppHelpers.h"
-#include "app/helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
 #include "core/Strings.h"
 
 #include <windowsx.h>
@@ -210,36 +210,35 @@ void ClassicSpellExclusionsDialog::ImportFromFile() {
     const ImportMode mode = AskImportMode(hwnd_);
     if (mode == ImportMode::Cancel) return;
 
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        MessageBoxW(hwnd_, L"Không thể mở file.", L"Lỗi", MB_ICONERROR);
-        return;
-    }
-
-    if (mode == ImportMode::Replace) entries_.clear();
-
     int added = 0;
-    ParseConfigLines(file, [&](const std::string& line) {
-        std::wstring wline = Utf8ToWide(line);
+    const auto parse = [&](std::istream& input, std::vector<std::wstring>& entries) {
+        size_t count = 0;
+        ParseConfigLines(input, [&](const std::string& line) {
+            if (HasControlChar(line)) return;
+            std::wstring wline = Utf8ToWide(line);
 
-        // Trim + min-length validate (entries < 2 chars are noise).
-        size_t s = 0, e = wline.size();
-        while (s < e && wline[s] == L' ') ++s;
-        while (e > s && wline[e - 1] == L' ') --e;
-        if (e - s < 2) return;
+            // Trim + min-length validate (entries < 2 chars are noise).
+            size_t s = 0, e = wline.size();
+            while (s < e && wline[s] == L' ') ++s;
+            while (e > s && wline[e - 1] == L' ') --e;
+            if (e - s < 2) return;
+            ++count;
 
-        std::wstring entry = wline.substr(s, e - s);
-        for (auto& ch : entry) ch = towlower(ch);
+            std::wstring entry = wline.substr(s, e - s);
+            for (auto& ch : entry) ch = towlower(ch);
 
-        bool exists = false;
-        for (const auto& existing : entries_) {
-            if (existing == entry) { exists = true; break; }
-        }
-        if (!exists) {
-            entries_.push_back(entry);
-            added++;
-        }
-    });
+            bool exists = false;
+            for (const auto& existing : entries) {
+                if (existing == entry) { exists = true; break; }
+            }
+            if (!exists) {
+                entries.push_back(entry);
+                added++;
+            }
+        });
+        return count;
+    };
+    if (!ImportListFile(hwnd_, path, mode, entries_, parse)) return;
 
     std::sort(entries_.begin(), entries_.end());
     PopulateList();

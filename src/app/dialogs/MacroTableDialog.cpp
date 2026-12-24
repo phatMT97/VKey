@@ -8,7 +8,7 @@
 #include "core/WinStrings.h"
 #include "helpers/AppHelpers.h"
 #include "app/helpers/MacroTextFormat.h"
-#include "helpers/ImportModePrompt.h"
+#include "app/helpers/ListImport.h"
 #include "sciter-x-dom.hpp"
 #include <algorithm>
 #include <vector>
@@ -209,15 +209,7 @@ void MacroTableDialog::importMacros() {
     const ImportMode mode = AskImportMode(get_hwnd());
     if (mode == ImportMode::Cancel) return;
 
-    // Read UTF-8 file
-    std::ifstream infile(path);
-    if (!infile.is_open()) return;
-
-    if (mode == ImportMode::Replace) {
-        macros_.clear();
-    }
-
-    ImportMacros(infile, macros_);
+    if (!ImportListFile(get_hwnd(), path, mode, macros_, ImportMacros)) return;
 
     populateList();
     persistAndSignal();

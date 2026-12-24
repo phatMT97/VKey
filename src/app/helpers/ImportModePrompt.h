@@ -1,4 +1,4 @@
-// VKey - "append or replace?" prompt shared by every list import
+// VKey - Messages shared by every import: "append or replace?" and "nothing was read"
 // SPDX-License-Identifier: GPL-3.0-only
 
 #pragma once
@@ -44,6 +44,10 @@ enum class ImportMode { Cancel, Append, Replace };
     if (button == kAppendButtonId) return ImportMode::Append;
     if (button == kReplaceButtonId) return ImportMode::Replace;
     return ImportMode::Cancel;
+}
+
+inline void ShowNothingImported(HWND owner) noexcept {
+    MessageBoxW(owner, S(StringId::IMPORT_NOTHING_VALID), L"VKey", MB_OK | MB_ICONWARNING);
 }
 
 }  // namespace NextKey

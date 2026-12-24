@@ -4,6 +4,8 @@
 #include "SpellExclusionsDialog.h"
 #include "helpers/AppHelpers.h"
 #include "helpers/ImportModePrompt.h"
+#include "helpers/TextFileIO.h"
+#include "core/TextFileCodec.h"
 #include "core/config/ConfigManager.h"
 #include "core/config/LexiconTransaction.h"
 #include "core/config/LexiconValidation.h"
@@ -275,15 +277,12 @@ void SpellExclusionsDialog::importEntries(int targetList) {
     );
     if (path.empty()) return;
 
-    std::ifstream file(path, std::ios::binary);
-    if (!file.is_open()) {
+    const auto bytes = ReadFileBytes(path);
+    if (!bytes) {
         MessageBoxW(get_hwnd(), S(StringId::LEXICON_FILE_OPEN_FAILED), S(StringId::LEXICON_FILE_OPEN_TITLE), MB_OK | MB_ICONERROR);
         return;
     }
-
-    std::string content((std::istreambuf_iterator<char>(file)),
-                         std::istreambuf_iterator<char>());
-    file.close();
+    const std::string content = TextFileCodec::ToUtf8(*bytes);
 
     const ImportMode mode = AskImportMode(get_hwnd());
     if (mode == ImportMode::Cancel) return;
@@ -295,6 +294,10 @@ void SpellExclusionsDialog::importEntries(int targetList) {
             MessageBoxW(get_hwnd(), res.validation.errorMessage.c_str(), S(StringId::LEXICON_INVALID_DATA_TITLE), MB_OK | MB_ICONERROR);
             return;
         }
+        if (res.addedCount + res.duplicateCount == 0) {
+            ShowNothingImported(get_hwnd());
+            return;
+        }
         userDictWords_ = std::move(res.entries);
         (void)saveAndApply(false);
         call_function("showSuccessToast", sciter::value(S(StringId::LEXICON_DICT_IMPORTED)));
@@ -302,6 +305,10 @@ void SpellExclusionsDialog::importEntries(int targetList) {
         auto res = LexiconValidator::ParseAndValidateSpellExclusionsText(content, append ? &spellExclusions_ : nullptr, append);
         if (!res.validation.Succeeded()) {
             MessageBoxW(get_hwnd(), res.validation.errorMessage.c_str(), S(StringId::LEXICON_INVALID_DATA_TITLE), MB_OK | MB_ICONERROR);
+            return;
+        }
+        if (res.addedCount + res.duplicateCount == 0) {
+            ShowNothingImported(get_hwnd());
             return;
         }
         spellExclusions_ = std::move(res.entries);

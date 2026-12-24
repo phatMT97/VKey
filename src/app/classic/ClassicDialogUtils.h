@@ -54,6 +54,14 @@ inline std::wstring ToLowerAscii(const std::wstring& s) {
     return result;
 }
 
+/// Whole text of a control. A pasted path can be longer than any fixed buffer.
+[[nodiscard]] inline std::wstring GetControlText(HWND hwnd) {
+    std::wstring text(static_cast<size_t>(GetWindowTextLengthW(hwnd)) + 1, L'\0');
+    text.resize(static_cast<size_t>(
+        GetWindowTextW(hwnd, text.data(), static_cast<int>(text.size()))));
+    return text;
+}
+
 // ═══════════════════════════════════════════════════════════
 // Process enumeration
 // ═══════════════════════════════════════════════════════════

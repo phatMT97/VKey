@@ -1048,6 +1048,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/QuickConvertLogicTest.cpp
     tests/RtfConverterTest.cpp
     tests/TextFileCodecTest.cpp
+    tests/ListImportTest.cpp
     tests/UpdateSecurityTest.cpp
     tests/UpdateOutcomeTest.cpp
     tests/AdvancedEngineDownloadPolicyTest.cpp

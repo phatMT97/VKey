@@ -6,6 +6,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/WinStrings.h"
 #include "helpers/AppHelpers.h"
+#include "helpers/ImportModePrompt.h"
 #include "sciter-x-dom.hpp"
 
 namespace NextKey {
@@ -158,11 +159,13 @@ void UserDefinedDialog::importKeyMap() {
     if (path.empty()) return;
 
     TypingConfig imported;
-    if (ConfigManager::ImportCustomKeyMap(path, imported)) {
-        keyMap_ = imported.customKeyMap;
-        populateList();
-        persistAndSignal();
+    if (!ConfigManager::ImportCustomKeyMap(path, imported)) {
+        ShowNothingImported(get_hwnd());
+        return;
     }
+    keyMap_ = imported.customKeyMap;
+    populateList();
+    persistAndSignal();
 }
 
 void UserDefinedDialog::exportKeyMap() {
