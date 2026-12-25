@@ -818,11 +818,11 @@ static void ApplyConfigChange(const TypingConfig& config) {
 /// engine into hosts that are already running (VKey itself picks it up live).
 static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
     auto config = ConfigManager::LoadOrDefault();
+#if defined(VKEY_USE_RUST_ENGINE)
     SpellCheckLevel oldLevel = config.GetSpellCheckLevel();
     const bool enteringAdvanced =
         newLevel == SpellCheckLevel::Advanced && oldLevel != SpellCheckLevel::Advanced;
 
-#if defined(VKEY_USE_RUST_ENGINE)
     if (enteringAdvanced) {
         const HWND parent = g_trayIcon.GetMessageWindow();
         const AdvancedEngineStatus status = AdvancedEngineInstaller::EnsureInstalledWithUi(parent);
@@ -837,7 +837,7 @@ static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
             return;
         }
     }
-#endif
+
     if (enteringAdvanced ||
         (oldLevel == SpellCheckLevel::Advanced && newLevel != SpellCheckLevel::Advanced)) {
         int result = MessageBoxW(g_trayIcon.GetMessageWindow(),
@@ -861,6 +861,7 @@ static void ApplySpellCheckLevel(SpellCheckLevel newLevel) {
             return;
         }
     }
+#endif
 
     config.SetSpellCheckLevel(newLevel);
     ApplyConfigChange(config);

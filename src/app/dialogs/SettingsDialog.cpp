@@ -952,12 +952,12 @@ void SettingsDialog::handleDropdownChange(const std::wstring& id, int value) {
         config_.codeTable = static_cast<CodeTable>(value);
     }
     else if (id == L"spell-check-level") {
-        SpellCheckLevel oldLevel = config_.GetSpellCheckLevel();
         SpellCheckLevel newLevel = static_cast<SpellCheckLevel>(value);
+#if defined(VKEY_USE_RUST_ENGINE)
+        SpellCheckLevel oldLevel = config_.GetSpellCheckLevel();
         const bool enteringAdvanced =
             newLevel == SpellCheckLevel::Advanced && oldLevel != SpellCheckLevel::Advanced;
 
-#if defined(VKEY_USE_RUST_ENGINE)
         if (enteringAdvanced) {
             const AdvancedEngineStatus status = AdvancedEngineInstaller::EnsureInstalledWithUi(get_hwnd());
             if (status != AdvancedEngineStatus::Ready) {
@@ -982,6 +982,7 @@ void SettingsDialog::handleDropdownChange(const std::wstring& id, int value) {
 
         config_.SetSpellCheckLevel(newLevel);
 
+#if defined(VKEY_USE_RUST_ENGINE)
         if (enteringAdvanced ||
             (oldLevel == SpellCheckLevel::Advanced && newLevel != SpellCheckLevel::Advanced)) {
             int result = MessageBoxW(get_hwnd(),
@@ -1016,6 +1017,7 @@ void SettingsDialog::handleDropdownChange(const std::wstring& id, int value) {
                 return;
             }
         }
+#endif
     }
     else if (id == L"startup-mode") {
         systemConfig_.startupMode = static_cast<uint8_t>(value);

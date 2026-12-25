@@ -1045,6 +1045,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/TelexDictionaryTest.cpp
     tests/EngineFactoryTest.cpp
     tests/EngineSignatureTest.cpp
+    tests/StringsTest.cpp
     tests/TrayStatusTextTest.cpp
     tests/SharedStateTest.cpp
     tests/HookContextAnchorTest.cpp

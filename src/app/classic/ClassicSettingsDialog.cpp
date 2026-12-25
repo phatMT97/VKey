@@ -961,19 +961,19 @@ void ClassicSettingsDialog::OnCommand(WPARAM wParam, LPARAM lParam) {
 
         case IDC_COMBO_SPELL_CHECK:
             if (code == CBN_SELCHANGE) {
-                SpellCheckLevel oldLevel = config_.GetSpellCheckLevel();
                 int sel = ComboBox_GetCurSel(comboSpellCheckLevel_);
 #if defined(VKEY_USE_RUST_ENGINE)
+                SpellCheckLevel oldLevel = config_.GetSpellCheckLevel();
                 constexpr int kMaxSpellCheckLevel = static_cast<int>(SpellCheckLevel::Advanced);
 #else
                 constexpr int kMaxSpellCheckLevel = static_cast<int>(SpellCheckLevel::Standard);
 #endif
                 if (sel >= 0 && sel <= kMaxSpellCheckLevel) {
                     SpellCheckLevel newLevel = static_cast<SpellCheckLevel>(sel);
+#if defined(VKEY_USE_RUST_ENGINE)
                     const bool enteringAdvanced = newLevel == SpellCheckLevel::Advanced &&
                                                   oldLevel != SpellCheckLevel::Advanced;
 
-#if defined(VKEY_USE_RUST_ENGINE)
                     if (enteringAdvanced) {
                         const AdvancedEngineStatus status = AdvancedEngineInstaller::EnsureInstalledWithUi(hwnd_);
                         if (status != AdvancedEngineStatus::Ready) {
@@ -996,6 +996,7 @@ void ClassicSettingsDialog::OnCommand(WPARAM wParam, LPARAM lParam) {
 
                     config_.SetSpellCheckLevel(newLevel);
 
+#if defined(VKEY_USE_RUST_ENGINE)
                     if (enteringAdvanced ||
                         (oldLevel == SpellCheckLevel::Advanced && newLevel != SpellCheckLevel::Advanced)) {
                         int result = MessageBoxW(hwnd_,
@@ -1027,6 +1028,7 @@ void ClassicSettingsDialog::OnCommand(WPARAM wParam, LPARAM lParam) {
                             return;
                         }
                     }
+#endif
                 }
                 SaveSettings();
                 UpdateSpellCheckChildren();
