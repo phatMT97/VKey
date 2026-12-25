@@ -95,8 +95,8 @@ public:
     /// Caller-driven cadence — e.g. HookEngine::OnTickPoll polls this.
     static void MaybeFlush() noexcept;
 
-    /// Final flush + counter reset. Idempotent (safe to call multiple times).
-    /// Wired into HookEngine::Stop().
+    /// Final flush iff anything was counted + counter reset. Idempotent (safe
+    /// to call multiple times). Wired into HookEngine::Stop().
     static void Stop() noexcept;
 };
 

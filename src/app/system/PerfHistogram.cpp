@@ -62,12 +62,16 @@ constexpr auto kFlushInterval = std::chrono::seconds(60);
 // only needs a single-pass aggregate and tolerates the rare in-flight
 // update being deferred to the next snapshot. See Phase 1 design §
 // "Record path" (counter-only, no consistency requirement across cells).
-void SnapshotCounts(std::uint64_t out[kStageCount][kBucketCount]) noexcept {
+// Returns the number of samples in it.
+std::uint64_t SnapshotCounts(std::uint64_t out[kStageCount][kBucketCount]) noexcept {
+    std::uint64_t total = 0;
     for (std::size_t s = 0; s < kStageCount; ++s) {
         for (std::size_t b = 0; b < kBucketCount; ++b) {
             out[s][b] = g_counts[s][b].load(std::memory_order_relaxed);
+            total += out[s][b];
         }
     }
+    return total;
 }
 
 // Encode the bucket's upper bound for the TSV `bucket_us` column. The open
@@ -201,8 +205,10 @@ void Histogram::MaybeFlush() noexcept {
 }
 
 void Histogram::Stop() noexcept {
-    // Final dump (idempotent — second call sees zero counters after Reset).
-    (void)Flush();
+    // Every exit comes through here, also when the histogram was never on. Asks
+    // for samples, not Enabled(): switching it off must not lose the last ones.
+    std::uint64_t counts[kStageCount][kBucketCount];
+    if (SnapshotCounts(counts) != 0) (void)Flush();
     Reset();
     SetEnabled(false);
 }

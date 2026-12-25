@@ -308,6 +308,21 @@ TEST_F(PerfHistogramTest, StopFlushesFinalSnapshot) {
     Histogram::Stop();
 }
 
+// Off by default, yet every exit of VKey used to leave a log of zeros behind.
+TEST_F(PerfHistogramTest, StopWritesNothingWhenNothingWasCounted) {
+    Histogram::Stop();
+    EXPECT_FALSE(fs::exists(logPath_));
+}
+
+// Measure, switch it off, close VKey: the samples since the last flush count too.
+TEST_F(PerfHistogramTest, StopKeepsSamplesTakenBeforeItWasSwitchedOff) {
+    Histogram::SetEnabled(true);
+    { Scope scope(Stage::Replace); }
+    Histogram::SetEnabled(false);
+    Histogram::Stop();
+    EXPECT_TRUE(fs::exists(logPath_));
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Reset() zeroes all counters.
 // ──────────────────────────────────────────────────────────────────────────
