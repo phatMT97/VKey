@@ -58,7 +58,8 @@ Engine mới, kiến trúc mới, C++20, hiệu năng cao, giao diện Glassmorp
 ### Chính sách bảo mật
 * **Không ghi phím:** VKey không thu thập, lưu trữ, hay gửi phím bạn gõ đi đâu.
 * **Không thu thập dữ liệu:** Không có dữ liệu cá nhân nào được gửi lên server.
-* **Hoạt động offline:** Phần mềm hoạt động hoàn toàn cục bộ trên máy bạn.
+* **Hoạt động offline:** Toàn bộ việc gõ được xử lý trên máy bạn, không cần mạng.
+* **Kết nối mạng:** VKey chỉ kết nối tới GitHub: kiểm tra phiên bản mới sau khi khởi động (tắt được trong Cài đặt) và tải những gì bạn đồng ý tải. Các kết nối này không kèm phím gõ hay dữ liệu cá nhân, và GitHub xử lý chúng theo [chính sách quyền riêng tư của GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 * **Mã nguồn mở:** Bạn có thể tự kiểm chứng bằng cách đọc mã nguồn.
 * **Minh bạch về Engine Kiểm tra Chính tả Nâng cao:** Từ phiên bản v4.3, VKey tích hợp thêm một thư viện nguồn đóng tùy chọn viết bằng Rust phục vụ riêng cho chức năng tự sửa lỗi chính tả nâng cao. Tính năng này mặc định được tắt và người dùng có toàn quyền kiểm soát hoặc xóa bỏ. Riêng **bản Classic phát hành chính thức là 100% mã nguồn mở (Open Source)**, được build độc lập với Rust tắt hoàn toàn và không thể nạp engine này. Maintainer có thể tạo một biến thể Classic + Rust chỉ để kiểm thử bằng manual workflow, nhưng biến thể đó không được ký và không phải sản phẩm Classic chính thức. Chi tiết lý do và tính minh bạch được giải thích tại **[ENGINE_ARCHITECTURE.md](docs/ENGINE_ARCHITECTURE.md)** và **[ENGINE_FAQ.md](docs/ENGINE_FAQ.md)**.
 
@@ -191,6 +192,20 @@ gh attestation verify VKeyClassic-x64.zip --repo PhatMT97/VKey
 
 ---
 
+## Code signing policy
+
+> **Trạng thái:** các bản phát hành từ v4.3 đến nay **chưa có chữ ký Authenticode**. SignPath Foundation đang xét phương án chỉ ký bản Classic. Chính sách dưới đây áp dụng cho các bản Classic được ký sau khi có phê duyệt.
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Phạm vi:** chỉ ba file của bản Classic là `VKeyClassic.exe`, `VKeyTSF.dll` và `VKeyWatchdog.exe`, build từ mã nguồn GPL-3.0 trong repo này, không có Sciter và không có engine Rust.
+- **Ngoài phạm vi:** bản tiêu chuẩn dùng Sciter (`VKey.exe` cùng `VKeyTSF.dll` và `VKeyWatchdog.exe` của bản đó), engine `vkey_engine.dll`, và file hỗ trợ trình duyệt của cả hai bản (`VKeyBrowserHost.exe`, `VKeyClassicBrowserHost.exe`).
+- **Committers and reviewers:** [phatMT97](https://github.com/phatMT97)
+- **Approvers:** [phatMT97](https://github.com/phatMT97)
+- **Privacy policy:** [Chính sách bảo mật](#privacy-policy)
+
+---
+
 ## Build từ mã nguồn
 
 ### Yêu cầu
@@ -267,7 +282,8 @@ New engine, new architecture, C++20, high performance, Glassmorphism UI. Engine 
 ### Privacy Policy
 * **No Keylogging:** VKey does not collect, store, or transmit your keystrokes.
 * **No Data Collection:** No personal data is sent to any server.
-* **Offline First:** The software operates entirely locally on your machine.
+* **Offline First:** All typing is processed on your machine and needs no network.
+* **Network Connections:** VKey connects only to GitHub: to check for a new version after startup (can be turned off in Settings) and to download what you agree to download. These connections carry no keystrokes or personal data, and GitHub handles them under the [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 * **Open Source:** You can verify this behavior by reviewing our source code.
 * **Transparency on Advanced Spell Check Engine:** Starting from v4.3, VKey integrates an optional closed-source Rust library for advanced spelling auto-correction features. This library is completely optional, disabled by default, and can be deleted by the user at any time. The **official Classic edition is 100% open-source**, built independently with Rust disabled, and cannot load the Rust engine. Maintainers can produce an unsigned Classic + Rust variant through the manual workflow strictly for testing; it is not an official Classic release. For more information, please read **[ENGINE_ARCHITECTURE.md](docs/ENGINE_ARCHITECTURE.md)** and **[ENGINE_FAQ.md](docs/ENGINE_FAQ.md)** (Vietnamese).
 
@@ -341,6 +357,18 @@ winget install PhatMT97.VKey.Classic
 > **v4.3.1 replaces the withdrawn v4.3.0 release (2026-10-21)** to fix incorrect update results, watchdog restarts after Quit, and engine signature downloads. If you downloaded the earlier v4.3.0 build, download the ZIP again and install manually. Disable the old watchdog before exiting; if it is already restarting VKey repeatedly, end both `VKeyWatchdog.exe` and `VKey.exe` in Task Manager.
 >
 > Windows SmartScreen or antivirus software may warn, block execution, or quarantine files. **Automatic updates from v4.3.1 use project-signed ZIP packages**, binding their contents, version and edition without requiring Authenticode. **Upgrading from v4.2 or the withdrawn v4.3.0 requires one manual installation** because the old updater still pins SignPath Foundation. Subsequent updates use the new package signature mechanism. Download `VKey-x64.zip` (Sciter) or `VKeyClassic-x64.zip` (Classic) from the official [Releases](https://github.com/phatMT97/VKey/releases) (on Windows on ARM, from v4.4.1: `VKey-arm64.zip` or `VKeyClassic-arm64.zip`), verify its attestation, exit VKey, extract to a separate folder, and run the new `VKey.exe` or `VKeyClassic.exe`. Keep the two editions in separate folders. For Classic attestation verification, replace `VKey-x64.zip` with `VKeyClassic-x64.zip` in the command above. Sigstore attestations verify provenance but do not replace Authenticode or remove SmartScreen warnings. Releases v4.0–v4.2 were Authenticode-signed. VirusTotal reports for both editions and the optional engine DLL, including detection counts and scan times, are linked in the [v4.3.1 release notes](https://github.com/phatMT97/VKey/releases/tag/v4.3.1).
+
+### Code signing policy
+
+> **Status:** releases since v4.3 are **not Authenticode-signed**. SignPath Foundation is reviewing a proposal to sign the Classic edition only. The policy below applies to Classic releases signed after that approval.
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Scope:** only the three Classic files `VKeyClassic.exe`, `VKeyTSF.dll` and `VKeyWatchdog.exe`, built from the GPL-3.0 source in this repository, without Sciter and without the Rust engine.
+- **Out of scope:** the standard Sciter edition (`VKey.exe` and its own `VKeyTSF.dll` and `VKeyWatchdog.exe`), the `vkey_engine.dll` engine, and the browser helper of either edition (`VKeyBrowserHost.exe`, `VKeyClassicBrowserHost.exe`).
+- **Committers and reviewers:** [phatMT97](https://github.com/phatMT97)
+- **Approvers:** [phatMT97](https://github.com/phatMT97)
+- **Privacy policy:** [Privacy Policy](#privacy-policy)
 
 ### Building
 
