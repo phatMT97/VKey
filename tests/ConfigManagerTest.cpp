@@ -102,6 +102,15 @@ TEST_F(ConfigDurabilityTest, DamagedConfigIsMovedAsideNotOverwritten) {
     EXPECT_EQ(loaded->inputMethod, InputMethod::VNI);
 }
 
+// Only a save may move the file: reading runs on every window switch.
+TEST_F(ConfigDurabilityTest, ReadingTheWireGenerationLeavesADamagedConfigInPlace) {
+    const std::string damaged = "[internal\nwire_generation = 7\n";
+    Write(path_, damaged);
+    EXPECT_EQ(ConfigManager::LoadWireGeneration(path_), 1ULL);
+    EXPECT_EQ(Read(path_), damaged);
+    EXPECT_FALSE(std::filesystem::exists(path_ + L".corrupt"));
+}
+
 TEST_F(ConfigDurabilityTest, UnreadableConfigFailsSaveInsteadOfBeingReplaced) {
     ASSERT_TRUE(std::filesystem::create_directory(path_));
     EXPECT_FALSE(ConfigManager::SaveToFile(path_, TypingConfig{}));
@@ -349,6 +358,22 @@ TEST_F(ConfigManagerTest, GetConfigPath_NotEmpty) {
     EXPECT_FALSE(path.empty());
     EXPECT_TRUE(path.find(L"config.toml") != std::wstring::npos);
 }
+
+#ifdef _WIN32
+// Checking the folder creates and deletes a file, so a folder found writable is
+// not checked again. A directory with the name of that file makes any further
+// check fail, which used to send the caller to %APPDATA%.
+TEST_F(ConfigManagerTest, GetConfigPath_ChecksAWritableFolderOnce) {
+    const std::filesystem::path first = ConfigManager::GetConfigPath();
+    const auto probe = first.parent_path() /
+        (L"__vkey_test_write__" + std::to_wstring(GetCurrentProcessId()) + L"_" +
+         std::to_wstring(GetCurrentThreadId()) + L".tmp");
+    ASSERT_TRUE(std::filesystem::create_directory(probe));
+    const std::filesystem::path second = ConfigManager::GetConfigPath();
+    std::filesystem::remove(probe);
+    EXPECT_EQ(second, first);
+}
+#endif
 
 // ============================================================================
 // UIConfig Loading Tests

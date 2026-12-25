@@ -17,6 +17,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <filesystem>
 
 #ifdef _WIN32
@@ -550,6 +551,19 @@ std::wstring ConfigManager::GetAppDataDirectory() {
 
 bool ConfigManager::DirectoryWritable(const std::wstring& path) {
 #ifdef _WIN32
+    // The check creates and deletes a file, and runs on every window switch: a
+    // folder found writable is not checked again. A failure is not remembered,
+    // a scanner may have held the folder for a moment. Never destroyed, for the
+    // same reason as TomlCache().
+    struct Checked {
+        std::mutex mutex;
+        std::unordered_set<std::wstring> writable;
+    };
+    static Checked& checked = *new Checked();
+    {
+        std::lock_guard lock(checked.mutex);
+        if (checked.writable.contains(path)) return true;
+    }
     // The name is unique per caller. With a shared one, two processes probing at
     // once made the loser look read-only and use the config in %APPDATA% instead.
     std::wstring testFile = path + L"\\__vkey_test_write__" +
@@ -566,6 +580,8 @@ bool ConfigManager::DirectoryWritable(const std::wstring& path) {
     );
     if (hFile != INVALID_HANDLE_VALUE) {
         CloseHandle(hFile);
+        std::lock_guard lock(checked.mutex);
+        checked.writable.insert(path);
         return true;
     }
 #endif
@@ -1560,8 +1576,7 @@ std::string ConfigManager::FormatConfigTomlForLexicon(
 
 uint64_t ConfigManager::LoadWireGeneration(const std::wstring& path) {
     try {
-        std::string utf8Path = WideToUtf8(path);
-        auto tbl = LoadExistingToml(utf8Path);
+        auto tbl = ParseTomlCached(WideToUtf8(path));
         if (auto* internalTbl = tbl["internal"].as_table()) {
             if (auto* genVal = (*internalTbl)["wire_generation"].as_integer()) {
                 if (genVal->get() > 0) {
