@@ -737,12 +737,10 @@ private:
     // Wave 3 PR 3.2 — AppProfile struct + appProfileCache_ + LookupAppProfile/
     // StoreAppProfile moved to FocusOwner alongside Classify.
 
-    // Smart-switch capacity — runtime in-memory cap. ConfigManager's
-    // disk-load uses the more generous kMaxAppListEntries (1000); the
-    // overflow-vs-runtime-cap behavior is "clear and re-learn" — silent
-    // data loss only if a user accumulates >200 distinct apps, which
-    // hasn't happened in practice.
-    static constexpr size_t kMaxSmartSwitchEntries = 200;
+    // Smart-switch capacity — runtime in-memory cap, the same as ConfigManager's
+    // disk-load limit (kMaxAppListEntries). A new app beyond it clears the list,
+    // which is then learned again. It was 200 until a real list reached 106.
+    static constexpr size_t kMaxSmartSwitchEntries = 1000;
 
     // Smart-switch persistence — worker-thread-only state. No atomic needed
     // because only OnTickPoll reads/writes (single-thread invariant). Tracks

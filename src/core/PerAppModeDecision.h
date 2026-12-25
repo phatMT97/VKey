@@ -1,4 +1,5 @@
-// VKey - Pure decision function for the per-app mode lock (hard-E / hard-V).
+// VKey - Pure decision functions for the per-app mode lock (hard-E / hard-V)
+// and the Smart Switch list.
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // "Excluded apps" historically forced English by making the IME fully
@@ -21,7 +22,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <unordered_map>
 
 namespace NextKey {
 
@@ -37,6 +41,20 @@ enum class PerAppMode : std::uint8_t {
     if (inExcludedSet)         return PerAppMode::ForceEnglish;
     if (inForcedVietnameseSet) return PerAppMode::ForceVietnamese;
     return PerAppMode::None;
+}
+
+/// Smart Switch: records the mode `exe` was left in. False when the list already
+/// says so, as on most window switches: publishing and saving it again would only
+/// rewrite config.toml with the same content. A full list is cleared and learned
+/// anew, but only to make room for a new app.
+[[nodiscard]] inline bool RememberAppMode(
+        std::unordered_map<std::wstring, bool>& modes, const std::wstring& exe,
+        bool vietnamese, std::size_t maxApps) {
+    const auto known = modes.find(exe);
+    if (known != modes.end() && known->second == vietnamese) return false;
+    if (known == modes.end() && modes.size() >= maxApps) modes.clear();
+    modes[exe] = vietnamese;
+    return true;
 }
 
 }  // namespace NextKey

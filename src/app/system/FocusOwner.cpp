@@ -800,8 +800,8 @@ void FocusOwner::PublishAppModesSnapshot() noexcept {
     // it via std::atomic_store. The previous snapshot's refcount drops;
     // worker threads holding it via SnapshotAppModes() keep it alive.
     //
-    // Cost: 1 alloc + map copy (~1.5 KB at cap 200). Fires only on focus
-    // changes / mode toggles → cold path, well within Pillar 1 budget.
+    // Cost: see FocusOwner.h. Fires only when an app is added or its mode
+    // changes → cold path, well within Pillar 1 budget.
     try {
         auto fresh = std::make_shared<
             const std::unordered_map<std::wstring, bool>>(appModeMap_);

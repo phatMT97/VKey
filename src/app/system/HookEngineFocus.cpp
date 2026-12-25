@@ -11,6 +11,7 @@
 #include "core/AutoCapDecision.h"
 #include "core/FocusApplyDecision.h"
 #include "core/Logger.h"
+#include "core/PerAppModeDecision.h"
 #include "core/config/ConfigSnapshot.h"
 #include "core/engine/EngineFactory.h"
 #include "app/system/HookCommandMailbox.h"
@@ -497,18 +498,20 @@ void HookEngine::ApplyFocusOnHookThread(std::shared_ptr<const FocusClassificatio
     // preference (the SAVE writes the forced 'true', not a real toggle).
     if (cfg->smartSwitch && !oldLastReal.empty() && !wasExcludedApp
         && !wasForcedVnApp && !wasBrowserContextActive) {
-        if (focus_.AppModeMap().size() >= kMaxSmartSwitchEntries) {
-            focus_.AppModeMap().clear();
-            HOOK_LOG(L"  SmartSwitch: map cap %zu hit, cleared", kMaxSmartSwitchEntries);
-        }
         // Browser restore above may already have applied the new tab's mode;
         // persist the mode that actually belonged to the app being left.
         const bool savedMode = modeBeforeBrowserRefresh;
-        focus_.AppModeMap()[oldLastReal] = savedMode;
+        const std::size_t appsBefore = focus_.AppModeMap().size();
         focus_.Smart().SetAppMode(oldLastReal, savedMode);
-        focus_.PublishAppModesSnapshot();           // RCU publish (alloc + atomic_store)
-        focus_.MarkAppModeDirty();
-        focus_.SetLastDirtyTs(GetTickCount64());    // worker debounce input
+        if (RememberAppMode(focus_.AppModeMap(), oldLastReal, savedMode,
+                            kMaxSmartSwitchEntries)) {
+            if (focus_.AppModeMap().size() < appsBefore) {
+                HOOK_LOG(L"  SmartSwitch: map cap %zu hit, cleared", kMaxSmartSwitchEntries);
+            }
+            focus_.PublishAppModesSnapshot();           // RCU publish (alloc + atomic_store)
+            focus_.MarkAppModeDirty();
+            focus_.SetLastDirtyTs(GetTickCount64());    // worker debounce input
+        }
     }
 
     // Advance lastRealExe_ to the new real app (auto-shifts previousExe_
