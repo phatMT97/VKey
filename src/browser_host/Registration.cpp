@@ -200,8 +200,9 @@ bool RegisterNativeMessagingHost() noexcept {
         // Security gate: verify binary integrity and signature before registering
         if (!Security::IsExtensionTrusted(hostPath, Security::ExtensionBinary::BrowserHost)) return false;
 
-        const std::wstring root = ConfigManager::GetAppDataDirectory()
-            + L"\\native-messaging";
+        const std::wstring appDataDir = ConfigManager::GetAppDataDirectory();
+        const std::wstring root = appDataDir + L"\\native-messaging";
+        CreateDirectoryW(appDataDir.c_str(), nullptr);
         CreateDirectoryW(root.c_str(), nullptr);
         const std::wstring chromiumManifest = root + L"\\vkey-browser-chromium.json";
         const std::wstring firefoxManifest = root + L"\\vkey-browser-firefox.json";

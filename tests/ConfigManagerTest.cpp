@@ -12,6 +12,7 @@
 #include <chrono>
 #ifdef _WIN32
 #include <Windows.h>
+#include <sddl.h>
 #endif
 
 namespace NextKey {
@@ -372,6 +373,38 @@ TEST_F(ConfigManagerTest, GetConfigPath_ChecksAWritableFolderOnce) {
     const std::filesystem::path second = ConfigManager::GetConfigPath();
     std::filesystem::remove(probe);
     EXPECT_EQ(second, first);
+}
+
+// %APPDATA%\VKey is for an install folder that cannot be written to. Saving does
+// not create folders, so there it has to exist; anywhere else it must not appear.
+TEST_F(ConfigDurabilityTest, OnlyALockedInstallFolderCreatesTheAppDataFolder) {
+    wchar_t appData[MAX_PATH] = {};
+    ASSERT_GT(GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH), 0u);
+    const auto folder = std::filesystem::path(appData) / L"VKey";
+    if (std::filesystem::exists(folder)) GTEST_SKIP() << "VKey already has a folder there";
+    EXPECT_EQ(std::filesystem::path(ConfigManager::GetAppDataDirectory()), folder);
+    EXPECT_NE(std::filesystem::path(ConfigManager::GetConfigPath()).parent_path(), folder);
+    EXPECT_FALSE(std::filesystem::exists(folder));
+
+    // Any module will do, in a folder where nobody may add files.
+    wchar_t system[MAX_PATH] = {};
+    ASSERT_GT(GetSystemDirectoryW(system, MAX_PATH), 0u);
+    const auto dll = dir_ / L"oleaccrc.dll";
+    std::filesystem::copy_file(std::filesystem::path(system) / L"oleaccrc.dll", dll);
+    PSECURITY_DESCRIPTOR noNewFiles = nullptr;
+    ASSERT_TRUE(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        L"D:(D;;DC;;;WD)(A;OICI;FA;;;WD)", SDDL_REVISION_1, &noNewFiles, nullptr));
+    EXPECT_TRUE(SetFileSecurityW(dir_.c_str(), DACL_SECURITY_INFORMATION, noNewFiles));
+    LocalFree(noNewFiles);
+    const HMODULE module = LoadLibraryW(dll.c_str());
+    ASSERT_NE(module, nullptr);
+
+    const std::filesystem::path config = ConfigManager::GetConfigPath(module);
+    const bool created = std::filesystem::exists(folder);
+    FreeLibrary(module);
+    RemoveDirectoryW(folder.c_str());  // this test made it, see the skip above
+    EXPECT_EQ(config, folder / L"config.toml");
+    EXPECT_TRUE(created);
 }
 #endif
 

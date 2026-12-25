@@ -162,7 +162,7 @@ bool Histogram::Flush() noexcept {
     SnapshotCounts(snap);
 
     // Append. On Linux test runs the path lands in /tmp; on Windows the
-    // caller wires `%APPDATA%/VKey/perf-histogram-<pid>-<startTs>.log`.
+    // caller wires `perf-histogram-<pid>-<startTs>.log` next to config.toml.
     // std::wofstream is portable; std::ofstream takes a wide path only on
     // MSVC, so go through a wstring → narrow conversion for libstdc++.
 #ifdef _WIN32

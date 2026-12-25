@@ -503,8 +503,11 @@ std::wstring ConfigManager::GetConfigPath(void* moduleHint) {
         return exeDir + L"\\config.toml";
     }
     
-    // Fallback: %APPDATA%/VKey/
+    // Fallback: %APPDATA%/VKey/, which has to exist: saving creates no folders.
     std::wstring appDataDir = GetAppDataDirectory();
+#ifdef _WIN32
+    CreateDirectoryW(appDataDir.c_str(), nullptr);
+#endif
     return appDataDir + L"\\config.toml";
 }
 
@@ -538,12 +541,7 @@ std::wstring ConfigManager::GetAppDataDirectory() {
 #ifdef _WIN32
     wchar_t path[MAX_PATH] = {0};
     if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, path))) {
-        std::wstring appData(path);
-        std::wstring vkeyDir = appData + L"\\VKey";
-
-        // Create directory if it doesn't exist
-        CreateDirectoryW(vkeyDir.c_str(), nullptr);
-        return vkeyDir;
+        return std::wstring(path) + L"\\VKey";
     }
 #endif
     return L".";

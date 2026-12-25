@@ -46,6 +46,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <limits>
 #include <tlhelp32.h>
 #include <vector>
@@ -404,19 +405,14 @@ bool HookEngine::Start(HINSTANCE hInstance, const TypingConfig& config,
     // and SetTickInterval(200ms); Start does not own the cadence anymore.
 
     // Phase 1 perf histogram (docs/plans/2026-05-19-architecture-review-design.md).
-    // Path: %APPDATA%\VKey\perf-histogram-<pid>-<startTs>.log. The Enabled() gate
-    // is sourced from SharedState.diagFlags inside QuickSyncFromSharedState; we
-    // seed it here from the TOML toggle so the very first keystroke is captured.
+    // Path: perf-histogram-<pid>-<startTs>.log next to config.toml. The Enabled()
+    // gate is sourced from SharedState.diagFlags inside QuickSyncFromSharedState;
+    // we seed it here from the TOML toggle so the very first keystroke is captured.
     {
-        wchar_t pathBuf[MAX_PATH];
-        const DWORD startTs = GetTickCount();
-        const DWORD pid = GetCurrentProcessId();
-        const std::wstring base = ConfigManager::GetAppDataDirectory();
-        const int n = swprintf_s(pathBuf, MAX_PATH,
-            L"%ls\\perf-histogram-%lu-%lu.log", base.c_str(), pid, startTs);
-        if (n > 0) {
-            Perf::Histogram::SetLogPath(pathBuf);
-        }
+        std::filesystem::path logPath(ConfigManager::GetConfigPath());
+        logPath.replace_filename(L"perf-histogram-" + std::to_wstring(GetCurrentProcessId()) +
+                                 L"-" + std::to_wstring(GetTickCount()) + L".log");
+        Perf::Histogram::SetLogPath(logPath.wstring());
         Perf::Histogram::SetEnabled(config.perfHistogramEnabled);
     }
 

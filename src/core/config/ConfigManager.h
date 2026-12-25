@@ -185,10 +185,10 @@ public:
     /// Save 64-bit monotonic wire generation to [internal].wire_generation.
     [[nodiscard]] static bool SaveWireGeneration(const std::wstring& path, uint64_t generation);
 
-    /// `%APPDATA%\VKey` (creates the directory if missing). Falls back to "."
-    /// when SHGetFolderPathW fails. Public because runtime callers (HookEngine
-    /// perf-histogram log path, logger fallback, etc.) need the same well-known
-    /// per-user data root as the TOML config path.
+    /// `%APPDATA%\VKey`, or "." when SHGetFolderPathW fails. Only names the
+    /// folder: code about to write there creates it, so that asking at every
+    /// start does not leave an empty one behind. Public because the browser
+    /// host manifests and the update backup live in the same per-user folder.
     static std::wstring GetAppDataDirectory();
 
 private:

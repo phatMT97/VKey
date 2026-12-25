@@ -83,7 +83,7 @@ public:
     // ── Flush ──────────────────────────────────────────────────────────────
     /// Configure the output file path. Empty path disables flushing.
     /// Caller-provided (HookEngine::Start composes
-    /// `%APPDATA%/VKey/perf-histogram-<pid>-<startTs>.log`).
+    /// `perf-histogram-<pid>-<startTs>.log` next to config.toml).
     static void SetLogPath(const std::wstring& path) noexcept;
 
     /// Append a full snapshot (all stages × all buckets) to the configured
