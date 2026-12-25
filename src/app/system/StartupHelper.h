@@ -21,6 +21,7 @@
 #include <shldisp.h>      // IShellFolderViewDual, IShellDispatch2
 #pragma pop_macro("ShellExecute")
 #include <servprov.h>     // IServiceProvider
+#include <taskschd.h>     // ITaskService
 #include <memory>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/ipc/SharedConstants.h"
 #include "core/SystemConfig.h"
+#include "core/WinFileSystem.h"
 #include "core/Debug.h"
 
 namespace NextKey {
@@ -391,12 +393,15 @@ inline void RemoveWatchdogScheduledTask() noexcept {
 /// - enable + !asAdmin → Registry entry (normal startup)
 /// - enable + asAdmin  → Task Scheduler with highest privileges (UAC prompt)
 /// - !enable           → Remove both registry entry and scheduled task
-inline void RegisterRunOnStartup(bool enable, bool asAdmin) {
+///
+/// Returns false, with nothing changed, when the task could not be removed: the
+/// user refused the UAC prompt, and VKey still starts with Windows.
+[[nodiscard]] inline bool RegisterRunOnStartup(bool enable, bool asAdmin) {
     if (!enable) {
         // Remove both to be safe
+        if (!RemoveScheduledTask()) return false;
         RemoveRegistryStartup();
-        (void)RemoveScheduledTask();
-        return;
+        return true;
     }
 
     if (asAdmin) {
@@ -409,6 +414,7 @@ inline void RegisterRunOnStartup(bool enable, bool asAdmin) {
         (void)RemoveScheduledTask();
         (void)SetRegistryStartup();
     }
+    return true;
 }
 
 /// Get the Desktop folder path for the current user
@@ -489,27 +495,52 @@ inline void SetDesktopShortcut(bool enable) {
     }
 }
 
-/// Check if the scheduled task exists (non-elevated query, no UAC prompt)
+/// COM on this thread for the lifetime of the object. Declare it before any COM
+/// pointer: they must be released first. Pairs S_OK/S_FALSE with CoUninitialize.
+struct ComGuard {
+    bool owned;
+    ComGuard() noexcept {
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        owned = (hr == S_OK || hr == S_FALSE);
+    }
+    ~ComGuard() noexcept { if (owned) CoUninitialize(); }
+    ComGuard(const ComGuard&) = delete;
+    ComGuard& operator=(const ComGuard&) = delete;
+};
+
+/// Check if the scheduled task exists (no UAC prompt). Asks the Task Scheduler
+/// itself: for schtasks.exe a task that may not be read is as good as missing.
 [[nodiscard]] inline bool IsScheduledTaskRegistered() noexcept {
-    std::wstring cmdLine = L"schtasks.exe /query /tn \"" + std::wstring(STARTUP_TASK_NAME) + L"\"";
+    const ComGuard comGuard;
+    const auto release = [](IUnknown* p) noexcept { p->Release(); };
+    const auto text = [](const wchar_t* s) noexcept {
+        return std::unique_ptr<OLECHAR, decltype(&SysFreeString)>(SysAllocString(s), &SysFreeString);
+    };
 
-    STARTUPINFOW si = { sizeof(si) };
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-
-    PROCESS_INFORMATION pi = {};
-    if (!CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
-                        CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+    ITaskService* serviceRaw = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(TaskScheduler), nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&serviceRaw)))) {
         return false;
     }
+    const std::unique_ptr<ITaskService, decltype(release)> service(serviceRaw, release);
 
-    WaitForSingleObject(pi.hProcess, 5000);
-    DWORD exitCode = 1;
-    GetExitCodeProcess(pi.hProcess, &exitCode);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    ITaskFolder* rootRaw = nullptr;
+    if (FAILED(service->Connect({}, {}, {}, {})) ||
+        FAILED(service->GetFolder(text(L"\\").get(), &rootRaw))) {
+        return false;
+    }
+    const std::unique_ptr<ITaskFolder, decltype(release)> root(rootRaw, release);
 
-    return exitCode == 0;
+    IRegisteredTask* task = nullptr;
+    const HRESULT found = root->GetTask(text(STARTUP_TASK_NAME).get(), &task);
+    if (SUCCEEDED(found)) {
+        task->Release();
+        return true;
+    }
+    // The task that a VKey run as administrator made is out of reach for the same
+    // user's normal VKey, but starts it at every logon. Not so for a standard
+    // user, who could not remove it either.
+    return found == E_ACCESSDENIED && ElevationType() == TokenElevationTypeLimited;
 }
 
 /// Check if the watchdog scheduled task exists at \VKey\Watchdog
@@ -604,18 +635,7 @@ inline void SetDesktopShortcut(bool enable) {
 /// elevated process?" (https://devblogs.microsoft.com/oldnewthing/20131118-00/).
 [[nodiscard]] inline bool LaunchViaShellUnelevated(const wchar_t* exePath,
                                                     const wchar_t* params) noexcept {
-    // RAII: COM uninit happens AFTER all COM unique_ptrs destruct (declared below,
-    // so they destruct first). Pairs S_OK/S_FALSE with CoUninitialize.
-    struct ComGuard {
-        bool owned;
-        ComGuard() noexcept {
-            HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-            owned = (hr == S_OK || hr == S_FALSE);
-        }
-        ~ComGuard() noexcept { if (owned) CoUninitialize(); }
-        ComGuard(const ComGuard&) = delete;
-        ComGuard& operator=(const ComGuard&) = delete;
-    } comGuard;
+    const ComGuard comGuard;  // first, so that it goes last
 
     auto release = [](IUnknown* p) noexcept { if (p) p->Release(); };
 

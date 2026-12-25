@@ -845,8 +845,11 @@ void SettingsDialog::handleToggleChange(const std::wstring& id, bool value) {
     }
     // System settings — immediate save, no deferred/SharedState
     else if (id == L"run-startup") {
+        if (!RegisterRunOnStartup(value, systemConfig_.runAsAdmin)) {
+            setToggleState(L"run-startup", true);
+            return;
+        }
         systemConfig_.runAtStartup = value;
-        RegisterRunOnStartup(value, systemConfig_.runAsAdmin);
         saveSystemSettings();
         return;
     }

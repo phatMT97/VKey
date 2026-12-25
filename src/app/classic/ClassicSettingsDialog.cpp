@@ -1320,7 +1320,10 @@ void ClassicSettingsDialog::UpdateCustomKeyMapButtonVisibility() {
 
 void ClassicSettingsDialog::OnSystemToggle(const wchar_t* id, bool value) {
     if (wcscmp(id, L"run-startup") == 0) {
-        RegisterRunOnStartup(value, systemConfig_.runAsAdmin);
+        if (!RegisterRunOnStartup(value, systemConfig_.runAsAdmin)) {
+            CheckDlgButton(hwnd_, IDC_CHECK_RUN_STARTUP, BST_CHECKED);
+            SaveSettings();  // the click may have been saved while the UAC prompt was open
+        }
     }
     else if (wcscmp(id, L"run-admin") == 0) {
         // Clean up startup mechanisms from the current user's context 
