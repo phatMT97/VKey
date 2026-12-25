@@ -3,15 +3,18 @@
   <!-- Install this configuration in SignPath with slug
        "vkeyclassic-foundation". Each approved file is mandatory and must match
        exactly once. The dedicated workflow rejects every additional file before
-       uploading this ZIP. -->
+       uploading this ZIP, and passes the version declared in CMakeLists.txt. -->
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
   <zip-file>
-    <pe-file path="VKeyClassic.exe">
+    <pe-file path="VKeyClassic.exe" product-name="VKey" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="VKeyTSF.dll">
+    <pe-file path="VKeyTSF.dll" product-name="VKey" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="VKeyWatchdog.exe">
+    <pe-file path="VKeyWatchdog.exe" product-name="VKey" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

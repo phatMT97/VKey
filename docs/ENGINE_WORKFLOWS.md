@@ -251,6 +251,12 @@ the dedicated names prevent fallback to an unprotected repository secret. Set
 repository variable `VKEYCLASSIC_SIGNING_ENABLED=true` only after that environment
 is protected; both review and production signing then enter the environment.
 
+Before each submission, make sure the SignPath artifact configuration
+`vkeyclassic-foundation` holds the current `.signpath/artifact-configuration.xml`.
+It requires a `version` parameter, which the workflow reads from
+`CMakeLists.txt`, and refuses any file whose product name is not `VKey` or whose
+product version differs from that value.
+
 When a new review submission is authorized after this release, use
 **Actions → VKeyClassic Foundation signing → Run workflow → `review`**.
 This operation also sends a package to SignPath; do not run it for the current

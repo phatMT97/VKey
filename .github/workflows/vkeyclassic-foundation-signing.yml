@@ -48,6 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       source-sha: ${{ steps.source.outputs.sha }}
+      version: ${{ steps.source.outputs.version }}
     steps:
       - name: Validate dispatch inputs before checkout
         shell: bash
@@ -153,10 +154,18 @@ jobs:
       - name: Check tracked asset provenance
         run: python3 tools/audit/check_asset_provenance.py
 
-      - name: Record immutable source SHA
+      - name: Record immutable source SHA and version
         id: source
         shell: bash
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^project(VKey VERSION \([^ ]*\).*/\1/p' CMakeLists.txt)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "CMakeLists.txt does not declare a MAJOR.MINOR.PATCH version" >&2
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build-foundation:
     name: Build exact three-file Foundation input
@@ -221,6 +230,7 @@ jobs:
           "VKEY_RELEASE_BROWSER_HOST_SHA256=$browserHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VKEY_RELEASE_WATCHDOG_SHA256=$watchdogHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # PowerShell passes an unquoted -DNAME=$env:VALUE through unexpanded.
       - name: Configure dedicated Foundation build
         run: >-
           cmake -S . -B build-foundation
@@ -230,9 +240,9 @@ jobs:
           -DVKEY_USE_RUST_ENGINE=OFF
           -DVKEY_CLASSIC_ALLOW_RUST_ENGINE_FOR_DEV=OFF
           -DVKEY_ALLOW_UNSIGNED_LOCAL_ENGINE=OFF
-          -DVKEY_BROWSER_HOST_SHA256=$env:VKEY_BROWSER_HOST_SHA256
-          -DVKEY_RELEASE_BROWSER_HOST_SHA256=$env:VKEY_RELEASE_BROWSER_HOST_SHA256
-          -DVKEY_RELEASE_WATCHDOG_SHA256=$env:VKEY_RELEASE_WATCHDOG_SHA256
+          "-DVKEY_BROWSER_HOST_SHA256=$env:VKEY_BROWSER_HOST_SHA256"
+          "-DVKEY_RELEASE_BROWSER_HOST_SHA256=$env:VKEY_RELEASE_BROWSER_HOST_SHA256"
+          "-DVKEY_RELEASE_WATCHDOG_SHA256=$env:VKEY_RELEASE_WATCHDOG_SHA256"
 
       - name: Verify Foundation build graph
         shell: powershell
@@ -403,7 +413,11 @@ jobs:
 
   sign-review:
     name: Test-sign isolated review artifact
-    if: inputs.operation == 'review'
+    # build-package-extras is skipped in a review. Without a status function here,
+    # GitHub would skip this job too and the run would pass with nothing submitted.
+    if: >-
+      !cancelled() && inputs.operation == 'review' &&
+      needs.build-foundation.result == 'success'
     needs: [validate, build-foundation]
     runs-on: windows-2022
     environment:
@@ -422,6 +436,8 @@ jobs:
           artifact-configuration-slug: 'vkeyclassic-foundation'
           signing-policy-slug: 'test-signing'
           github-artifact-id: '${{ needs.build-foundation.outputs.artifact-id }}'
+          parameters: |
+            version: ${{ toJSON(needs.validate.outputs.version) }}
           wait-for-completion: true
           output-artifact-directory: 'signed-vkeyclassic-foundation-review'
 
@@ -535,6 +551,8 @@ jobs:
           artifact-configuration-slug: 'vkeyclassic-foundation'
           signing-policy-slug: 'release-signing'
           github-artifact-id: '${{ needs.build-foundation.outputs.artifact-id }}'
+          parameters: |
+            version: ${{ toJSON(needs.validate.outputs.version) }}
           wait-for-completion: true
           output-artifact-directory: 'signed-vkeyclassic-foundation-release'
 

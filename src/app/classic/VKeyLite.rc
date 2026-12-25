@@ -58,7 +58,7 @@ BEGIN
             VALUE "InternalName",     "VKeyClassic"
             VALUE "LegalCopyright",   "GPL-3.0-only"
             VALUE "OriginalFilename", "VKeyClassic.exe"
-            VALUE "ProductName",      "VKey Classic"
+            VALUE "ProductName",      "VKey"
             VALUE "ProductVersion",   VKEY_VERSION_STR
         END
     END
