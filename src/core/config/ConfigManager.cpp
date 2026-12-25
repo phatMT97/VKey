@@ -21,6 +21,7 @@
 #include <filesystem>
 
 #ifdef _WIN32
+#include "core/WinFileSystem.h"
 #include "core/WinStrings.h"
 #include <ShlObj.h>
 #include <io.h>
@@ -43,6 +44,18 @@ std::filesystem::path ConfigFilePath(const std::string& utf8Path) {
     return std::filesystem::path(utf8Path);
 #endif
 }
+
+#ifdef _WIN32
+bool InProgramFiles(const std::wstring& directory) {
+    for (const int folder : {CSIDL_PROGRAM_FILES, CSIDL_PROGRAM_FILESX86}) {
+        wchar_t root[MAX_PATH] = {0};
+        if (FAILED(SHGetFolderPathW(nullptr, folder, nullptr, 0, root))) continue;
+        const std::wstring parent = std::wstring(root) + L"\\";
+        if (_wcsnicmp((directory + L"\\").c_str(), parent.c_str(), parent.size()) == 0) return true;
+    }
+    return false;
+}
+#endif
 
 /// Reads the bytes ourselves instead of toml::parse_file, which reports an
 /// unopenable file as parse_error too. Here parse_error means "read fine, not
@@ -511,6 +524,18 @@ std::wstring ConfigManager::GetConfigPath(void* moduleHint) {
     return appDataDir + L"\\config.toml";
 }
 
+void ConfigManager::CopyConfigFromLockedFolder(void* moduleHint) {
+#ifdef _WIN32
+    const std::filesystem::path besideExe(GetExeDirectory(moduleHint) + L"\\config.toml");
+    const std::filesystem::path active(GetConfigPath(moduleHint));
+    if (active == besideExe || !CopyFileW(besideExe.c_str(), active.c_str(), TRUE)) return;
+    (void)CopyFileW((besideExe.parent_path() / L"user_dictionary.txt").c_str(),
+                    (active.parent_path() / L"user_dictionary.txt").c_str(), TRUE);
+#else
+    (void)moduleHint;
+#endif
+}
+
 TypingConfig ConfigManager::LoadOrDefault() {
     std::wstring configPath = GetConfigPath();
     auto config = LoadFromFile(configPath);
@@ -562,6 +587,11 @@ bool ConfigManager::DirectoryWritable(const std::wstring& path) {
         std::lock_guard lock(checked.mutex);
         if (checked.writable.contains(path)) return true;
     }
+    // A VKey run as administrator could write to Program Files. The config it
+    // made there was unknown to a normal VKey and to the apps it types into.
+    // Only there: elsewhere, after elevating with another account's password,
+    // the check would be about that account and not about the signed-in user.
+    if (OnlyAdminMayAddFiles(path) && InProgramFiles(path)) return false;
     // The name is unique per caller. With a shared one, two processes probing at
     // once made the loser look read-only and use the config in %APPDATA% instead.
     std::wstring testFile = path + L"\\__vkey_test_write__" +

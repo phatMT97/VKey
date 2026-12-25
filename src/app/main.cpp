@@ -304,6 +304,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         return 0;
     }
 
+    ConfigManager::CopyConfigFromLockedFolder();
+
     // Self-elevate if "Run as Admin" is enabled but we're not elevated.
     // Must be before mutex — the elevated instance will acquire the mutex instead.
     {

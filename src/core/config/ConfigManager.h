@@ -33,13 +33,20 @@ public:
     /// not valid TOML is moved to `<path>.corrupt` first. Returns false on I/O failure.
     [[nodiscard]] static bool SaveToFile(const std::wstring& path, const TypingConfig& config);
 
-    /// Get the config file path (exe dir or %APPDATA% fallback).
+    /// Get the config file path: next to the exe, or in %APPDATA%\VKey when only
+    /// an administrator may add files there. In Program Files a VKey run as
+    /// administrator uses the one in %APPDATA%\VKey too.
     /// `moduleHint`: HMODULE of the calling module, or nullptr for the current
     /// process's main executable. Pass a DLL's own module handle (e.g. the TSF
     /// DLL's g_hInstance) when calling from code that may be loaded in-process
     /// into a foreign host (nullptr there resolves to the HOST exe's directory,
     /// not VKey's install dir — see EngineController::ReloadMacros).
     [[nodiscard]] static std::wstring GetConfigPath(void* moduleHint = nullptr);
+
+    /// When the config belongs in %APPDATA%\VKey but none is there yet, start with
+    /// the one next to the exe: from a folder moved into Program Files, or from an
+    /// older VKey always run as administrator. Call before the first config read.
+    static void CopyConfigFromLockedFolder(void* moduleHint = nullptr);
 
     /// Load config with automatic path resolution
     /// Returns compiled defaults if no config file found

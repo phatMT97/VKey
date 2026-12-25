@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <chrono>
 #ifdef _WIN32
+#include "core/WinFileSystem.h"
 #include <Windows.h>
 #include <sddl.h>
 #endif
@@ -76,6 +77,32 @@ protected:
         config.spellCheckEnabled = false;
         ASSERT_TRUE(ConfigManager::SaveToFile(path_, config));
     }
+
+#ifdef _WIN32
+    static std::filesystem::path AppDataFolder() {
+        wchar_t appData[MAX_PATH] = {};
+        EXPECT_GT(GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH), 0u);
+        return std::filesystem::path(appData) / L"VKey";
+    }
+
+    void SetFolderPermissions(const wchar_t* sddl) {
+        PSECURITY_DESCRIPTOR permissions = nullptr;
+        ASSERT_TRUE(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, SDDL_REVISION_1, &permissions, nullptr));
+        EXPECT_TRUE(SetFileSecurityW(dir_.c_str(), DACL_SECURITY_INFORMATION, permissions));
+        LocalFree(permissions);
+    }
+
+    /// Any module will do as the VKey in an install folder where nobody may add files.
+    HMODULE LoadFromLockedFolder() {
+        wchar_t system[MAX_PATH] = {};
+        EXPECT_GT(GetSystemDirectoryW(system, MAX_PATH), 0u);
+        const auto dll = dir_ / L"oleaccrc.dll";
+        std::filesystem::copy_file(std::filesystem::path(system) / L"oleaccrc.dll", dll);
+        SetFolderPermissions(L"D:(D;;DC;;;WD)(A;OICI;FA;;;WD)");
+        return LoadLibraryW(dll.c_str());
+    }
+#endif
 
     std::filesystem::path dir_;
     std::wstring path_;
@@ -378,25 +405,13 @@ TEST_F(ConfigManagerTest, GetConfigPath_ChecksAWritableFolderOnce) {
 // %APPDATA%\VKey is for an install folder that cannot be written to. Saving does
 // not create folders, so there it has to exist; anywhere else it must not appear.
 TEST_F(ConfigDurabilityTest, OnlyALockedInstallFolderCreatesTheAppDataFolder) {
-    wchar_t appData[MAX_PATH] = {};
-    ASSERT_GT(GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH), 0u);
-    const auto folder = std::filesystem::path(appData) / L"VKey";
+    const auto folder = AppDataFolder();
     if (std::filesystem::exists(folder)) GTEST_SKIP() << "VKey already has a folder there";
     EXPECT_EQ(std::filesystem::path(ConfigManager::GetAppDataDirectory()), folder);
     EXPECT_NE(std::filesystem::path(ConfigManager::GetConfigPath()).parent_path(), folder);
     EXPECT_FALSE(std::filesystem::exists(folder));
 
-    // Any module will do, in a folder where nobody may add files.
-    wchar_t system[MAX_PATH] = {};
-    ASSERT_GT(GetSystemDirectoryW(system, MAX_PATH), 0u);
-    const auto dll = dir_ / L"oleaccrc.dll";
-    std::filesystem::copy_file(std::filesystem::path(system) / L"oleaccrc.dll", dll);
-    PSECURITY_DESCRIPTOR noNewFiles = nullptr;
-    ASSERT_TRUE(ConvertStringSecurityDescriptorToSecurityDescriptorW(
-        L"D:(D;;DC;;;WD)(A;OICI;FA;;;WD)", SDDL_REVISION_1, &noNewFiles, nullptr));
-    EXPECT_TRUE(SetFileSecurityW(dir_.c_str(), DACL_SECURITY_INFORMATION, noNewFiles));
-    LocalFree(noNewFiles);
-    const HMODULE module = LoadLibraryW(dll.c_str());
+    const HMODULE module = LoadFromLockedFolder();
     ASSERT_NE(module, nullptr);
 
     const std::filesystem::path config = ConfigManager::GetConfigPath(module);
@@ -405,6 +420,59 @@ TEST_F(ConfigDurabilityTest, OnlyALockedInstallFolderCreatesTheAppDataFolder) {
     RemoveDirectoryW(folder.c_str());  // this test made it, see the skip above
     EXPECT_EQ(config, folder / L"config.toml");
     EXPECT_TRUE(created);
+}
+
+// Settings end up next to the exe of a locked folder when the folder was moved
+// into Program Files, or when an older VKey always ran as administrator there.
+TEST_F(ConfigDurabilityTest, ConfigInALockedInstallFolderIsCopiedOnce) {
+    const auto folder = AppDataFolder();
+    if (std::filesystem::exists(folder)) GTEST_SKIP() << "VKey already has a folder there";
+    const std::string first = "[input]\nmethod = 'vni'\n", later = "[input]\nmethod = 'telex'\n";
+    Write(path_, first);
+    Write((dir_ / L"user_dictionary.txt").wstring(), "vkey\n");
+    const HMODULE module = LoadFromLockedFolder();
+    ASSERT_NE(module, nullptr);
+
+    ConfigManager::CopyConfigFromLockedFolder(module);
+    EXPECT_EQ(Read((folder / L"config.toml").wstring()), first);
+    EXPECT_EQ(Read((folder / L"user_dictionary.txt").wstring()), "vkey\n");
+
+    Write((folder / L"config.toml").wstring(), later);
+    std::filesystem::remove(folder / L"user_dictionary.txt");
+    ConfigManager::CopyConfigFromLockedFolder(module);
+    EXPECT_EQ(Read((folder / L"config.toml").wstring()), later);
+    EXPECT_FALSE(std::filesystem::exists(folder / L"user_dictionary.txt"));
+
+    FreeLibrary(module);
+    std::filesystem::remove_all(folder);  // this test made it, see the skip above
+}
+
+// Run as administrator, VKey asks this to find the config a normal VKey uses.
+TEST_F(ConfigDurabilityTest, TellsAFolderOnlyAdministratorsMayAddFilesTo) {
+    // The rights of this process, less those of an administrator if it has them.
+    BYTE administrators[SECURITY_MAX_SID_SIZE] = {};
+    DWORD size = sizeof(administrators);
+    ASSERT_TRUE(CreateWellKnownSid(WinBuiltinAdministratorsSid, nullptr, administrators, &size));
+    SID_AND_ATTRIBUTES without{administrators, 0};
+    HANDLE process = nullptr, restricted = nullptr, user = nullptr;
+    ASSERT_TRUE(OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE | TOKEN_QUERY, &process));
+    ASSERT_TRUE(CreateRestrictedToken(process, 0, 1, &without, 0, nullptr, 0, nullptr, &restricted));
+    ASSERT_TRUE(DuplicateTokenEx(restricted, TOKEN_QUERY, nullptr, SecurityIdentification,
+                                 TokenImpersonation, &user));
+    TOKEN_ELEVATION_TYPE type = TokenElevationTypeDefault;
+    ASSERT_TRUE(GetTokenInformation(process, TokenElevationType, &type, sizeof(type), &size));
+
+    EXPECT_TRUE(MayAddFiles(user, dir_.wstring()));
+    EXPECT_FALSE(OnlyAdminMayAddFiles(dir_.wstring()));
+
+    // Everything for administrators, everything but adding files for the rest.
+    SetFolderPermissions(L"D:P(A;OICI;FA;;;BA)(A;OICI;0x1f01fd;;;WD)");
+    EXPECT_FALSE(MayAddFiles(user, dir_.wstring()));
+    // Without a second, limited half of the account all its programs are alike.
+    EXPECT_EQ(OnlyAdminMayAddFiles(dir_.wstring()), type == TokenElevationTypeFull);
+
+    EXPECT_TRUE(MayAddFiles(user, (dir_ / L"missing").wstring()));  // cannot tell
+    for (const HANDLE handle : {process, restricted, user}) CloseHandle(handle);
 }
 #endif
 
