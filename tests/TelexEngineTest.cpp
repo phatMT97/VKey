@@ -6335,6 +6335,29 @@ TEST_F(DoubleOoTest, Sooosc_CommitKeepsSooc) {
     EXPECT_EQ(engine_->Commit(), L"soóc");
 }
 
+TEST_F(DoubleOoTest, ToneTypedBeforeTheSecondOLandsOnIt) {
+    struct Case { InputMethod method; const wchar_t* keys; const wchar_t* expected; };
+    constexpr Case cases[] = {
+        {InputMethod::Telex, L"mosooc", L"moóc"}, {InputMethod::Telex, L"gofoong", L"goòng"},
+        {InputMethod::VNI, L"mo1oc", L"moóc"}, {InputMethod::VNI, L"vo5oc", L"voọc"},
+        {InputMethod::VNI, L"go2ong", L"goòng"},
+        // A tone corrected before the last letter: the later key counts.
+        {InputMethod::Telex, L"mosoojc", L"moọc"}, {InputMethod::Telex, L"gofoosng", L"goóng"},
+        {InputMethod::VNI, L"mo1o5c", L"moọc"},
+        // A stretched vowel is no rhyme, and "oon" is none yet: the tone stays where it was typed.
+        {InputMethod::Telex, L"mosooo", L"móoo"}, {InputMethod::VNI, L"mo1ooo", L"móooo"},
+        {InputMethod::VNI, L"ho5oooc", L"họoooc"}, {InputMethod::Telex, L"gofoon", L"gòon"}};
+    for (const bool modern : {false, true}) {
+        for (const auto& item : cases) {
+            config_.inputMethod = item.method;
+            config_.modernOrtho = modern;
+            TypingEngine engine(config_);
+            TypeString(engine, item.keys);
+            EXPECT_EQ(engine.Peek(), item.expected);
+        }
+    }
+}
+
 TEST_F(DoubleOoTest, Choooc_NoToneStaysLiteral) {
     TypeString(*engine_, L"choooc");          // no tone key at all
     EXPECT_EQ(engine_->Peek(), L"chooc");

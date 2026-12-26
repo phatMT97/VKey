@@ -1871,9 +1871,14 @@ void TypingEngine::RelocateToneToTarget() {
     if (IsToneRelocBlockedByP4(states_.data(), states_.size(), targetIdx, config_.modernOrtho))
         return;
 
-    states_[targetIdx].tone = states_[tonedIdx].tone;
-    states_[targetIdx].toneRawIdx = states_[tonedIdx].toneRawIdx;
-    states_[targetIdx].syntheticTone = states_[tonedIdx].syntheticTone;
+    // "mosoojc": the second o already has a tone of its own, and the later key counts.
+    const bool hasLaterTone = states_[targetIdx].HasTone() &&
+                              IsOocRhyme(states_.data(), states_.size(), targetIdx);
+    if (!hasLaterTone) {
+        states_[targetIdx].tone = states_[tonedIdx].tone;
+        states_[targetIdx].toneRawIdx = states_[tonedIdx].toneRawIdx;
+        states_[targetIdx].syntheticTone = states_[tonedIdx].syntheticTone;
+    }
     states_[tonedIdx].tone = Tone::None;
     states_[tonedIdx].toneRawIdx = SIZE_MAX;
     states_[tonedIdx].syntheticTone = false;
