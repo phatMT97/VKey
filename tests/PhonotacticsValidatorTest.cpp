@@ -1701,6 +1701,53 @@ TEST_F(PhonotacticsValidatorPrefixTest, Issue268_CircumflexARequiresRhymeComplet
     }
 }
 
+//=============================================================================
+// Census: how many short words get each answer
+//=============================================================================
+
+// The reading tables are generated, so an entry lost from them would not show up
+// as a deleted line. A rule changed on purpose moves these numbers: check that
+// they moved the way you meant, then update them.
+TEST(PhonotacticsValidatorCensusTest, WordsOfUpToThreeLetters) {
+    std::vector<CharState> letters;
+    for (wchar_t base = L'a'; base <= L'z'; ++base) {
+        letters.push_back(T(base));
+        if (base == L'd') letters.push_back(TM(base, Modifier::Stroke));
+        if (!letters.back().IsVowel()) continue;
+        for (auto mod : {Modifier::None, Modifier::Circumflex, Modifier::Breve, Modifier::Horn}) {
+            for (auto tone : {Tone::None, Tone::Acute, Tone::Grave}) {
+                if (mod != Modifier::None || tone != Tone::None) letters.push_back(TMT(base, mod, tone));
+            }
+        }
+    }
+    ASSERT_EQ(letters.size(), 93u);
+
+    size_t valid = 0, prefix = 0, invalid = 0;
+    CharState word[3];
+    const auto count = [&](size_t length) {
+        switch (ValidateSyllableState(word, length)) {
+            case SyllableState::Valid: ++valid; break;
+            case SyllableState::ValidPrefix: ++prefix; break;
+            case SyllableState::Invalid: ++invalid; break;
+        }
+    };
+    for (const CharState& first : letters) {
+        word[0] = first;
+        count(1);
+        for (const CharState& second : letters) {
+            word[1] = second;
+            count(2);
+            for (const CharState& third : letters) {
+                word[2] = third;
+                count(3);
+            }
+        }
+    }
+    EXPECT_EQ(valid, 5353u);
+    EXPECT_EQ(prefix, 898u);
+    EXPECT_EQ(invalid, 806848u);
+}
+
 }  // namespace
 }  // namespace NextKey
 
