@@ -94,7 +94,12 @@ cannot be granted. The attribution that data requires:
 
   Spoken-register frequency evidence (frequencies only, never vocabulary)
     hermitdave/FrequencyWords, from OpenSubtitles2018 via OPUS.
-    License: MIT, Copyright (c) 2016 Hermit Dave.
+    https://github.com/hermitdave/FrequencyWords
+    Copyright (c) 2016 Hermit Dave. License of the data: Creative Commons
+    Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+    https://creativecommons.org/licenses/by-sa/4.0/
+    Changes: the counts are scaled to the news frequencies above, kept only for
+    syllables already in the dictionary and only where they are higher.
     Pierre Lison and Jorg Tiedemann. 2016. OpenSubtitles2016: Extracting Large
     Parallel Corpora from Movie and TV Subtitles. LREC'16.
 
