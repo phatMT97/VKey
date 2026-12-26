@@ -13,7 +13,7 @@
 #include "core/config/ConfigManager.h"
 #include "core/UIConfig.h"
 #include "core/ipc/SharedConstants.h"
-#include "sciter/ScaleHelper.h"
+#include "system/ScaleHelper.h"
 #include "sciter/SciterHelper.h"
 #include "system/DarkModeHelper.h"
 #include "sciter-x-dom.hpp"

@@ -15,7 +15,7 @@
 #include "system/ToastPopup.h"
 #include "core/Version.h"
 #include "core/WinStrings.h"
-#include "sciter/ScaleHelper.h"
+#include "system/ScaleHelper.h"
 #include "sciter/SciterHelper.h"
 #include "system/DarkModeHelper.h"
 #include "system/DebugLogWarning.h"

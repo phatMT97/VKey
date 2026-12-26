@@ -3,6 +3,7 @@
 
 #include "ToastPopup.h"
 #include "DarkModeHelper.h"
+#include "ScaleHelper.h"
 #include "../resource.h"
 #include "core/CrashLog.h"
 #include "core/config/ConfigManager.h"
@@ -19,7 +20,7 @@ static constexpr UINT_PTR TIMER_DISMISS = 1;
 static constexpr BYTE TOAST_ALPHA = 230;
 static constexpr COLORREF ACCENT_COLOR = RGB(0, 120, 212);
 
-// Layout constants
+// Layout constants, in pixels at 100 % display scale
 static constexpr int TOAST_WIDTH = 280;
 static constexpr int TITLE_HEIGHT = 28;
 static constexpr int BODY_HEIGHT = 36;
@@ -64,14 +65,6 @@ void ToastPopup::RegisterWindowClass() {
 void ToastPopup::Show(const std::wstring& message, DWORD durationMs) {
     RegisterWindowClass();
 
-    // DPI-scale window size for PerMonitorV2 (coordinates are physical pixels)
-    auto pfnGetDpiForSystem = reinterpret_cast<UINT(WINAPI*)()>(
-        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForSystem"));
-    const int dpi = pfnGetDpiForSystem ? static_cast<int>(pfnGetDpiForSystem()) : 96;
-    const int w = MulDiv(TOAST_WIDTH, dpi, 96);
-    const int h = MulDiv(TOAST_HEIGHT, dpi, 96);
-    const int margin = MulDiv(12, dpi, 96);
-
     // Position at bottom-right of the active monitor's work area
     POINT cursorPos;
     GetCursorPos(&cursorPos);
@@ -79,16 +72,14 @@ void ToastPopup::Show(const std::wstring& message, DWORD durationMs) {
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(hMon, &mi);
 
-    int x = mi.rcWork.right - w - margin;
-    int y = mi.rcWork.bottom - h - margin;
-
     auto* msgCopy = new std::wstring(message);
 
+    // Starts at that monitor's corner: its scale can only be read from a window on it.
     HWND hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         L"VKeyToast", nullptr,
         WS_POPUP,
-        x, y, w, h,
+        mi.rcWork.left, mi.rcWork.top, TOAST_WIDTH, TOAST_HEIGHT,
         nullptr, nullptr, GetModuleHandleW(nullptr),
         msgCopy);
 
@@ -96,6 +87,12 @@ void ToastPopup::Show(const std::wstring& message, DWORD durationMs) {
         delete msgCopy;
         return;
     }
+
+    const int w = ScaleHelper::scaleForWindow(hwnd, TOAST_WIDTH);
+    const int h = ScaleHelper::scaleForWindow(hwnd, TOAST_HEIGHT);
+    const int margin = ScaleHelper::scaleForWindow(hwnd, 12);
+    SetWindowPos(hwnd, nullptr, mi.rcWork.right - w - margin, mi.rcWork.bottom - h - margin,
+                 w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 
     // Store initial theme
     bool initialDark = !ConfigManager::LoadSystemConfigOrDefault().forceLightTheme &&
@@ -120,9 +117,14 @@ void ToastPopup::Show(const std::wstring& message, DWORD durationMs) {
     }
 }
 
-static void PaintToast(HWND hwnd, HDC hdc, bool dark) {
-    RECT rc;
-    GetClientRect(hwnd, &rc);
+void ToastPopup::Paint(HDC hdc, const RECT& rc, const std::wstring& message, bool dark) {
+    const auto scaled = [width = rc.right - rc.left](int size) {
+        return MulDiv(size, width, TOAST_WIDTH);
+    };
+    const int paddingX = scaled(PADDING_X);
+    const int accentHeight = scaled(ACCENT_LINE_H);
+    const int bodyTop = scaled(TITLE_HEIGHT);
+    const int iconSize = scaled(ICON_SIZE);
 
     COLORREF bgColor     = dark ? Dark::BG     : Light::BG;
     COLORREF titleColor  = dark ? Dark::TITLE   : Light::TITLE;
@@ -135,7 +137,7 @@ static void PaintToast(HWND hwnd, HDC hdc, bool dark) {
     DeleteObject(hBgBrush);
 
     // Blue accent line at top
-    RECT accentRect = { rc.left, rc.top, rc.right, rc.top + ACCENT_LINE_H };
+    RECT accentRect = { rc.left, rc.top, rc.right, rc.top + accentHeight };
     HBRUSH hAccentBrush = CreateSolidBrush(ACCENT_COLOR);
     FillRect(hdc, &accentRect, hAccentBrush);
     DeleteObject(hAccentBrush);
@@ -145,60 +147,55 @@ static void PaintToast(HWND hwnd, HDC hdc, bool dark) {
     HPEN hOldPen = static_cast<HPEN>(SelectObject(hdc, hPen));
     HBRUSH hNullBrush = static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
     SelectObject(hdc, hNullBrush);
-    RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, 6, 6);
+    RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, scaled(6), scaled(6));
     SelectObject(hdc, hOldPen);
     DeleteObject(hPen);
 
     SetBkMode(hdc, TRANSPARENT);
 
     // ── Title row: "VKey" ──
-    HFONT hTitleFont = CreateFontW(-12, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+    HFONT hTitleFont = CreateFontW(-scaled(12), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
     HFONT hOldFont = static_cast<HFONT>(SelectObject(hdc, hTitleFont));
     SetTextColor(hdc, titleColor);
 
-    RECT titleRect = { PADDING_X, ACCENT_LINE_H, rc.right - PADDING_X, TITLE_HEIGHT + ACCENT_LINE_H };
+    RECT titleRect = { paddingX, accentHeight, rc.right - paddingX, bodyTop + accentHeight };
     DrawTextW(hdc, L"VKey", -1, &titleRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(hdc, hOldFont);
     DeleteObject(hTitleFont);
 
     // ── Body row: info icon + message ──
-    auto* msgStr = static_cast<std::wstring*>(GetPropW(hwnd, L"msg"));
-    if (msgStr) {
-        int bodyTop = TITLE_HEIGHT;
-
-        // Draw info icon (shell stock icon)
-        HICON hInfoIcon = nullptr;
-        SHSTOCKICONINFO sii = { sizeof(sii) };
-        if (SUCCEEDED(SHGetStockIconInfo(SIID_INFO, SHGSI_ICON | SHGSI_SMALLICON, &sii))) {
-            hInfoIcon = sii.hIcon;
-        }
-
-        int iconX = PADDING_X;
-        int iconY = bodyTop + (BODY_HEIGHT - ICON_SIZE) / 2;
-        int textLeft = iconX;
-
-        if (hInfoIcon) {
-            DrawIconEx(hdc, iconX, iconY, hInfoIcon, ICON_SIZE, ICON_SIZE,
-                       0, nullptr, DI_NORMAL);
-            DestroyIcon(hInfoIcon);
-            textLeft = iconX + ICON_SIZE + ICON_GAP;
-        }
-
-        // Message text
-        HFONT hMsgFont = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-        HFONT hOldFont2 = static_cast<HFONT>(SelectObject(hdc, hMsgFont));
-        SetTextColor(hdc, msgColor);
-
-        RECT msgRect = { textLeft, bodyTop, rc.right - PADDING_X, bodyTop + BODY_HEIGHT };
-        DrawTextW(hdc, msgStr->c_str(), static_cast<int>(msgStr->size()), &msgRect,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        SelectObject(hdc, hOldFont2);
-        DeleteObject(hMsgFont);
+    // Draw info icon (shell stock icon)
+    HICON hInfoIcon = nullptr;
+    SHSTOCKICONINFO sii = { sizeof(sii) };
+    if (SUCCEEDED(SHGetStockIconInfo(SIID_INFO, SHGSI_ICON | SHGSI_SMALLICON, &sii))) {
+        hInfoIcon = sii.hIcon;
     }
+
+    int iconX = paddingX;
+    int iconY = bodyTop + (rc.bottom - bodyTop - iconSize) / 2;
+    int textLeft = iconX;
+
+    if (hInfoIcon) {
+        DrawIconEx(hdc, iconX, iconY, hInfoIcon, iconSize, iconSize,
+                   0, nullptr, DI_NORMAL);
+        DestroyIcon(hInfoIcon);
+        textLeft = iconX + iconSize + scaled(ICON_GAP);
+    }
+
+    // Message text
+    HFONT hMsgFont = CreateFontW(-scaled(15), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    HFONT hOldFont2 = static_cast<HFONT>(SelectObject(hdc, hMsgFont));
+    SetTextColor(hdc, msgColor);
+
+    RECT msgRect = { textLeft, bodyTop, rc.right - paddingX, rc.bottom };
+    DrawTextW(hdc, message.c_str(), static_cast<int>(message.size()), &msgRect,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    SelectObject(hdc, hOldFont2);
+    DeleteObject(hMsgFont);
 }
 
 LRESULT CALLBACK ToastPopup::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) try {
@@ -214,7 +211,10 @@ LRESULT CALLBACK ToastPopup::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hwnd, &ps);
             bool dark = reinterpret_cast<LONG_PTR>(GetPropW(hwnd, L"dark")) != 0;
-            PaintToast(hwnd, hdc, dark);
+            RECT rc;
+            GetClientRect(hwnd, &rc);
+            if (auto* msgStr = static_cast<std::wstring*>(GetPropW(hwnd, L"msg")))
+                Paint(hdc, rc, *msgStr, dark);
             EndPaint(hwnd, &ps);
             return 0;
         }

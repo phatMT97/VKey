@@ -40,10 +40,14 @@ public:
     [[nodiscard]] int GetPosX() const noexcept { return posX_; }
     [[nodiscard]] int GetPosY() const noexcept { return posY_; }
 
+    /// Edge length at 100 % display scale
     static constexpr int ICON_SIZE = 24;
 
 private:
-    void RenderCachedBitmaps() noexcept;
+    /// Move to the preferred position, sized for the scale of the monitor there
+    void Place() noexcept;
+    /// Draw both letters for this edge length in pixels (no-op if unchanged)
+    void SetSize(int size) noexcept;
     void ApplyBitmap() noexcept;
     void ComputeDefaultPosition() noexcept;
     /// Clamp (x,y) into the work area of the monitor nearest that point.
@@ -51,12 +55,14 @@ private:
     /// only the copy passed in is adjusted (issue #223: clamping used to
     /// destructively overwrite posX_/posY_ against the *primary* monitor only,
     /// so it was both non-restorable and wrong on multi-monitor setups).
-    static void ClampToWorkArea(int& x, int& y) noexcept;
+    static void ClampToWorkArea(int& x, int& y, int size) noexcept;
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     HWND hwnd_ = nullptr;
     bool vietnameseMode_ = true;
     bool visible_ = false;
+    bool isDragging_ = false;
+    int size_ = ICON_SIZE;  // edge length in pixels on the current monitor
     int posX_ = INT32_MIN;
     int posY_ = INT32_MIN;
 

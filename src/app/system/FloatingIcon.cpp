@@ -5,6 +5,7 @@
 // Draggable via WM_NCHITTEST → HTCAPTION.
 
 #include "FloatingIcon.h"
+#include "ScaleHelper.h"
 #include "core/Debug.h"
 #include "core/CrashLog.h"
 
@@ -26,9 +27,7 @@ static inline uint8_t Clamp255(float v) noexcept {
 
 /// Render a single icon bitmap (V or E) into a 32-bit premultiplied-ARGB DIB.
 static HBITMAP RenderIconBitmap(uint8_t bgR, uint8_t bgG, uint8_t bgB,
-                                const wchar_t* letter) {
-    const int S = FloatingIcon::ICON_SIZE;
-
+                                const wchar_t* letter, int S) {
     HDC hdcScreen = GetDC(nullptr);
     HDC hdcMem = CreateCompatibleDC(hdcScreen);
 
@@ -53,7 +52,7 @@ static HBITMAP RenderIconBitmap(uint8_t bgR, uint8_t bgG, uint8_t bgB,
     const float cx = S * 0.5f;
     const float cy = S * 0.5f;
     const float outerR = S * 0.5f - 0.5f;
-    const float innerR = outerR - 1.0f;
+    const float innerR = outerR - static_cast<float>(S) / FloatingIcon::ICON_SIZE;
 
     for (int y = 0; y < S; y++) {
         for (int x = 0; x < S; x++) {
@@ -97,7 +96,7 @@ static HBITMAP RenderIconBitmap(uint8_t bgR, uint8_t bgG, uint8_t bgB,
         // Use "Segoe UI" — available on Win7+. "Segoe UI Variable Text" is Win11-only
         // and CreateFontW silently substitutes (never returns NULL), so fallback was dead code.
         HFONT hFont = CreateFontW(
-            12, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+            S / 2, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
 
@@ -167,18 +166,9 @@ bool FloatingIcon::Create(HINSTANCE hInstance, bool initialVietnamese) {
         return false;
 
     g_floatingInstance = this;
-    RenderCachedBitmaps();
+    Place();
 
-    if (posX_ == INT32_MIN || posY_ == INT32_MIN)
-        ComputeDefaultPosition();
-    int x = posX_, y = posY_;
-    ClampToWorkArea(x, y);
-
-    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, ICON_SIZE, ICON_SIZE,
-                 SWP_NOACTIVATE | SWP_NOSIZE);
-    ApplyBitmap();
-
-    NEXTKEY_LOG(L"FloatingIcon created at (%d,%d)", x, y);
+    NEXTKEY_LOG(L"FloatingIcon created at (%d,%d), %d px", posX_, posY_, size_);
     return true;
 }
 
@@ -190,16 +180,33 @@ void FloatingIcon::Destroy() noexcept {
     if (bmpV_) { DeleteObject(bmpV_); bmpV_ = nullptr; }
     if (bmpE_) { DeleteObject(bmpE_); bmpE_ = nullptr; }
     visible_ = false;
+    isDragging_ = false;
     if (g_floatingInstance == this) {
         g_floatingInstance = nullptr;
     }
 }
 
-void FloatingIcon::RenderCachedBitmaps() noexcept {
+void FloatingIcon::Place() noexcept {
+    const bool useDefault = posX_ == INT32_MIN || posY_ == INT32_MIN;
+    // Twice: the monitor the icon lands on decides its size, and the default
+    // corner and the clamp both depend on that size.
+    for (int pass = 0; pass < 2; ++pass) {
+        if (useDefault) ComputeDefaultPosition();
+        int x = posX_, y = posY_;
+        ClampToWorkArea(x, y, size_);
+        SetWindowPos(hwnd_, HWND_TOPMOST, x, y, size_, size_, SWP_NOACTIVATE);
+        SetSize(ScaleHelper::scaleForWindow(hwnd_, ICON_SIZE));
+    }
+    ApplyBitmap();
+}
+
+void FloatingIcon::SetSize(int size) noexcept {
+    if (size == size_ && bmpV_) return;
+    size_ = size;
     if (bmpV_) DeleteObject(bmpV_);
     if (bmpE_) DeleteObject(bmpE_);
-    bmpV_ = RenderIconBitmap(V_R, V_G, V_B, L"V");
-    bmpE_ = RenderIconBitmap(E_R, E_G, E_B, L"E");
+    bmpV_ = RenderIconBitmap(V_R, V_G, V_B, L"V", size_);
+    bmpE_ = RenderIconBitmap(E_R, E_G, E_B, L"E", size_);
 }
 
 void FloatingIcon::SetVietnameseMode(bool enabled) noexcept {
@@ -215,24 +222,15 @@ void FloatingIcon::SetVisible(bool visible) noexcept {
     visible_ = visible;
     if (hwnd_) {
         ShowWindow(hwnd_, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
-        if (visible) {
-            ApplyBitmap();
-        }
+        // Windows does not promise to report scale changes to a hidden window.
+        if (visible) Place();
     }
 }
 
 void FloatingIcon::SetPosition(int x, int y) noexcept {
     posX_ = x;
     posY_ = y;
-    if (hwnd_) {
-        if (posX_ == INT32_MIN || posY_ == INT32_MIN)
-            ComputeDefaultPosition();
-        int cx = posX_, cy = posY_;
-        ClampToWorkArea(cx, cy);
-        SetWindowPos(hwnd_, HWND_TOPMOST, cx, cy, ICON_SIZE, ICON_SIZE,
-                     SWP_NOACTIVATE | SWP_NOSIZE);
-        if (visible_) ApplyBitmap();
-    }
+    if (hwnd_) Place();
 }
 
 void FloatingIcon::ComputeDefaultPosition() noexcept {
@@ -243,17 +241,18 @@ void FloatingIcon::ComputeDefaultPosition() noexcept {
     HMONITOR mon = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(mon, &mi);
-    posX_ = mi.rcWork.right - ICON_SIZE - MARGIN;
-    posY_ = mi.rcWork.bottom - ICON_SIZE - MARGIN;
+    const int inset = size_ + MulDiv(MARGIN, size_, ICON_SIZE);
+    posX_ = mi.rcWork.right - inset;
+    posY_ = mi.rcWork.bottom - inset;
 }
 
-void FloatingIcon::ClampToWorkArea(int& x, int& y) noexcept {
+void FloatingIcon::ClampToWorkArea(int& x, int& y, int size) noexcept {
     POINT pt = { x, y };
     HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(mon, &mi);
-    const int maxX = mi.rcWork.right - ICON_SIZE;
-    const int maxY = mi.rcWork.bottom - ICON_SIZE;
+    const int maxX = mi.rcWork.right - size;
+    const int maxY = mi.rcWork.bottom - size;
     if (x < mi.rcWork.left) x = mi.rcWork.left;
     if (y < mi.rcWork.top) y = mi.rcWork.top;
     if (x > maxX) x = maxX;
@@ -273,7 +272,7 @@ void FloatingIcon::ApplyBitmap() noexcept {
     RECT rc;
     GetWindowRect(hwnd_, &rc);
     POINT ptPos = { rc.left, rc.top };
-    SIZE sizeWnd = { ICON_SIZE, ICON_SIZE };
+    SIZE sizeWnd = { size_, size_ };
     POINT ptSrc = { 0, 0 };
     BLENDFUNCTION blend = {};
     blend.BlendOp = AC_SRC_OVER;
@@ -291,11 +290,11 @@ LRESULT CALLBACK FloatingIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     switch (msg) {
     case WM_NCHITTEST: {
         // Hit-test: only the circle area is draggable, rest is click-through
-        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-        ScreenToClient(hwnd, &pt);
-        float dx = pt.x + 0.5f - FloatingIcon::ICON_SIZE * 0.5f;
-        float dy = pt.y + 0.5f - FloatingIcon::ICON_SIZE * 0.5f;
-        float r = FloatingIcon::ICON_SIZE * 0.5f;
+        RECT rc;
+        GetWindowRect(hwnd, &rc);
+        float r = (rc.right - rc.left) * 0.5f;
+        float dx = GET_X_LPARAM(lParam) + 0.5f - rc.left - r;
+        float dy = GET_Y_LPARAM(lParam) + 0.5f - rc.top - r;
         if (dx * dx + dy * dy <= r * r)
             return HTCAPTION;       // Draggable
         return HTTRANSPARENT;       // Click-through outside circle
@@ -304,15 +303,34 @@ LRESULT CALLBACK FloatingIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     case WM_NCLBUTTONDBLCLK:
         return 0;  // Ignore double-click (don't maximize)
 
+    case WM_ENTERSIZEMOVE:
+        if (g_floatingInstance) g_floatingInstance->isDragging_ = true;
+        return 0;
+
     case WM_EXITSIZEMOVE:
         // User finished dragging — update in-memory position.
         // Persisted to TOML at app exit only (no file I/O on drag).
         if (g_floatingInstance) {
+            g_floatingInstance->isDragging_ = false;
             RECT rc;
             GetWindowRect(hwnd, &rc);
             g_floatingInstance->posX_ = rc.left;
             g_floatingInstance->posY_ = rc.top;
             g_floatingInstance->ApplyBitmap();
+        }
+        return 0;
+
+    case WM_DPICHANGED:
+        if (g_floatingInstance && g_floatingInstance->isDragging_) {
+            // The suggested corner keeps the icon under the cursor.
+            const auto* suggested = reinterpret_cast<const RECT*>(lParam);
+            const int size = MulDiv(ICON_SIZE, LOWORD(wParam), ScaleHelper::DEFAULT_DPI);
+            g_floatingInstance->SetSize(size);
+            SetWindowPos(hwnd, nullptr, suggested->left, suggested->top, size, size,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            g_floatingInstance->ApplyBitmap();
+        } else if (g_floatingInstance && g_floatingInstance->hwnd_) {
+            g_floatingInstance->Place();
         }
         return 0;
 
@@ -328,13 +346,7 @@ LRESULT CALLBACK FloatingIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             // is left untouched so a shrink (e.g. a game switching resolution)
             // followed by a restore snaps back to the original spot instead
             // of staying wherever the shrink clamped it to.
-            int x = g_floatingInstance->posX_, y = g_floatingInstance->posY_;
-            FloatingIcon::ClampToWorkArea(x, y);
-            SetWindowPos(g_floatingInstance->hwnd_, HWND_TOPMOST, x, y,
-                         FloatingIcon::ICON_SIZE, FloatingIcon::ICON_SIZE,
-                         SWP_NOACTIVATE | SWP_NOSIZE);
-            if (g_floatingInstance->visible_)
-                g_floatingInstance->ApplyBitmap();
+            g_floatingInstance->Place();
         }
         return 0;
     }

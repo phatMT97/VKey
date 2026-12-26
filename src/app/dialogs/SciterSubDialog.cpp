@@ -4,7 +4,7 @@
 #include "SciterSubDialog.h"
 #include "../resource.h"
 #include "helpers/AppHelpers.h"
-#include "sciter/ScaleHelper.h"
+#include "system/ScaleHelper.h"
 #include "sciter/SciterHelper.h"
 #include "system/DarkModeHelper.h"
 #include "core/config/ConfigManager.h"

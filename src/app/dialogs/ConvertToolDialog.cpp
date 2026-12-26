@@ -8,7 +8,7 @@
 #include "helpers/AppHelpers.h"
 #include "helpers/ConvertFile.h"
 #include "core/Strings.h"
-#include "sciter/ScaleHelper.h"
+#include "system/ScaleHelper.h"
 #include "sciter-x-dom.hpp"
 #include <windows.h>
 #include <algorithm>

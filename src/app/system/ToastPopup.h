@@ -14,6 +14,9 @@ class ToastPopup {
 public:
     static void Show(const std::wstring& message, DWORD durationMs = 1500);
 
+    /// Draw the toast into `rc`. Text, icon and spacing follow its width.
+    static void Paint(HDC hdc, const RECT& rc, const std::wstring& message, bool dark);
+
 private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     static void RegisterWindowClass();
