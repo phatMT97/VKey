@@ -547,6 +547,16 @@ template<typename CharStateT>
     return false;
 }
 
+/// Exactly two o in front of c or ng are a rhyme (moóc, goòng), not a stretched
+/// vowel, so the tone belongs on the second one.
+template<typename CharStateT>
+[[nodiscard]] inline bool IsOocRhyme(const CharStateT* states, size_t count, size_t secondO) noexcept {
+    const auto baseAt = [&](size_t i) { return i < count ? states[i].base : L'\0'; };
+    if (secondO == 0 || baseAt(secondO) != L'o' || baseAt(secondO - 1) != L'o') return false;
+    if (secondO > 1 && baseAt(secondO - 2) == L'o') return false;
+    return baseAt(secondO + 1) == L'c' || (baseAt(secondO + 1) == L'n' && baseAt(secondO + 2) == L'g');
+}
+
 /// P4 guard for tone relocation: returns true if the target vowel was selected
 /// by FindToneTarget's P4 default (rightmost vowel, no diphthong rule for the
 /// last two vowels). Prevents tone sliding when repeated vowels are typed,
@@ -569,6 +579,7 @@ template<typename CharStateT>
         break;
     }
     if (targetIdx != vLast || v2nd == SIZE_MAX || vLast != v2nd + 1) return false;
+    if (IsOocRhyme(states, count, vLast)) return false;
 
     int fi = DiphthongVowelIndex(states[v2nd].base);
     int li = DiphthongVowelIndex(states[vLast].base);

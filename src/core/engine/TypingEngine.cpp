@@ -902,6 +902,7 @@ bool TypingEngine::ProcessTone(Tone newTone, wchar_t keyChar, size_t cachedTarge
 
     // Escape: same tone → clear tone and put the consumed key back as a literal
     if (target.tone == newTone) {
+        if (KeepLateRepeat()) return true;
         target.tone = Tone::None;
         const size_t consumedRawIdx = target.toneRawIdx;
         const bool isSynthetic = target.syntheticTone;
@@ -1501,6 +1502,8 @@ bool TypingEngine::HandleHornW(TypingAction /*action*/, wchar_t c) {
             return true;
         }
 
+        if (oMod == Modifier::Horn && KeepLateRepeat()) return true;
+
         // Escape: ươ → uo (third press for h/th/kh, second press for others)
         if (uMod == Modifier::Horn && oMod == Modifier::Horn) {
             states_[pairU].mod = Modifier::None;
@@ -1528,6 +1531,7 @@ bool TypingEngine::HandleHornW(TypingAction /*action*/, wchar_t c) {
     // P4: Escape - clear existing modifier and add 'w' as literal
     // Must be before standalone applications (P5-P7) so that second 'w'
     // escapes the first modification.
+    if ((hornedIdx != SIZE_MAX || brevedIdx != SIZE_MAX) && KeepLateRepeat()) return true;
     if (hornedIdx != SIZE_MAX) {
         // Special case: P8-synthesized ư (ww → w escape)
         // Only erase when synthetic ư is the last state (immediate ww sequence).
@@ -1659,6 +1663,7 @@ bool TypingEngine::HandleStrokeD(TypingAction /*action*/, wchar_t c) {
             WouldModifierKeyMatchExclusion(towlower(c))) {
             return false;
         }
+        if (KeepLateRepeat()) return true;
         target.mod = Modifier::None;
         escape_.escape(EscapeKind::Stroke);
         ProcessChar(c);
@@ -1727,6 +1732,34 @@ void TypingEngine::RestoreConsumedKeyInPlace(size_t consumedRawIdx, wchar_t esca
         if (states_[i].rawIdx > consumedRawIdx) { at = i; break; }
     }
     states_.insert(states_.begin() + static_cast<ptrdiff_t>(at), s);
+}
+
+//-----------------------------------------------------------------------------
+// Late repeat of a mark key
+//-----------------------------------------------------------------------------
+
+bool TypingEngine::KeepLateRepeat() {
+    const size_t count = rawInput_.size();
+    if (count < 2 || towlower(rawInput_[count - 2]) == towlower(rawInput_[count - 1])) return false;
+    if (config_.allowEnglishBypass || !RestoresKeysOnCommit(ComposeAll())) return false;
+    // Only keys that were really typed can be shown: a word read back from text
+    // has marks whose keys nobody knows.
+    auto typed = escRawHistory_.begin();
+    for (const wchar_t key : rawInput_) {
+        typed = std::find(typed, escRawHistory_.end(), key);
+        if (typed == escRawHistory_.end()) return false;
+        ++typed;
+    }
+
+    states_.assign(count, CharState{});
+    for (size_t i = 0; i < count; ++i) {
+        states_[i].base = towlower(rawInput_[i]);
+        states_[i].isUpper = iswupper(rawInput_[i]) != 0;
+        states_[i].rawIdx = i;
+    }
+    quickStartKey_ = 0;
+    escape_.escape(EscapeKind::Tone);  // Like a cancel: later mark keys stay letters
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -1871,9 +1904,14 @@ void TypingEngine::RelocateToneToTarget() {
     if (IsToneRelocBlockedByP4(states_.data(), states_.size(), targetIdx, config_.modernOrtho))
         return;
 
-    states_[targetIdx].tone = states_[tonedIdx].tone;
-    states_[targetIdx].toneRawIdx = states_[tonedIdx].toneRawIdx;
-    states_[targetIdx].syntheticTone = states_[tonedIdx].syntheticTone;
+    // "mosoojc": the second o already has a tone of its own, and the later key counts.
+    const bool hasLaterTone = states_[targetIdx].HasTone() &&
+                              IsOocRhyme(states_.data(), states_.size(), targetIdx);
+    if (!hasLaterTone) {
+        states_[targetIdx].tone = states_[tonedIdx].tone;
+        states_[targetIdx].toneRawIdx = states_[tonedIdx].toneRawIdx;
+        states_[targetIdx].syntheticTone = states_[tonedIdx].syntheticTone;
+    }
     states_[tonedIdx].tone = Tone::None;
     states_[tonedIdx].toneRawIdx = SIZE_MAX;
     states_[tonedIdx].syntheticTone = false;
@@ -2094,6 +2132,39 @@ const std::wstring& TypingEngine::Peek() const {
     return ComposeAll();
 }
 
+bool TypingEngine::RestoresKeysOnCommit(const std::wstring& composed) const {
+    // An active quick consonant (nn→ng, cc→ch, etc.) was typed on purpose;
+    // restoring would undo the conversion the user wanted.
+    if (!config_.spellCheckEnabled || !config_.autoRestoreEnabled || qc_.hasActive()) return false;
+
+    bool shouldRestore = spellCheckDisabled_;  // Already known Invalid
+    bool unfinishedNucleus = false;
+
+    // Also restore ValidPrefix at commit time — incomplete words like "úẻ"
+    // (from typing "user") are ValidPrefix during typing (allowing future
+    // modifiers) but should auto-restore when the user commits.
+    if (!shouldRestore && !states_.empty()) {
+        bool isBareCircumflexA = (states_.size() == 1 &&
+                                  states_[0].base == L'a' &&
+                                  states_[0].mod == Modifier::Circumflex);
+        auto result = Phonology::ValidateSyllableState(states_.data(), states_.size(), config_.allowZwjf);
+        shouldRestore = (result == Phonology::SyllableState::ValidPrefix && !isBareCircumflexA);
+        unfinishedNucleus = shouldRestore && std::any_of(states_.begin(), states_.end(),
+            [](const CharState& state) { return state.IsVowel(); });
+    }
+    if (!shouldRestore) return false;
+
+    // Spell exclusion list takes priority. HasIntentionalStrokeD heuristic
+    // also protects abbreviations like đt, đh while restoring đwa, ăndd.
+    if (IsSpellExcluded(states_.data(), states_.size(), config_.spellExclusions,
+                        [](const CharState& s) { return Compose(s); })) {
+        return false;
+    }
+    // A plausible but unfinished nucleus is a typing prefix, not a
+    // consonant abbreviation. Explicit exclusions still take priority.
+    return unfinishedNucleus || !HasIntentionalStrokeD(rawInput_, composed);
+}
+
 std::wstring TypingEngine::Commit() {
     // Word boundary = last chance for the oo-coda, so an unresolved provisional
     // oo-tone can never close validly (voọc/soóc/goòng already have their 'c'/
@@ -2122,65 +2193,28 @@ std::wstring TypingEngine::Commit() {
         }
     }
 
-    // Guard: skip auto-restore when any of these are true:
-    //  - spell check / auto-restore not enabled
-    //  - an active quick consonant (nn→ng, cc→ch, etc.) was applied — user did
-    //    this intentionally; restoring would undo the conversion they wanted.
-    //    (qc_.hasActive() when quick consonant is active)
-    bool skipAutoRestore = !config_.spellCheckEnabled
-                        || !config_.autoRestoreEnabled
-                        || qc_.hasActive();
-    if (!skipAutoRestore) {
-        bool shouldRestore = spellCheckDisabled_;  // Already known Invalid
-        bool unfinishedNucleus = false;
-
-        // Also restore ValidPrefix at commit time — incomplete words like "úẻ"
-        // (from typing "user") are ValidPrefix during typing (allowing future
-        // modifiers) but should auto-restore when the user commits.
-        if (!shouldRestore && !states_.empty()) {
-            bool isBareCircumflexA = (states_.size() == 1 &&
-                                      states_[0].base == L'a' &&
-                                      states_[0].mod == Modifier::Circumflex);
-            auto result = Phonology::ValidateSyllableState(states_.data(), states_.size(), config_.allowZwjf);
-            shouldRestore = (result == Phonology::SyllableState::ValidPrefix && !isBareCircumflexA);
-            unfinishedNucleus = shouldRestore && std::any_of(states_.begin(), states_.end(),
-                [](const CharState& state) { return state.IsVowel(); });
+    if (RestoresKeysOnCommit(composed)) {
+        std::wstring raw(rawInput_.begin(), rawInput_.end());
+        // Preserve first-letter capitalization from composed form.
+        // SeedFromText (backspace-revive) stores lowercase bases in
+        // rawInput_, so without this the auto-restore would return
+        // "vkey" when the user typed "VKey". Match the capitalization
+        // of the composed string's first character.
+        if (!raw.empty() && !composed.empty() && std::iswupper(composed[0])) {
+            raw[0] = std::towupper(raw[0]);
         }
-
-        if (shouldRestore) {
-            // Spell exclusion list takes priority. HasIntentionalStrokeD heuristic
-            // also protects abbreviations like đt, đh while restoring đwa, ăndd.
-            bool excluded = IsSpellExcluded(states_.data(), states_.size(),
-                                            config_.spellExclusions,
-                                            [](const CharState& s) { return Compose(s); });
-            // A plausible but unfinished nucleus is a typing prefix, not a
-            // consonant abbreviation. Explicit exclusions still take priority.
-            bool keepComposed = excluded ||
-                                (!unfinishedNucleus && HasIntentionalStrokeD(rawInput_, composed));
-            if (!keepComposed) {
-                std::wstring raw(rawInput_.begin(), rawInput_.end());
-                // Preserve first-letter capitalization from composed form.
-                // SeedFromText (backspace-revive) stores lowercase bases in
-                // rawInput_, so without this the auto-restore would return
-                // "vkey" when the user typed "VKey". Match the capitalization
-                // of the composed string's first character.
-                if (!raw.empty() && !composed.empty() && std::iswupper(composed[0])) {
-                    raw[0] = std::towupper(raw[0]);
-                }
-                // Physical key case can differ from PushKey's explicit case
-                // intent at every position. Preserve composed case when it is
-                // the only difference, including after provisional recovery.
-                if (raw.size() == composed.size() &&
-                    std::equal(raw.begin(), raw.end(), composed.begin(),
-                        [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); })) {
-                    Reset();
-                    return composed;
-                }
-                if (ShouldAutoRestore(raw, composed)) {
-                    Reset();
-                    return raw;
-                }
-            }
+        // Physical key case can differ from PushKey's explicit case
+        // intent at every position. Preserve composed case when it is
+        // the only difference, including after provisional recovery.
+        if (raw.size() == composed.size() &&
+            std::equal(raw.begin(), raw.end(), composed.begin(),
+                [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); })) {
+            Reset();
+            return composed;
+        }
+        if (ShouldAutoRestore(raw, composed)) {
+            Reset();
+            return raw;
         }
     }
 
@@ -2572,6 +2606,7 @@ bool TypingEngine::HandleVniHorn(TypingAction /*action*/, wchar_t c) {
         // Escape: both horned — clear pair
         // (isEdge && uHorn && !oHorn already handled above by ưo→ươ forward)
         if (uHorn && oHorn) {
+            if (KeepLateRepeat()) return true;
             states_[uIdx].mod = Modifier::None;
             states_[oIdx].mod = Modifier::None;
             ProcessChar(c);
@@ -2600,6 +2635,7 @@ bool TypingEngine::HandleVniHorn(TypingAction /*action*/, wchar_t c) {
         }
         if (states_[firstU].mod == Modifier::Horn) {
             // Escape: clear horn on first u, add '7' literal (2-press cycle, same as Telex P4)
+            if (KeepLateRepeat()) return true;
             states_[firstU].mod = Modifier::None;
             ProcessChar(c);
             escape_.escape(EscapeKind::Horn);
@@ -2692,6 +2728,7 @@ bool TypingEngine::ProcessVniVowelModifier(Modifier targetMod, wchar_t key) {
         if (!states_[i].IsVowel()) continue;
         if (IsClusterConsonant(states_.data(), states_.size(), i)) continue;
         if (states_[i].mod == targetMod) {
+            if (KeepLateRepeat()) return true;
             UndoHornU(states_.data(), i);
             states_[i].mod = Modifier::None;
             ProcessChar(key);

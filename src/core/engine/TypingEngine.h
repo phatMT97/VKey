@@ -190,6 +190,15 @@ private:
     // `consumedRawIdx` is unusable or tone is synthetic (seeded from text).
     void RestoreConsumedKeyInPlace(size_t consumedRawIdx, wchar_t escapeKey, bool isSynthetic = false);
 
+    // True when Commit() gives the word back as typed (auto-restore).
+    [[nodiscard]] bool RestoresKeysOnCommit(const std::wstring& composed) const;
+
+    // Asked before a mark key cancels its own mark. In a word that Space gives back
+    // as typed, a second press that comes after other keys is a letter ("designs",
+    // "TeRiRi"), and a cancel could only lose a key: shows the typed keys and
+    // returns true. Twice in a row stays the cancel gesture ("terr" → "ter").
+    bool KeepLateRepeat();
+
     [[nodiscard]] wchar_t FindUserDefinedCombiningModifierKey(wchar_t base, Modifier mod) const;
     [[nodiscard]] wchar_t FindUserDefinedInsertKey(wchar_t base, Modifier mod, bool isUpper) const;
     [[nodiscard]] wchar_t FindUserDefinedToneKey(Tone tone) const;

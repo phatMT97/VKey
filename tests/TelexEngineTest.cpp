@@ -1070,9 +1070,12 @@ TEST(TelexEscapeSpellOnTest, ToneHoi_MixedCase_rThenShiftR) {
 TEST(TelexEscapeSpellOnTest, ToneEscape_RestoresKeyAtConsumedPosition) {
     // #209: the escape key belongs in the slot the consumed tone key occupied, not
     // after everything typed since — "t-e-r-i-r" is "teri", never "teir".
+    // Auto-restore is off here: with it on, Space gives "teri" back by itself and the
+    // late r is a letter (LateRepeatedMarkKeyIsALetterOnceTheWordIsNotVietnamese).
     TypingConfig cfg;
     cfg.inputMethod = InputMethod::Telex;
     cfg.spellCheckEnabled = true;
+    cfg.autoRestoreEnabled = false;
     TypingEngine engine(cfg);
     Testing::TypeString(engine, L"ter");
     EXPECT_EQ(engine.Peek(), L"tẻ");
@@ -1088,6 +1091,7 @@ TEST(TelexEscapeSpellOnTest, ToneEscape_ConsumedPositionKeepsShiftedCase) {
     TypingConfig cfg;
     cfg.inputMethod = InputMethod::Telex;
     cfg.spellCheckEnabled = true;
+    cfg.autoRestoreEnabled = false;
     TypingEngine engine(cfg);
     Testing::TypeString(engine, L"TeRiR");
     EXPECT_EQ(engine.Peek(), L"TeRi");
@@ -6335,6 +6339,29 @@ TEST_F(DoubleOoTest, Sooosc_CommitKeepsSooc) {
     EXPECT_EQ(engine_->Commit(), L"soóc");
 }
 
+TEST_F(DoubleOoTest, ToneTypedBeforeTheSecondOLandsOnIt) {
+    struct Case { InputMethod method; const wchar_t* keys; const wchar_t* expected; };
+    constexpr Case cases[] = {
+        {InputMethod::Telex, L"mosooc", L"moóc"}, {InputMethod::Telex, L"gofoong", L"goòng"},
+        {InputMethod::VNI, L"mo1oc", L"moóc"}, {InputMethod::VNI, L"vo5oc", L"voọc"},
+        {InputMethod::VNI, L"go2ong", L"goòng"},
+        // A tone corrected before the last letter: the later key counts.
+        {InputMethod::Telex, L"mosoojc", L"moọc"}, {InputMethod::Telex, L"gofoosng", L"goóng"},
+        {InputMethod::VNI, L"mo1o5c", L"moọc"},
+        // A stretched vowel is no rhyme, and "oon" is none yet: the tone stays where it was typed.
+        {InputMethod::Telex, L"mosooo", L"móoo"}, {InputMethod::VNI, L"mo1ooo", L"móooo"},
+        {InputMethod::VNI, L"ho5oooc", L"họoooc"}, {InputMethod::Telex, L"gofoon", L"gòon"}};
+    for (const bool modern : {false, true}) {
+        for (const auto& item : cases) {
+            config_.inputMethod = item.method;
+            config_.modernOrtho = modern;
+            TypingEngine engine(config_);
+            TypeString(engine, item.keys);
+            EXPECT_EQ(engine.Peek(), item.expected);
+        }
+    }
+}
+
 TEST_F(DoubleOoTest, Choooc_NoToneStaysLiteral) {
     TypeString(*engine_, L"choooc");          // no tone key at all
     EXPECT_EQ(engine_->Peek(), L"chooc");
@@ -6515,6 +6542,118 @@ TEST_F(AutoRestoreTest, SeedAcceptsUppercaseTildeVowels) {
         EXPECT_TRUE(engine.SeedFromText(word));
         EXPECT_EQ(engine.Peek(), word);
     }
+}
+
+// ============================================================================
+// A mark key pressed again after other keys. Space gives a word that is not
+// Vietnamese back as typed, so in such a word the second press is a letter and
+// no key may get lost (#253: "TeRiRi" keeps every r).
+// ============================================================================
+
+std::wstring CommitKeys(const TypingConfig& config, const wchar_t* keys, std::wstring* screen = nullptr) {
+    TypingEngine engine(config);
+    for (const wchar_t* key = keys; *key; ++key) {
+        if (*key == L'<') engine.Backspace();
+        else engine.PushChar(*key);
+    }
+    if (screen) *screen = engine.Peek();
+    return engine.Commit();
+}
+
+TEST_F(AutoRestoreTest, LateRepeatedMarkKeyIsALetterOnceTheWordIsNotVietnamese) {
+    for (const wchar_t* word : {L"guardrail", L"cartridge", L"aircraft", L"parameter", L"paragraph",
+                                L"designs", L"desks", L"asks", L"museums", L"nurses", L"infrared",
+                                L"dreaded", L"dedicated", L"downtown", L"lowbrow",
+                                L"terir", L"TeRiR", L"TeRiRi", L"teriri"}) {
+        std::wstring screen;
+        EXPECT_EQ(CommitKeys(config_, word, &screen), word);
+        EXPECT_EQ(screen, word);
+    }
+    config_.inputMethod = InputMethod::VNI;
+    for (const wchar_t* code : {L"a1b1c1", L"te3i3", L"a6b6c6", L"o7b7", L"a8b8"}) {
+        EXPECT_EQ(CommitKeys(config_, code), code);
+    }
+}
+
+TEST_F(AutoRestoreTest, RepeatedMarkKeyStillCancelsAMarkTheWordWouldKeep) {
+    struct Case { const wchar_t* keys; const wchar_t* expected; };
+    // Twice in a row is always the cancel gesture. Later in the word it is one as
+    // long as the word is Vietnamese, because Space would keep the mark.
+    constexpr Case cases[] = {
+        {L"terr", L"ter"}, {L"tesst", L"test"}, {L"aww", L"aw"}, {L"eee", L"ee"}, {L"ddd", L"dd"},
+        {L"euww", L"euw"}, {L"possition", L"position"}, {L"hoafnf", L"hoafn"}, {L"tosis", L"tosi"},
+        {L"tooto", L"toto"}, {L"ddod", L"dod"}, {L"bansl", L"bansl"}, {L"tests", L"test"}, {L"hurrts", L"hurts"}};
+    for (const auto& item : cases) EXPECT_EQ(CommitKeys(config_, item.keys), item.expected) << item.expected;
+}
+
+TEST_F(AutoRestoreTest, LateRepeatedMarkKeyStillCancelsWhereSpaceRestoresNothing) {
+    // Without auto-restore the second press is the only way to take the mark back.
+    TypingConfig noRestore = config_;
+    noRestore.autoRestoreEnabled = false;
+    EXPECT_EQ(CommitKeys(noRestore, L"terir"), L"teri");
+    TypingConfig noSpellCheck = config_;
+    noSpellCheck.spellCheckEnabled = false;
+    EXPECT_EQ(CommitKeys(noSpellCheck, L"terir"), L"teri");
+    TypingConfig freeTyping = config_;
+    freeTyping.allowEnglishBypass = true;
+    std::wstring screen;
+    (void)CommitKeys(freeTyping, L"terir", &screen);
+    EXPECT_EQ(screen, L"teri");
+}
+
+TEST_F(AutoRestoreTest, LateRepeatedMarkKeyNeverLosesAKey) {
+    // Every mark on every vowel, a letter that ends the Vietnamese syllable, the mark key again.
+    struct Mark { wchar_t key; const wchar_t* bases; };
+    constexpr Mark telex[] = {{L's', L"aeiouy"}, {L'f', L"aeiouy"}, {L'r', L"aeiouy"}, {L'x', L"aeiouy"},
+                              {L'j', L"aeiouy"}, {L'w', L"aou"}, {L'a', L"a"}, {L'e', L"e"}, {L'o', L"o"}};
+    constexpr Mark vni[] = {{L'1', L"aeiouy"}, {L'2', L"aeiouy"}, {L'3', L"aeiouy"}, {L'4', L"aeiouy"},
+                            {L'5', L"aeiouy"}, {L'6', L"aeo"}, {L'7', L"ou"}, {L'8', L"a"}};
+    auto sweep = [&](const auto& marks) {
+        for (const Mark& mark : marks) {
+            for (const wchar_t* base = mark.bases; *base; ++base) {
+                for (const wchar_t* onset : {L"", L"t", L"th", L"g"}) {
+                    for (const wchar_t* rest : {L"b", L"bl", L"lt", L"v"}) {
+                        for (const wchar_t* end : {L"", L"a", L"i", L"n"}) {
+                            const std::wstring keys = std::wstring(onset) + *base + mark.key + rest + mark.key + end;
+                            EXPECT_EQ(CommitKeys(config_, keys.c_str()), keys);
+                        }
+                    }
+                }
+            }
+        }
+    };
+    sweep(telex);
+    config_.inputMethod = InputMethod::VNI;
+    sweep(vni);
+}
+
+TEST_F(AutoRestoreTest, LateRepeatLeavesAReopenedWordAlone) {
+    // Backspace over the space gives the engine text, not keys: nobody knows where the r was.
+    // Marks typed and deleted again on the way ("nsf<") must not make it look typed.
+    struct Case { const wchar_t* text; const wchar_t* keys; const wchar_t* expected; };
+    constexpr Case cases[] = {
+        {L"của", L"br", L"cuabr"}, {L"mưa", L"bw", L"muabw"},
+        {L"của", L"nsf<nsf<bf", L"cuabf"}, {L"mưa", L"<nsf<ow<aa<kw", L"muakw"}};
+    for (const auto& item : cases) {
+        ASSERT_TRUE(engine_->SeedFromText(item.text));
+        for (const wchar_t* key = item.keys; *key; ++key) {
+            if (*key == L'<') engine_->Backspace();
+            else engine_->PushChar(*key);
+        }
+        EXPECT_EQ(engine_->Peek(), item.expected);
+    }
+}
+
+TEST_F(AutoRestoreTest, KeysAreLettersAfterALateRepeatUntilBackspace) {
+    EXPECT_EQ(CommitKeys(config_, L"dodegdd"), L"dodegdd");
+    EXPECT_EQ(CommitKeys(config_, L"terirs"), L"terirs");
+    std::wstring screen;
+    EXPECT_EQ(CommitKeys(config_, L"guardr<", &screen), L"guard");
+    EXPECT_EQ(screen, L"guard");
+    EXPECT_EQ(CommitKeys(config_, L"guardr<<<x"), L"gũa");
+    // Pressed late to cancel the ẽ: one Backspace takes the extra letter away.
+    EXPECT_EQ(CommitKeys(config_, L"textx<", &screen), L"text");
+    EXPECT_EQ(screen, L"text");
 }
 
 }  // namespace
