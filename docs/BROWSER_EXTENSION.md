@@ -5,6 +5,8 @@
 > Chrome Web Store or Firefox AMO. Enable **Hỗ trợ trình duyệt** in VKey's
 > **Tiện ích mở rộng** menu; VKey can download the matching `VKeyBrowserHost.exe`.
 
+Popup báo chưa kết nối được VKey? Xem [Xử lý lỗi kết nối](#xử-lý-lỗi-kết-nối).
+
 VKey can restore a per-domain V/E mode for the current browser session and
 accept persistent hard routes from the companion
 [VKey Browser](https://github.com/phatMT97/VKey-Browser) extension.
@@ -13,7 +15,8 @@ The extension offers three routes:
 
 - **Remember V/E from hotkey:** after an accepted V/E toggle, the native host
   returns only the resulting mode and active hostname. The extension remembers
-  that pair for the current browser session and restores it on tab focus.
+  that pair for the current browser session and restores it on tab focus. V or E
+  can also be picked in the popup.
 - **English (hard):** force English for the configured domain and block V/E
   toggles while the rule is active.
 - **TSF compatibility (hard):** route the configured domain through VKey TSF.
@@ -23,19 +26,26 @@ The extension offers three routes:
   must be enabled; otherwise this route safely falls back to the normal hook.
 
 Learned V/E state lives in extension `storage.session` and is cleared when the
-browser closes/restarts. Hard rules live in extension `storage.local` and remain
-until the user removes them. VKey does not write learned browser domains into
-its TOML config. While browser context routing is active, the same hotkey is not
-also persisted as a browser-wide Smart Switch entry such as `chrome.exe`; when
-the extension is paused, normal app-level Smart Switch behavior resumes.
+browser closes/restarts, unless the user turns on
+**Giữ trạng thái V/E đã học sau khi restart**, which keeps it in `storage.local`.
+Hard rules live in extension `storage.local` and remain until the user removes
+them. VKey does not write learned browser domains into its TOML config. While
+browser context routing is active, the same hotkey is not also persisted as a
+browser-wide Smart Switch entry such as `chrome.exe`; when the extension is
+paused, normal app-level Smart Switch behavior resumes.
 
 ## Yêu cầu
 
-- Windows 10/11 và bản VKey có mục **Hỗ trợ trình duyệt** trong menu
-  **Tiện ích mở rộng**. VKey sẽ hỏi tải `VKeyBrowserHost.exe` nếu chưa có.
-- Repo [VKey-Browser](https://github.com/phatMT97/VKey-Browser) đã được tải và
-  giải nén; thư mục được chọn khi cài phải chứa `manifest.json`.
-- Muốn dùng route **TSF tương thích**, bật hỗ trợ ứng dụng TSF trong VKey.
+- Windows 10/11 và VKey từ bản 4.4.0 (Cốc Cốc cần từ bản 4.4.1), đã bật mục
+  **Hỗ trợ trình duyệt** trong menu **Tiện ích mở rộng**. VKey sẽ hỏi tải
+  `VKeyBrowserHost.exe` nếu chưa có.
+- File `vkey-browser-chrome-<version>.zip` từ trang
+  [Releases](https://github.com/phatMT97/VKey-Browser/releases/latest) của
+  VKey-Browser, đã giải nén; thư mục được chọn khi cài phải chứa `manifest.json`.
+  Riêng Firefox cần mã nguồn của repo
+  [VKey-Browser](https://github.com/phatMT97/VKey-Browser).
+- Muốn dùng route **TSF tương thích**, bật **Dùng TSF cho ứng dụng** trong cài đặt
+  VKey (bản Classic ghi là **Dùng TSF cho danh sách**).
 
 Khi bật Hỗ trợ trình duyệt, VKey tạo native-messaging manifest theo user tại
 `%APPDATA%\VKey\native-messaging` và đăng ký cho Chrome, Edge, Brave, Vivaldi,
@@ -57,7 +67,7 @@ file đã xác thực.
    - Cốc Cốc: `coccoc://extensions` (Cốc Cốc dùng chung đăng ký native
      messaging của Chrome nên không cần đăng ký riêng)
 3. Bật **Developer mode**.
-4. Chọn **Load unpacked** và chọn thư mục VKey-Browser có `manifest.json`.
+4. Chọn **Load unpacked** và chọn thư mục vừa giải nén, nơi có `manifest.json`.
 5. Ghim VKey Browser lên toolbar để đổi route của trang hiện tại.
 
 ## Cài tạm trên Firefox
@@ -79,8 +89,8 @@ bản XPI được ký qua AMO.
 Extension có ba lựa chọn:
 
 - **Tự nhớ V/E theo hotkey:** hostname chưa biết kế thừa trạng thái hiện tại.
-  Sau khi người dùng đổi V/E, extension nhớ kết quả trong phiên và khôi phục khi
-  quay lại hostname đó.
+  Sau khi người dùng đổi V/E bằng hotkey hoặc chọn thẳng trong popup, extension
+  nhớ kết quả trong phiên và khôi phục khi quay lại hostname đó.
 - **Luôn gõ English (hard):** khóa E và chặn hotkey đổi V/E trên hostname.
 - **TSF tương thích (hard):** cố định TSF cho editor/forum bị lỗi với hook; V/E
   vẫn được nhớ theo hotkey độc lập với lựa chọn engine.
@@ -92,6 +102,11 @@ rule nhưng xóa context hiệu lực khỏi NexusKey; bật lại sẽ áp dụ
 Rule được áp dụng cho hostname và các subdomain của nó. Extension theo dõi đổi
 tab, navigation và focus cửa sổ, nên không cần mở popup lại sau mỗi lần chuyển.
 
+Tab mới và các trang riêng của trình duyệt dùng chung một mục; mặc định extension
+không can thiệp ở đó. Nếu hay gõ địa chỉ ở tab mới, bấm
+**Khóa English cho tab mới** trong trang quản lý tên miền: các trang này sẽ luôn ở
+E, còn V/E của từng website vẫn giữ nguyên.
+
 Ví dụ:
 
 1. Trên `google.com`, nhấn hotkey để chuyển sang V.
@@ -102,17 +117,39 @@ Ví dụ:
 
 ## Xử lý lỗi kết nối
 
-Nếu popup lưu rule nhưng VKey không đổi chế độ:
+Khi extension chưa làm việc được với VKey, icon của nó hiện dấu `!`. Mở popup để
+xem trạng thái, lý do và cách xử lý (từ extension 0.3.0):
 
-1. Xem trạng thái trong popup. **Chưa kết nối VKeyBrowserHost** nghĩa là trình
-   duyệt chưa mở được native host.
-2. Kiểm tra `VKeyBrowserHost.exe` nằm cạnh đúng file VKey đang chạy. Các bản
-   VKey cũ không kèm file này sẽ không dùng được extension.
-3. Thoát hoàn toàn VKey rồi mở lại để tạo manifest trong
-   `%APPDATA%\VKey\native-messaging` và đăng ký registry theo user.
-4. Khởi động lại browser và reload extension.
-5. Với TSF, xác nhận hỗ trợ ứng dụng TSF đang bật trong VKey; nếu chưa bật,
-   route TSF sẽ an toàn quay về hook bình thường.
+- **Chưa kết nối VKey:** trình duyệt chưa mở được phần hỗ trợ của VKey.
+  - Trong menu VKey, bật **Tiện ích mở rộng → Hỗ trợ trình duyệt** và đồng ý nếu
+    VKey hỏi tải `VKeyBrowserHost.exe`. Nếu mục này đang bật, tắt rồi bật lại.
+  - File đó phải đúng phiên bản và nằm cạnh file VKey đang chạy, nên mục trên có
+    thể tự tắt sau khi cập nhật VKey. Khi đó chỉ cần bật lại.
+  - Nếu vừa chuyển VKey sang thư mục khác, mở VKey một lần từ thư mục mới.
+- **VKey từ chối kết nối:** thường do VKey đang cài cũ hơn extension. Hãy cập
+  nhật VKey; Cốc Cốc cần từ bản 4.4.1.
+- **Extension không phản hồi:** bấm **Reload** ở VKey Browser trong trang quản lý
+  extension của trình duyệt.
+
+Không cần khởi động lại trình duyệt: extension tự thử lại, và thử lại ngay khi mở
+popup hoặc quay lại cửa sổ trình duyệt.
+
+Nếu popup báo **Đã kết nối VKey** mà V/E không đổi theo website:
+
+- Kiểm tra VKey có đang chạy không (icon ở khay hệ thống). Khi VKey đã thoát,
+  popup vẫn có thể báo đã kết nối.
+- Xem dấu trên icon của extension: `OFF` là công tắc
+  **Bật điều hướng theo website** đang tắt, `EN` là website đang bị một rule
+  English (hard) khóa ở E.
+- Nếu trình duyệt nằm trong danh sách khóa E/V theo ứng dụng của VKey, V/E đã nhớ
+  cho website không có tác dụng.
+- Rule **TSF tương thích** cần bật TSF trong VKey như ở [Yêu cầu](#yêu-cầu); nếu
+  chưa bật, route TSF sẽ an toàn quay về hook bình thường.
+
+Extension từ 0.2.0 trở về trước ghi **Chưa kết nối VKeyBrowserHost** và không nói
+lý do. Hãy tải bản mới từ trang
+[Releases](https://github.com/phatMT97/VKey-Browser/releases/latest), chép đè lên
+thư mục đã cài rồi bấm **Reload**.
 
 ## Privacy and failure behavior
 
@@ -143,6 +180,11 @@ Protocol 2 separates the persistent hard `route` from the session `mode`:
 `route` accepts `default`, `english`, or `tsf`. `mode` accepts `default`,
 `vietnamese`, or `english`. A hard-English route wins over `mode`.
 
+New tabs and the browser's own pages share one entry. Once the user has set a
+mode or rule for it, extension 0.3.0 and later sends `browser:internal` as their
+`hostname`. The colon keeps that name from matching a real site, so the host must
+keep accepting colons.
+
 An accepted V/E toggle is sent to the owning browser connection within about
 50 ms while the browser is focused:
 
@@ -165,6 +207,10 @@ focus, but cannot detect `google.com` while the user is still typing it into the
 omnibox. Implementations based on UI Automation were deliberately rejected:
 they are browser-specific, fragile, and too expensive to place near the input
 hook.
+
+For addresses typed in a new tab, extension 0.3.0 and later can lock English just
+for new tabs and the browser's own pages (**Khóa English cho tab mới**). On an
+open website the address bar follows that site's mode.
 
 ## TSF visual behavior
 
