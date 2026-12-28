@@ -301,6 +301,13 @@ LRESULT CALLBACK SettingsDialog::SubclassProc(
         return 0;
     }
 
+    // On a monitor with another display scale the card is not exactly as high in
+    // proportion: lines of text are whole pixels. Measured at the end of a drag as
+    // well, because until then the move loop puts the size back.
+    if (msg == WM_DPICHANGED || msg == WM_EXITSIZEMOVE) {
+        SetTimer(hwnd, TIMER_RESIZE_WINDOW, 50, nullptr);
+    }
+
     // Handle timer for window resize after CSS transition
     if (msg == WM_TIMER && wParam == TIMER_RESIZE_WINDOW) {
         KillTimer(hwnd, TIMER_RESIZE_WINDOW);
@@ -956,6 +963,11 @@ void SettingsDialog::handleButtonClick(const std::wstring& id) {
     }
     else if (id == L"btn-check-update") {
         startUpdateCheck();
+        return;
+    }
+    else if (id == L"update-banner-later") {
+        // The page hides the banner, which leaves the window too high.
+        SetTimer(get_hwnd(), TIMER_RESIZE_WINDOW, 10, nullptr);
         return;
     }
     else if (id == L"btn-report-issue") {
