@@ -19,7 +19,6 @@ Bản cập nhật giúp VKey chạy nhẹ hơn và gõ chính xác hơn.
 - Gõ sót một dấu được sửa đúng nhiều hơn, như `nươc` → `nước`, `viêc` → `việc`, `đén` → `đến`.
 - VKey nhìn cả từ đứng trước để chọn chữ: `chủ nhât` → `chủ nhật`, nhưng `duy nhât` → `duy nhất`.
 - **Tự ghi nhớ từ bạn muốn giữ nguyên:** VKey sửa `Adam` thành `Dâm`? Xóa đi, gõ lại `Adam` rồi viết tiếp, từ đó về sau VKey giữ nguyên từ này. Xem lại, xóa bớt từ đã nhớ hoặc tắt tính năng trong **Từ điển & Loại trừ chính tả**.
-- Ở mức Nâng cao, thêm `hđ` vào **Loại trừ chính tả** không còn làm `hđlđ`, `hđnd` ra `hdlđ`, `hdnd`.
 - Fix một số bug UI.
 
 ## Lưu ý khi nâng cấp
