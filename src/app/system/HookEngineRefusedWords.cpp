@@ -27,7 +27,7 @@ constexpr std::uint64_t kSavePauseMs = 5000;    // no key for this long
 constexpr std::uint64_t kSaveRetryMs = 60000;   // after a failed save
 }  // namespace
 
-void HookEngine::WatchCommitForRefusedWord(std::wstring_view raw, std::wstring_view text,
+void HookEngine::WatchCommitForRefusedWord(std::wstring_view shown, std::wstring_view text,
                                            CommitMode mode) {
     VKEY_ASSERT_HOOK_THREAD();
     if (mode == CommitMode::Verbatim) {  // context switch, not the user's choice
@@ -35,7 +35,7 @@ void HookEngine::WatchCommitForRefusedWord(std::wstring_view raw, std::wstring_v
         return;
     }
     const bool normal = mode == CommitMode::Normal;
-    if (refusedWords_.OnCommit(raw, text, normal && engine_->LastCommitWasCorrected())) {
+    if (refusedWords_.OnCommit(shown, text, normal && engine_->LastCommitWasCorrected())) {
         QueueRefusedWord(true, refusedWords_.Learnt());
     }
     if (!refusedWords_.HasCandidate()) return;

@@ -158,7 +158,7 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
    - **Sửa, xóa:** chọn từ trong danh sách để sửa, hoặc nhấn **Xóa** để bỏ từ đó.
    - **Nạp, xuất file:** **Nạp từ file...** nhập nhiều từ từ một file `.txt`; **Xuất ra file...** lưu lại từ điển.
 
-**Tự ghi nhớ từ bạn xóa đi gõ lại** *(Mặc định: Bật)*: khi VKey sửa một từ mà bạn xóa đi, gõ lại đúng các phím đó rồi viết tiếp từ sau, VKey hiểu là bạn muốn giữ nguyên và tự thêm từ ấy vào danh sách này. Ví dụ: `Adam` bị sửa thành `Dâm`, bạn xóa đi, gõ lại `Adam` rồi viết tiếp thì từ đó về sau `Adam` được giữ nguyên. Từ mới có tác dụng ngay và được lưu xuống file khi bạn ngừng gõ vài giây hoặc khi thoát VKey. Nếu từ nào bị nhớ nhầm, chọn nó trong danh sách rồi nhấn **Xóa**. VKey không ghi nhớ khi bạn gõ trong ứng dụng dùng TSF.
+**Tự ghi nhớ từ bạn xóa đi gõ lại** *(Mặc định: Bật)*: khi VKey sửa một từ mà bạn xóa đi bằng `Backspace`, gõ lại từ đó rồi viết tiếp từ sau, VKey hiểu là bạn muốn giữ nguyên và tự thêm từ ấy vào danh sách này. Ví dụ: `Adam` bị sửa thành `Dâm`, hoặc `ngụa` trong *ngập ngụa* bị sửa thành `ngựa`. Bạn xóa đi, gõ lại `Adam` hay `ngụa` rồi viết tiếp thì từ đó về sau từ ấy được giữ nguyên. Từ mới có tác dụng ngay và được lưu xuống file khi bạn ngừng gõ vài giây hoặc khi thoát VKey. Nếu từ nào bị nhớ nhầm, chọn nó trong danh sách rồi nhấn **Xóa**. VKey không ghi nhớ khi bạn gõ trong ứng dụng dùng TSF.
 
 Mọi thay đổi ở đây, kể cả bật hoặc tắt Kiểm tra chính tả nâng cao, có hiệu lực ngay mà không cần nhấn Lưu. Cả hook engine lẫn TSF đều nhận thay đổi mà không phải khởi động lại VKey. Bản VKey Classic thuần C++ chỉ có phần **Loại trừ chính tả**; Từ điển cá nhân và chế độ Nâng cao chỉ có ở bản dùng engine nâng cao.
 

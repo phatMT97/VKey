@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // The advanced engine corrected a word at Space, the user deleted the result and
-// typed the same letters again, and went on writing: that word is meant as typed.
-// The hook reports each commit and each reopened word here; the words that come
-// out go to the user dictionary.
+// typed the word again, and went on writing: it is meant as it stood on screen
+// (`Adam`, `ngụa`). The hook reports each commit and each reopened word here; the
+// words that come out go to the user dictionary.
 //
 // Hook thread only, except RefusedWordQueue::Drain. Fixed size: nothing here
 // allocates, locks or touches the disk (Rule 11.2).
 
 #pragma once
+
+#include "core/engine/VietnameseTables.h"
 
 #include <array>
 #include <atomic>
@@ -19,19 +21,22 @@
 
 namespace NextKey {
 
-/// A short ASCII word, stored in place.
+/// A short word, stored in place.
 class WordSlot {
 public:
     static constexpr std::size_t kMaxUnits = 64;  // same as the engine's word buffer
 
-    /// Keeps `word` in lower case; anything that is not 1..64 ASCII characters
-    /// leaves the slot empty.
+    /// Keeps `word` in lower case; anything that is not 1..64 Vietnamese letters
+    /// leaves the slot empty. VNI keys that make no word (`thu7c8`) are none.
     void Assign(std::wstring_view word) noexcept {
         size_ = 0;
         if (word.size() > kMaxUnits) return;
         for (std::size_t i = 0; i < word.size(); ++i) {
-            if (word[i] <= L' ' || word[i] > L'~') return;
-            units_[i] = Lower(word[i]);
+            wchar_t base = 0;
+            int mark = 0, tone = 0;
+            bool upper = false;
+            if (!DecomposeVietChar(word[i], base, mark, tone, upper)) return;
+            units_[i] = ToLowerVietnamese(word[i]);
         }
         size_ = word.size();
     }
@@ -44,69 +49,67 @@ public:
     [[nodiscard]] bool Matches(std::wstring_view word) const noexcept {
         if (Empty() || word.size() != size_) return false;
         for (std::size_t i = 0; i < size_; ++i) {
-            if (Lower(word[i]) != units_[i]) return false;
+            if (ToLowerVietnamese(word[i]) != units_[i]) return false;
         }
         return true;
     }
 
 private:
-    [[nodiscard]] static constexpr wchar_t Lower(wchar_t c) noexcept {
-        return (c >= L'A' && c <= L'Z') ? static_cast<wchar_t>(c + (L'a' - L'A')) : c;
-    }
-
     std::array<wchar_t, kMaxUnits> units_{};
     std::size_t size_ = 0;
 };
 
 class RefusedWordWatcher {
 public:
-    /// A word was committed. `raw` are its keys, `text` is what stays on screen.
+    /// A word was committed: `shown` stood on screen before, `text` stays.
     /// Returns true when this commit confirms the word before it: read Learnt().
-    [[nodiscard]] bool OnCommit(std::wstring_view raw, std::wstring_view text,
+    [[nodiscard]] bool OnCommit(std::wstring_view shown, std::wstring_view text,
                                 bool corrected) noexcept {
-        if (raw.empty()) return false;
-        const bool confirmed = !candidate_.Empty();
+        if (shown.empty()) return false;
         learnt_ = candidate_;
         candidate_.Clear();
+        if (!corrected && reopened_.Matches(text)) candidate_ = reopened_;
+        reopened_.Clear();
 
-        if (corrected) {
-            corrected_.Assign(raw);
-            return confirmed;
-        }
-        if (corrected_.Matches(raw) && text == raw) candidate_ = corrected_;
-        corrected_.Clear();
-        return confirmed;
+        older_ = newest_;
+        newest_.Clear();
+        if (corrected) newest_.Assign(shown);
+        return !learnt_.Empty();
     }
 
-    /// Backspace went back into a committed word. Whatever was concluded from it
-    /// is open again: the user may be about to fix a slip typed twice.
+    /// Backspace went back into the newest committed word. Whatever was concluded
+    /// from it is open again: the user may be about to fix a slip typed twice.
     /// Returns true when the word had already been learnt: read Reopened().
     [[nodiscard]] bool OnReopen(std::wstring_view text) noexcept {
-        if (candidate_.Matches(text)) {
-            corrected_ = candidate_;
+        const bool wasLearnt = learnt_.Matches(text);
+        if (wasLearnt) {
+            reopened_ = learnt_;
+            learnt_.Clear();
+        } else if (candidate_.Matches(text)) {
+            reopened_ = candidate_;
             candidate_.Clear();
-            return false;
+        } else {
+            reopened_ = newest_;
         }
-        if (!learnt_.Matches(text)) return false;
-        corrected_ = learnt_;
-        learnt_.Clear();
-        return true;
+        newest_ = older_;
+        older_.Clear();
+        return wasLearnt;
     }
 
     /// The caret may be anywhere now (click, arrow key, other window).
-    void Reset() noexcept {
-        corrected_.Clear();
-        candidate_.Clear();
-        learnt_.Clear();
-    }
+    void Reset() noexcept { *this = RefusedWordWatcher{}; }
 
     /// A word waits for the next one to confirm it.
     [[nodiscard]] bool HasCandidate() const noexcept { return !candidate_.Empty(); }
     [[nodiscard]] const WordSlot& Learnt() const noexcept { return learnt_; }
-    [[nodiscard]] const WordSlot& Reopened() const noexcept { return corrected_; }
+    [[nodiscard]] const WordSlot& Reopened() const noexcept { return reopened_; }
 
 private:
-    WordSlot corrected_;  // changed at its last commit
+    // What the last two words showed before they were corrected; empty for a word
+    // that was not. Two, because a change is often noticed one word later.
+    WordSlot newest_;
+    WordSlot older_;
+    WordSlot reopened_;   // what the word being typed again showed the first time
     WordSlot candidate_;  // typed again and kept, not confirmed yet
     WordSlot learnt_;     // confirmed by the last commit
 };

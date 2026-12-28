@@ -564,7 +564,7 @@ private:
     std::shared_ptr<const RustUserDictionarySnapshot> BuildDictionaryWithUnsavedWords();
 #endif
 
-    void WatchCommitForRefusedWord(std::wstring_view raw, std::wstring_view text, CommitMode mode);
+    void WatchCommitForRefusedWord(std::wstring_view shown, std::wstring_view text, CommitMode mode);
     void QueueRefusedWord(bool learn, const WordSlot& word);
     void TakeQueuedRefusedWords(bool& changed);  // caller holds unsavedWordsMutex_
     RefusedWordWatcher refusedWords_;            // hook thread

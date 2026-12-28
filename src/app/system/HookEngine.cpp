@@ -2696,7 +2696,7 @@ bool HookEngine::CommitComposition(CommitMode mode,
         committed = std::move(rendered);
     }
 
-    WatchCommitForRefusedWord(rawSnapshot, committed, mode);
+    WatchCommitForRefusedWord(previousComposition_, committed, mode);
 
     bool restored = false;
     // Auto-restore: if Commit() returned different text than what's on screen,
