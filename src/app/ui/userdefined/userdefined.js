@@ -9,7 +9,7 @@
 var actionToKey = {};
 
 document.ready = function () {
-    initSubDialog(".keymap-list");
+    initSubDialog();
     initUserDefinedDialog();
 };
 

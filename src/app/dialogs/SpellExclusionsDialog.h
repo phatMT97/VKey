@@ -33,14 +33,12 @@ private:
     void deleteEntry(int targetList, int index);
     void importEntries(int targetList);
     void exportEntries(int targetList);
-    void reloadData();
-    bool saveAndApply(bool showToast = false);
+    bool saveAndApply();
 
     bool spellSuggestEnabled_ = true;
     std::vector<std::wstring> userDictWords_;
     std::vector<std::wstring> spellExclusions_;
     bool dataLoaded_ = false;
-    bool modified_ = false;
 };
 
 }  // namespace NextKey

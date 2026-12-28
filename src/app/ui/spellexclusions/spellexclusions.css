@@ -101,7 +101,6 @@
 .list-header {
     display: flex;
     flex-direction: row;
-    justify-content: space-between;
     align-items: center;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--border-light);
@@ -123,7 +122,6 @@
 .app-item {
     display: flex;
     flex-direction: row;
-    justify-content: space-between;
     align-items: center;
     padding: 5px 8px;
     border-radius: 4px;
@@ -167,5 +165,4 @@
 /* Grayed out / dimmed state when spell_suggest is disabled */
 .dimmed-user-dict {
     opacity: 0.45;
-    pointer-events: none;
 }

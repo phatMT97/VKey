@@ -19,7 +19,6 @@
 
 .footer-row {
     width: 100%;
-    flex-shrink: 0;
 }
 
 .footer-row .btn-action {
@@ -40,12 +39,10 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--text-secondary);
-    flex-shrink: 0;
 }
 
 .list-col-key {
     width: 60px;
-    flex-shrink: 0;
     text-align: center;
 }
 
@@ -84,7 +81,6 @@
 
 .keymap-item-key {
     width: 60px;
-    flex-shrink: 0;
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);

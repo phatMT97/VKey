@@ -2,23 +2,12 @@
 // Handles div-based toggles with hidden inputs for VALUE_CHANGED events
 
 document.on("ready", function () {
-    // Enable blur-behind effect (Sciter built-in)
-    // Tint must match the current theme: "dark" or "light", plus "source-auto"
-    requestAnimationFrame(function() {
-        if (!document.body.classList.contains("win10")) {
-            Window.this.blurBehind = (document.body.classList.contains("dark") ? "dark" : "light") + " source-auto";
-        } else {
-            Window.this.blurBehind = "none";
-        }
-    });
-
     // Apply i18n translations
     if (typeof applyTranslations === "function") applyTranslations();
 
     initializeToggles();
     initializeAdvancedPanel();
     initializeOpacitySlider();
-    initializeScrollbarResize(".tab-body");
     initializeSwitchKeyDisplay();
     initializeTabPanels();
     initializeDropdownTooltips();
@@ -116,45 +105,6 @@ function showUpdateBanner(state) {
         // Do not persist — banner re-appears on next dialog open (design §4).
     };
 }
-
-// ============================================
-// THEME MANAGEMENT - Called from C++
-// ============================================
-// setTheme(isDark) - Called from C++ to apply dark/light theme
-// This avoids using eval() for security and clean code
-function setTheme(isDark) {
-    if (isDark) {
-        document.body.classList.add("dark");
-    } else {
-        document.body.classList.remove("dark");
-    }
-
-    // Update background color based on theme and current opacity
-    updateBackgroundForTheme(isDark);
-
-    // Fix update-card toggle thumb color in dark mode
-    fixUpdateToggleThumb();
-}
-
-// Force update-card toggle thumb to be white (workaround for Sciter CSS quirk)
-function fixUpdateToggleThumb() {
-    var thumb = document.getElementById("update-toggle-thumb");
-    if (thumb) {
-        thumb.style.backgroundColor = "#FFFFFF";
-        thumb.style.background = "#FFFFFF";
-    }
-}
-
-// Helper to update background rgba based on theme
-function updateBackgroundForTheme(isDark) {
-    var container = document.getElementById("main-container");
-    var hiddenInput = document.getElementById("val-bg-opacity");
-    if (container && hiddenInput) {
-        var opacity = parseInt(hiddenInput.value || "80") / 100;
-        container.style.backgroundColor = getThemeBackgroundColor(isDark, opacity);
-    }
-}
-
 
 function initializeToggles() {
     // Get all toggle elements and attach handlers
@@ -506,29 +456,5 @@ function updateSliderFromMouse(evt, slider, thumb, fill, valueLabel, hiddenInput
     if (container) {
         var isDark = document.body.classList.contains("dark");
         container.style.backgroundColor = getThemeBackgroundColor(isDark, opacity);
-    }
-}
-
-// Called from C++ to set initial opacity value.
-// Overrides utils.js setBackgroundOpacity to also update slider UI elements.
-function setBackgroundOpacity(value) {
-    var thumb = document.getElementById("bg-opacity-thumb");
-    var fill = document.getElementById("bg-opacity-fill");
-    var valueLabel = document.getElementById("bg-opacity-value");
-    var hiddenInput = document.getElementById("val-bg-opacity");
-
-    if (thumb && fill) {
-        thumb.style.left = value + "%";
-        fill.style.width = value + "%";
-        valueLabel.textContent = value + "%";
-        hiddenInput.value = value.toString();
-
-        // Apply background directly on container (respect dark/light mode)
-        var opacity = value / 100;
-        var container = document.getElementById("main-container");
-        if (container) {
-            var isDark = document.body.classList.contains("dark");
-            container.style.backgroundColor = getThemeBackgroundColor(isDark, opacity);
-        }
     }
 }

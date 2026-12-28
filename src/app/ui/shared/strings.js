@@ -194,8 +194,6 @@ var STRINGS = {
         "lex.empty": "(No words yet)",
         "lex.tab_user_dict": "User Dictionary",
         "lex.tab_spell_excl": "Spell Exclusions",
-        "lex.save_apply": "Save & Apply",
-        "lex.reload": "Reload",
 
         // ── Hotkeys dialog (hk.<intent> also names the function in toasts) ──
         "hk.title": "Hotkeys",

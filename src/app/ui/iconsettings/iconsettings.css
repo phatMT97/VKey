@@ -117,7 +117,6 @@
     width: 26px;
     height: 20px;
     border-radius: 3px;
-    pointer-events: none;
 }
 
 #preview-color-v { background: #e81123; }
@@ -141,8 +140,4 @@ body[custom-title] #preview-color-title { background: var(--title-color); }
     display: inline-block;
     width: auto;
     padding: 6px 12px;
-}
-
-.toggle-switch-small {
-    flex-shrink: 0;
 }

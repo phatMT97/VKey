@@ -51,20 +51,12 @@ public:
     // doesn't call the base class, so on_event is never invoked.
     virtual bool handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params) override;
 
-    // SOM functions exposed to JavaScript
-    void onInputMethodChange(int method);  // 0=Telex, 1=VNI
-    void onExpandChange(bool expanded);
-    void onToggleChange(sciter::string id, bool checked);  // Direct toggle → C++ (bypasses DOM events)
-    void onClose();
+    // SOM function exposed to JavaScript
     void requestRestartWindows();  // Restart-banner button → ExitWindowsEx
 
     // SOM passport for JavaScript binding
     SOM_PASSPORT_BEGIN(SettingsDialog)
         SOM_FUNCS(
-            SOM_FUNC(onInputMethodChange),
-            SOM_FUNC(onExpandChange),
-            SOM_FUNC(onToggleChange),
-            SOM_FUNC(onClose),
             SOM_FUNC(requestRestartWindows)
         )
     SOM_PASSPORT_END
@@ -93,6 +85,7 @@ private:
     void handleButtonClick(const std::wstring& id);
 
     // Window control
+    void onClose();
     void togglePin();
     void notifySubdialogPinState();
 

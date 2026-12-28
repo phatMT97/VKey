@@ -7,7 +7,7 @@ var spellExclusions = [];
 var spellSuggestEnabled = true;
 
 document.ready = function () {
-    initSubDialog(".app-list");
+    initSubDialog();
     initLexiconDialog();
 };
 
@@ -96,22 +96,11 @@ function initLexiconDialog() {
                     onAdd();
                 }
                 evt.preventDefault();
-            } else if (evt.keyCode === 27) { // Esc
-                triggerAction("close");
-                evt.preventDefault();
             } else {
                 clearFieldError();
             }
         });
     }
-
-    // Global Esc dismiss immediately without saving
-    document.addEventListener("keydown", function (evt) {
-        if (evt.keyCode === 27) {
-            triggerAction("close");
-            evt.preventDefault();
-        }
-    });
 
     // Event delegation for clicking list items
     var listEl = document.getElementById("entry-list");

@@ -93,28 +93,6 @@ body[custom-title] .app-name {
     color: var(--title-color);
 }
 
-/* Fallback for --blur-mode none (Solid Background) */
-html.no-alpha,
-body.no-alpha {
-    background-color: #f4f5f7 !important;
-    color: #1a1a1a !important;
-}
-
-body.dark.no-alpha,
-html.dark.no-alpha {
-    background-color: #12141c !important;
-    color: #f9fafb !important;
-}
-
-/* Container needs to be opaque when in no-alpha mode */
-html.no-alpha #main-container {
-    background-color: #f4f5f7 !important;
-}
-
-html.no-alpha body.dark #main-container {
-    background-color: #12141c !important;
-}
-
 /* ============================================
    DARK MODE - Applied when body has .dark class
    Windows 10 1809+ dark theme sync
@@ -285,53 +263,6 @@ body.dark select option:checked {
 }
 
 /* ============================================
-   SCROLLBAR RESIZE CLASSES - Used by JS
-   .scrollbar-thin = 1px width when idle
-   .scrollbar-normal = 6px width when scrolling/hover
-   ============================================ */
-
-/* Thin scrollbar (idle state) */
-.scrollbar-thin {
-    scrollbar-width: thin;
-}
-
-.scrollbar-thin::-webkit-scrollbar {
-    width: 1px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(242, 168, 163, 0.3);
-    border-radius: 1px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-/* Normal scrollbar (scrolling/hover state) */
-.scrollbar-normal {
-    scrollbar-width: auto;
-}
-
-.scrollbar-normal::-webkit-scrollbar {
-    width: 6px;
-}
-
-.scrollbar-normal::-webkit-scrollbar-thumb {
-    background: rgba(242, 168, 163, 0.7);
-    border-radius: 3px;
-}
-
-.scrollbar-normal::-webkit-scrollbar-thumb:hover {
-    background: rgba(242, 168, 163, 1);
-}
-
-.scrollbar-normal::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.03);
-    border-radius: 3px;
-}
-
-/* ============================================
    NATIVE SCITER HELP TOOLTIPS
    Sciter creates a windowed popup from the icon's title on mouse idle.
    Its placement and lifetime are managed by the engine.
@@ -445,7 +376,6 @@ a:hover {
     font-size: 14px; /* Prominent size */
     font-weight: 700; /* Extra bold highlight */
     z-index: 999999;
-    pointer-events: none;
     opacity: 0;
     transition: opacity 0.2s ease, top 0.2s ease;
     text-align: center;

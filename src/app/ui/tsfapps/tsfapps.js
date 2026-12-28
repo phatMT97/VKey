@@ -5,7 +5,7 @@ var dropdownController = null;
 var isFullyLoaded = false;
 
 document.ready = function () {
-    initSubDialog(".app-list");
+    initSubDialog();
     initTsfAppsDialog();
     requestAnimationFrame(function() {
         requestAnimationFrame(function() {
@@ -143,20 +143,6 @@ function clearInput() {
     for (var i = 0; i < items.length; i++) {
         items[i].classList.remove("selected");
     }
-}
-
-function selectAppItem(element, name) {
-    // Remove selected class from all items
-    var items = document.querySelectorAll(".app-item");
-    for (var i = 0; i < items.length; i++) {
-        items[i].classList.remove("selected");
-    }
-
-    // Add selected class to clicked item
-    element.classList.add("selected");
-
-    // Fill input field
-    document.getElementById("app-name").value = name;
 }
 
 function triggerAction(action) {

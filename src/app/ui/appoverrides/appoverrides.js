@@ -4,7 +4,7 @@
 var isFullyLoaded = false;
 
 document.ready = function () {
-    initSubDialog(".app-list");  // blur + dark + scrollbar + i18n
+    initSubDialog();
     initRunningAppsDropdown();
     initButtons();
     initEventDelegation();

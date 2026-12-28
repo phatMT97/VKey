@@ -83,11 +83,6 @@ body {
 .btn-close svg {
     width: 24px;
     height: 24px;
-    pointer-events: none;
-}
-
-.btn-close svg path {
-    pointer-events: none;
 }
 
 /* Content Section */
@@ -110,7 +105,6 @@ body {
     padding: 10px;
     margin-bottom: 8px;
     overflow: visible;
-    flex-shrink: 0;
 }
 
 .settings-card.list-card {
@@ -126,7 +120,6 @@ body {
 /* Setting Row */
 .setting-row {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     padding: 4px 0;
     gap: 8px;
@@ -137,7 +130,6 @@ body {
     font-size: 12px;
     font-weight: 400;
     color: var(--text-primary);
-    flex-shrink: 1;
     min-width: 70px;
     max-width: 90px;
 }
@@ -193,7 +185,6 @@ body {
     background: var(--bg-card-solid);
     cursor: pointer;
     transition: all 0.2s ease;
-    flex-shrink: 0;
     color: var(--text-muted);
 }
 
@@ -217,7 +208,6 @@ body {
 
 .footer-row {
     margin-top: 4px;
-    flex-shrink: 0;
 }
 
 /* Buttons - flexible width */

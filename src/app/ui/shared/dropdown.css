@@ -24,16 +24,12 @@
     z-index: 10000;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(-4px);
-    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
-    pointer-events: none;
+    transition: opacity 0.15s ease, visibility 0.15s;
 }
 
 .running-apps-dropdown.visible {
     opacity: 1;
     visibility: visible;
-    transform: translateY(0);
-    pointer-events: auto;
 }
 
 .dropdown-item {
