@@ -28,7 +28,7 @@ static const wchar_t* const kVietnamese[] = {
     L"Nhập danh sách ứng dụng",                      // APP_LIST_IMPORT_TITLE
     L"Xuất danh sách ứng dụng",                      // APP_LIST_EXPORT_TITLE
     L"Ứng dụng (*.exe)\0*.exe\0Tất cả (*.*)\0*.*\0", // APP_FILE_FILTER
-    L"VKey - Tùy chỉnh icon",                        // ICON_SETTINGS_WINDOW_TITLE
+    L"VKey - Tuỳ chỉnh icon",                        // ICON_SETTINGS_WINDOW_TITLE
     L"Bật Tiếng Việt",                               // MENU_TOGGLE_VIET
     L"Bật kiểm tra chính tả",                        // MENU_SPELL_CHECK
     L"Lưu chế độ gõ theo app",                       // MENU_SMART_SWITCH
@@ -99,7 +99,7 @@ static const wchar_t* const kVietnamese[] = {
     L"Thêm vào danh sách hiện tại hay thay thế toàn bộ?", // IMPORT_MODE_PROMPT
     L"Thêm vào",                                     // IMPORT_MODE_APPEND
     L"Thay thế",                                     // IMPORT_MODE_REPLACE
-    L"Hủy",                                          // IMPORT_MODE_CANCEL
+    L"Huỷ",                                          // IMPORT_MODE_CANCEL
     L"Không thể mở file để nạp dữ liệu.",                // IMPORT_FILE_OPEN_FAILED
     L"Không đọc được mục hợp lệ nào trong file.\nDữ liệu hiện tại được giữ nguyên.", // IMPORT_NOTHING_VALID
     L"Không thể ghi file để xuất dữ liệu.",              // EXPORT_FILE_WRITE_FAILED
@@ -172,8 +172,8 @@ static const wchar_t* const kVietnamese[] = {
     L"Bạn cần khởi động lại VKey để giải phóng VKey Engine khỏi bộ nhớ.\nBạn có muốn khởi động lại VKey ngay?",  // SPELL_ADVANCED_CLOSE_APP
     L"Chế độ Nâng cao sử dụng VKey Engine (Rust).\nKhởi động lại VKey để engine được nạp cho cả những ứng dụng đang mở.\nBạn có muốn khởi động lại VKey ngay?",  // SPELL_ADVANCED_LOAD_APP
 #endif
-    L"Bạn có muốn xóa gõ tắt này không?",             // MACRO_CONFIRM_DELETE
-    L"Bạn có chắc chắn muốn xóa %d từ gõ tắt đã chọn?", // MACRO_CONFIRM_DELETE_MULTI
+    L"Bạn có muốn xoá gõ tắt này không?",             // MACRO_CONFIRM_DELETE
+    L"Bạn có chắc chắn muốn xoá %d từ gõ tắt đã chọn?", // MACRO_CONFIRM_DELETE_MULTI
 };
 
 // English string table

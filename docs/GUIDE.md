@@ -131,7 +131,9 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
 - *📌 Lưu ý:* Do giới hạn kỹ thuật của hook engine, đôi lúc tính năng này có thể hoạt động chưa chính xác. Bạn có thể bật tính năng [🔗 TSF](#tsf-mode) để tăng cường khả năng nhận diện ngữ cảnh của câu.
 
 ### <span id="free-typing">✍️ 7. Gõ tự do</span>
-- Vô hiệu hóa toàn bộ cơ chế kiểm tra chính tả tiếng Việt và tiếng Anh. Giúp bạn thoải mái gõ code, viết tắt, hoặc nhập các ký tự đặc biệt mà không lo bị tự động sửa hay khôi phục từ 🆓.
+- *Mặc định: Tắt.* Cho phép đặt dấu lên cả những từ VKey cho là tiếng Anh, ví dụ gõ `yes` ra `yé`.
+- *📌 Hạn chế khi bật:* gõ tiếng Anh dễ bị sai, ví dụ `class` → `clas`. Khi gõ code hoặc tiếng Anh, hãy chuyển sang chế độ `E`.
+- Gõ tự do không tắt kiểm tra chính tả: khi nhấn `Space`, VKey vẫn có thể trả `yé` về `yes`, hoặc sửa thành từ khác nếu đang dùng mức Nâng cao.
 
 ### <span id="backspace-suggest">⬅️ 8. Không chèn ký tự mồi (ô Email, OTP)</span>
 - *Mặc định: Tắt.* Chỉ áp dụng cho chế độ Hook. Tên cũ của tùy chọn là **BS giữ chữ khi có gợi ý**.
@@ -142,9 +144,11 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
 - Ở chế độ [🔗 TSF](#tsf-mode), trên thanh địa chỉ Chrome/Edge `Backspace` xoá một ký tự (`face` → `fac`): lúc đang gõ, trình duyệt vẽ phần gợi ý bên ngoài ô nhập nên VKey không thấy nó. Muốn giữ chữ thì để trình duyệt chạy ở chế độ Hook.
 
 ### <span id="spellcheck">📝 9. Các tính năng kiểm tra chính tả</span>
-- ✅ **Khôi phục từ với phím sai:** *(Mặc định: Bật)* Khi bạn gõ sai chính tả tiếng Việt và nhấn phím `Space`, VKey sẽ tự động hoàn trả lại đúng các ký tự gốc đã nhập. Ví dụ: gõ nhầm `pềct` + `Space` → tự động khôi phục lại thành `perfect`.
-- ✅ **Quy tắc `đ` ở ký tự đầu (dd ↔ đ):** Khi chữ `đ` đứng ở **ký tự đầu**, gõ thêm `d` sẽ **chuyển đổi qua lại** một cách nhất quán: `d` → `đ`, rồi `đ` → `d`. Ví dụ: gõ `dm` rồi thêm `d` → `đm`; thêm `d` lần nữa → `dmd`. Nhờ vậy chữ `đ` đầu từ không bao giờ bị "kẹt" — bạn luôn quay lại được `d` gốc. *(Lưu ý: quy tắc này chỉ áp dụng cho `đ` ở ký tự đầu; các chữ `đ` ở giữa từ như trong `hđlđ` không bị ảnh hưởng.)*
-- ✅ **Loại trừ chính tả:** Cho phép bạn thêm các từ đặc biệt, viết tắt hoặc thuật ngữ chuyên ngành vào danh sách loại trừ để bộ gõ không nhận nhầm là lỗi chính tả, giúp quá trình gõ chữ trơn tru hơn. 👉 Đây cũng là cách giữ nguyên các từ viết tắt **bắt đầu bằng `đ` và có nhiều `đ` gõ liền nhau** (ví dụ `đcđt`): chỉ cần thêm từ đó vào danh sách loại trừ, VKey sẽ giữ chữ `đ` đầu thay vì tự chuyển về `d` theo quy tắc ở trên.
+- ✅ **Khôi phục từ với phím sai:** *(Mặc định: Bật)* Khi bạn gõ sai chính tả tiếng Việt và nhấn phím `Space`, VKey sẽ tự động hoàn trả lại đúng các ký tự gốc đã nhập. Ví dụ: gõ `google` thì màn hình hiện `gôgle`, nhấn `Space` → tự động khôi phục lại thành `google`. *(Mức Nâng cao nhận ra nhiều từ tiếng Anh nên thường hiện đúng ngay khi đang gõ.)*
+- ✅ **Quy tắc `đ` ở ký tự đầu (dd ↔ đ):** Khi từ bắt đầu bằng `d`, gõ thêm `d` ở cuối sẽ **chuyển đổi qua lại** chữ đầu: `d` → `đ`, rồi `đ` → `d`. Ví dụ: gõ `di` rồi thêm `d` → `đi`; thêm `d` lần nữa → `did`. *(Lưu ý: các chữ `đ` ở giữa từ như trong `hđlđ` không bị ảnh hưởng.)*
+  - Với từ viết tắt không có nguyên âm, hãy gõ `dd` ngay từ đầu: `ddm` → `đm`. Nếu gõ `dmd` thì nhấn `Space` xong vẫn là `dmd`.
+  - Từ viết tắt còn chữ `d` ở phía sau, ví dụ gõ `ddmd`: mức **Cơ bản** ra `dmd`, mức **Nâng cao** ra `đmd`.
+- ✅ **Loại trừ chính tả:** Cho phép bạn thêm các từ đặc biệt, viết tắt hoặc thuật ngữ chuyên ngành vào danh sách loại trừ để bộ gõ không nhận nhầm là lỗi chính tả, giúp quá trình gõ chữ trơn tru hơn. 👉 Ở mức **Cơ bản**, đây cũng là cách giữ chữ `đ` đầu của các từ viết tắt còn `d` hoặc `đ` ở phía sau. Ví dụ gõ `ddcddt` sẽ ra `dcddt`; thêm `đcđt` vào danh sách loại trừ thì ra đúng `đcđt`. Mức **Nâng cao** gõ được luôn, không cần thêm.
 - ✅ **Từ điển cá nhân (chỉ có ở chế độ Nâng cao):** Giữ nguyên các từ lóng, tên riêng hoặc từ ít gặp (như `soà`, `khưm`) mà chế độ kiểm tra chính tả nâng cao có thể tự sửa thành từ khác.
 
 #### Cách 1: Dùng cửa sổ Từ điển cá nhân (nên dùng)

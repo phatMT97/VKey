@@ -4,7 +4,7 @@
 var isFullyLoaded = false;
 
 document.ready = function () {
-    initSubDialog(".app-list");  // blur + dark + scrollbar + i18n
+    initSubDialog();
     initRunningAppsDropdown();
     initButtons();
     initEventDelegation();
@@ -258,7 +258,7 @@ function removeAppFromList(appName) {
     });
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa cấu hình của: " + appName, "Removed override for: " + appName);
+        showToastI18n("Đã xoá cấu hình của: " + appName, "Removed override for: " + appName);
     }
 }
 

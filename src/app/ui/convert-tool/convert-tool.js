@@ -2,7 +2,7 @@
 // Uses Sciter patterns from settings.js
 
 document.ready = function () {
-    initSubDialog();  // blur + dark + scrollbar + i18n
+    initSubDialog();
     initConvertToolDialog();
 };
 

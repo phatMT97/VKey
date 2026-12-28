@@ -13,7 +13,7 @@ var shiftCtrlOverrides = null;
 var searchQuery = "";
 
 document.ready = function () {
-    initSubDialog(".macro-list");
+    initSubDialog();
     initMacroDialog();
 };
 

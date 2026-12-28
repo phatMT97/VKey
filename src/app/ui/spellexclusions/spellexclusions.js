@@ -7,7 +7,7 @@ var spellExclusions = [];
 var spellSuggestEnabled = true;
 
 document.ready = function () {
-    initSubDialog(".app-list");
+    initSubDialog();
     initLexiconDialog();
 };
 
@@ -97,29 +97,18 @@ function initLexiconDialog() {
     // Input key handling
     if (entryInput) {
         entryInput.addEventListener("keydown", function (evt) {
-            if (evt.keyCode === 13) { // Enter
+            if (evt.code === "Enter" || evt.code === "NumpadEnter") {
                 if (selectedIndex >= 0) {
                     onEdit();
                 } else {
                     onAdd();
                 }
                 evt.preventDefault();
-            } else if (evt.keyCode === 27) { // Esc
-                triggerAction("close");
-                evt.preventDefault();
             } else {
                 clearFieldError();
             }
         });
     }
-
-    // Global Esc dismiss immediately without saving
-    document.addEventListener("keydown", function (evt) {
-        if (evt.keyCode === 27) {
-            triggerAction("close");
-            evt.preventDefault();
-        }
-    });
 
     // Event delegation for clicking list items
     var listEl = document.getElementById("entry-list");
@@ -163,9 +152,9 @@ function switchTab(tabIndex) {
     } else {
         if (tabUser) tabUser.classList.remove("active");
         if (tabExcl) tabExcl.classList.add("active");
-        if (infoEl) infoEl.textContent = localized("se.info", "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: hđ, đcđt). So khớp tiền tố từ đầu (tối đa 8 từ).");
+        if (infoEl) infoEl.textContent = localized("se.info", "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: đcđt, đkkd). So khớp tiền tố từ đầu (tối đa 8 từ).");
         if (titleEl) titleEl.textContent = localized("se.exclusion_list", "Danh sách ngoại lệ viết tắt");
-        if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: hđ"));
+        if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: đcđt"));
     }
 
     var advancedCard = document.getElementById("advanced-card");

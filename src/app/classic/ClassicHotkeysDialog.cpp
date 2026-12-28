@@ -122,7 +122,7 @@ struct SectionMeta {
 };
 
 constexpr SectionMeta kSectionMeta[4] = {
-    { Intent::CancelComposition, L"Hủy phiên đang gõ", L"Cancel composition",
+    { Intent::CancelComposition, L"Huỷ phiên đang gõ", L"Cancel composition",
       IDC_ENABLE_CANCEL, IDC_LIST_CANCEL, IDC_ADD_CANCEL, IDC_DEL_CANCEL, IDC_RESET_CANCEL },
     { Intent::SkipMacro,         L"Bỏ qua gõ tắt", L"Skip macro",
       IDC_ENABLE_SKIP,   IDC_LIST_SKIP,   IDC_ADD_SKIP,   IDC_DEL_SKIP,   IDC_RESET_SKIP   },
@@ -254,7 +254,7 @@ void ClassicHotkeysDialog::CreateControls() {
 
         const int btnY = listY + listH + Dpi(6);
 
-        // Buttons row: [+ Thêm] [Xóa] [Mặc định]
+        // Buttons row: [+ Thêm] [Xoá] [Mặc định]
         int bx = x;
         s.btnAdd = CreateWindowExW(0, L"BUTTON", Localized(L"+ Thêm", L"+ Add"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,

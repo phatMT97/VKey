@@ -5,20 +5,8 @@
 // SUBDIALOG INIT - Common setup for subdialog windows
 // ============================================
 
-// Common subdialog initialization (blur + theme + scrollbar + i18n)
-// Theme is set by C++ via body class before JS runs; JS reads it here.
-// Translations are deferred to next frame so C++ can set lang="en" after load().
-function initSubDialog(scrollSelector) {
-    var isDark = document.body.classList.contains("dark");
-    requestAnimationFrame(function() {
-        if (!document.body.classList.contains("win10")) {
-            Window.this.blurBehind = (document.body.classList.contains("dark") ? "dark" : "light") + " source-auto";
-        } else {
-            Window.this.blurBehind = "none";
-        }
-    });
-
-    if (scrollSelector) initializeScrollbarResize(scrollSelector);
+// Translations wait for the next frame so C++ can set lang="en" after load().
+function initSubDialog() {
     requestAnimationFrame(function() {
         if (typeof applyTranslations === "function") applyTranslations();
     });
@@ -30,86 +18,6 @@ var THEME_BASE_RGB_LIGHT = "244, 245, 247";
 function getThemeBackgroundColor(isDark, opacity) {
     var baseRgb = isDark ? THEME_BASE_RGB_DARK : THEME_BASE_RGB_LIGHT;
     return "rgba(" + baseRgb + ", " + opacity + ")";
-}
-
-// Set background opacity (called from C++ via call_function)
-// Shared between all subdialogs that use frosted glass effect
-function setBackgroundOpacity(value) {
-    var opacity = value / 100;
-    var container = document.getElementById("main-container");
-    if (container) {
-        var isDark = document.body.classList.contains("dark");
-        container.style.backgroundColor = getThemeBackgroundColor(isDark, opacity);
-    }
-}
-
-// ============================================
-// SCROLLBAR RESIZE - Thin when idle, normal when scrolling
-// Sciter approach: Find scrollbar element and style directly
-// ============================================
-var scrollResizeTimeout = null;
-
-function initializeScrollbarResize(containerSelector) {
-    containerSelector = containerSelector || ".tab-body, .macro-list, .app-list";
-    var containers = document.querySelectorAll(containerSelector);
-
-    containers.forEach(function (container) {
-        // Find the scrollbar element inside container
-        var scrollbar = container.querySelector("scrollbar");
-
-        if (scrollbar) {
-            // Initially thin
-            setScrollbarThin(scrollbar);
-
-            // Expand on scroll
-            container.addEventListener("scroll", function () {
-                setScrollbarNormal(scrollbar);
-                resetShrinkTimer(scrollbar);
-            });
-
-            // Expand on mouse wheel
-            container.addEventListener("wheel", function () {
-                setScrollbarNormal(scrollbar);
-                resetShrinkTimer(scrollbar);
-            });
-
-            // Expand on hover
-            container.addEventListener("mouseenter", function () {
-                setScrollbarNormal(scrollbar);
-            });
-
-            // Shrink on leave
-            container.addEventListener("mouseleave", function () {
-                shrinkScrollbarDelayed(scrollbar, 500);
-            });
-        }
-    });
-}
-
-function setScrollbarThin(scrollbar) {
-    scrollbar.style.width = "2px";
-    scrollbar.style.opacity = "0.3";
-}
-
-function setScrollbarNormal(scrollbar) {
-    scrollbar.style.width = "6px";
-    scrollbar.style.opacity = "1";
-}
-
-function resetShrinkTimer(scrollbar) {
-    if (scrollResizeTimeout) {
-        clearTimeout(scrollResizeTimeout);
-        scrollResizeTimeout = null;
-    }
-}
-
-function shrinkScrollbarDelayed(scrollbar, delay) {
-    if (scrollResizeTimeout) {
-        clearTimeout(scrollResizeTimeout);
-    }
-    scrollResizeTimeout = setTimeout(function () {
-        setScrollbarThin(scrollbar);
-    }, delay);
 }
 
 // ============================================
@@ -378,6 +286,11 @@ function showToast(message) {
     var toast = document.createElement("div");
     toast.className = "vkey-toast";
     toast.textContent = message;
+    // It lies over the tabs and would take their clicks: Sciter ignores pointer-events.
+    // Not mouseenter: that also comes when it slides under a mouse at rest.
+    toast.onmousemove = function() {
+        toast.style.display = "none";
+    };
 
     // Append to body (so it's positioned relative to the window viewport)
     document.body.appendChild(toast);

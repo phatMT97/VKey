@@ -301,7 +301,7 @@ std::optional<HotkeyCaptureResult> ShowHotkeyCaptureDialog(
 
     const int btnW = Dpi(80);
     const int btnH = Dpi(26);
-    self.btnCancel = CreateWindowExW(0, L"BUTTON", Localized(L"Hủy (Esc)", L"Cancel (Esc)"),
+    self.btnCancel = CreateWindowExW(0, L"BUTTON", Localized(L"Huỷ (Esc)", L"Cancel (Esc)"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         w - pad - btnW, h - pad - btnH, btnW, btnH,
         hwnd, reinterpret_cast<HMENU>(1), hInstance, nullptr);

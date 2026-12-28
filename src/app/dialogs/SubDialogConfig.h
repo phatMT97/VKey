@@ -17,7 +17,7 @@ struct SubDialogConfig {
     bool topmost = false;             // HWND_TOPMOST (defaults to false; inherits from parent if pinned)
     int titleBarHeight = 36;          // Drag zone height
     int buttonsWidth = 40;            // Exclude from drag zone
-    bool applyBackgroundOpacity = true; // Load UIConfig + call JS setBackgroundOpacity
+    bool applyBackgroundOpacity = true; // Background of #main-container from UIConfig
 };
 
 }  // namespace NextKey

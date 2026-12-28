@@ -238,7 +238,7 @@ void ClassicConvertToolDialog::CreateControls() {
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x, y, recordW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_RECORD_HOTKEY), hInstance_, nullptr);
-    btnClearHotkey_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xóa", L"Clear"),
+    btnClearHotkey_ = CreateWindowExW(0, L"BUTTON", Localized(L"Xoá", L"Clear"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x + recordW + clearGap, y, clearBtnW, rowH,
         hwnd_, reinterpret_cast<HMENU>(IDC_BTN_CLEAR_HOTKEY), hInstance_, nullptr);

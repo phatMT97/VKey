@@ -581,16 +581,6 @@ bool SettingsDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& params) {
 
         if (id.empty()) return sciter::window::handle_event(he, params);
 
-        // Handle expand state change (from val-expand-state hidden input)
-        if (id == L"val-expand-state") {
-            sciter::value val = el.get_value();
-            std::wstring strVal = val.is_string() ? val.get<std::wstring>() : L"0";
-            isExpanded_ = (strVal == L"1");
-            saveUISettings();
-            SetTimer(get_hwnd(), TIMER_RESIZE_WINDOW, 10, NULL);
-            return true;
-        }
-
         // Handle background opacity change
         if (id == L"val-bg-opacity") {
             sciter::value val = el.get_value();
@@ -1560,23 +1550,6 @@ void SettingsDialog::requestRestartWindows() {
     // Delegate to the shared helper so the Classic dialog and the tray share
     // the same ExitWindowsEx flow (and SE_SHUTDOWN_NAME privilege acquisition).
     RestartWindowsWithPrompt(get_hwnd());
-}
-
-void SettingsDialog::onInputMethodChange(int method) {
-    config_.inputMethod = static_cast<InputMethod>(method);
-    saveSettings();
-    if (onSettingsChanged_) onSettingsChanged_();
-}
-
-void SettingsDialog::onExpandChange(bool expanded) {
-    isExpanded_ = expanded;
-    // Set timer to resize window after CSS transition completes
-    SetTimer(get_hwnd(), TIMER_RESIZE_WINDOW, 50, NULL);
-}
-
-void SettingsDialog::onToggleChange(sciter::string id, bool checked) {
-    // Direct SOM call from JS — bypasses Sciter DOM event dispatch entirely
-    handleToggleChange(std::wstring(id.c_str()), checked);
 }
 
 void SettingsDialog::onClose() {

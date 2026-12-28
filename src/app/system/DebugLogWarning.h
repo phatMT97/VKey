@@ -39,7 +39,7 @@ namespace NextKey {
             L"tin nhạy cảm nếu bật trong thời gian dài.\n\n"
             L"Trước khi gửi file log cho ai khác:\n"
             L"  • Mở file log và xem lại nội dung\n"
-            L"  • Xóa các dòng không liên quan dựa theo thời gian\n"
+            L"  • Xoá các dòng không liên quan dựa theo thời gian\n"
             L"  • Chỉ gửi đoạn cần thiết cho việc debug\n\n"
             L"Tiếp tục bật Debug Log?";
     }

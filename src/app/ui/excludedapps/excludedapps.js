@@ -5,7 +5,7 @@ var dropdownController = null;
 var isFullyLoaded = false;
 
 document.ready = function () {
-    initSubDialog(".app-list");
+    initSubDialog();
     initExcludedAppsDialog();
     requestAnimationFrame(function() {
         requestAnimationFrame(function() {
@@ -182,20 +182,6 @@ function clearInput() {
     }
 }
 
-function selectAppItem(element, name) {
-    // Remove selected class from all items
-    var items = document.querySelectorAll(".app-item");
-    for (var i = 0; i < items.length; i++) {
-        items[i].classList.remove("selected");
-    }
-
-    // Add selected class to clicked item
-    element.classList.add("selected");
-
-    // Fill input field
-    document.getElementById("app-name").value = name;
-}
-
 function triggerAction(action) {
     var actionInput = document.getElementById("val-action");
     if (actionInput) {
@@ -268,7 +254,7 @@ function setAppItemMode(name, mode) {
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
         var lockMode = (mode === 1 || mode === "1") ? "V" : "E";
-        showToastI18n("Đã khóa " + name + " ở chế độ: " + lockMode, name + " locked to: " + lockMode);
+        showToastI18n("Đã khoá " + name + " ở chế độ: " + lockMode, name + " locked to: " + lockMode);
     }
 }
 
@@ -286,7 +272,7 @@ function removeAppFromList(name) {
     }
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa ứng dụng: " + name, "Removed application: " + name);
+        showToastI18n("Đã xoá ứng dụng: " + name, "Removed application: " + name);
     }
 }
 
@@ -312,5 +298,3 @@ function forceRefresh() {
         list.scrollTop = list.scrollHeight;
     }
 }
-
-// setBackgroundOpacity is provided by shared/utils.js

@@ -21,6 +21,7 @@ function toastElement() {
     const classes = new Set();
     const toast = {
         parentElement: null,
+        style: {},
         isVisible: function () { return classes.has("visible"); },
         remove: function () { toast.parentElement = null; shown = null; },
         classList: {
@@ -53,3 +54,17 @@ while (frames.length) frames.shift()();
 
 assert.equal(shown.textContent, "second");
 assert.ok(shown.isVisible());
+
+// The toast lies over the tabs: it has to be gone before a click gets there.
+const toast = shown;
+assert.notEqual(toast.style.display, "none");
+toast.onmousemove();
+assert.equal(toast.style.display, "none");
+
+// A late mouse event must not touch a toast that is gone.
+sandbox.showToast("third");
+while (frames.length) frames.shift()();
+const removed = shown;
+removed.remove();
+removed.classList.remove = function () { assert.fail("Sciter crashes when a removed toast starts its transition"); };
+removed.onmousemove();

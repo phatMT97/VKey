@@ -58,7 +58,6 @@
     outline: none;
     border-radius: 50%;
     transition: background 0.2s ease, transform 0.2s ease;
-    pointer-events: auto;
 }
 
 .admin-badge.active {
@@ -177,11 +176,6 @@
     /* Reset font-size from container */
 }
 
-/* Force GPU repaint without visible change */
-.compact-section.repainting {
-    transform: translateZ(0);
-}
-
 /* Advanced Section (Right Panel - hidden by default) */
 .advanced-section {
     display: none;
@@ -242,7 +236,6 @@
     position: relative;
     cursor: pointer;
     vertical-align: middle;
-    flex-shrink: 0;
     transition: background 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -324,11 +317,9 @@
     color: var(--text-primary);
     cursor: pointer;
     outline: none;
-    flex-shrink: 0;
     height: 34px;
     vertical-align: middle;
     appearance: none;
-    -webkit-appearance: none;
 
     /* Fixed width to ensure "Tự định nghĩa" is never truncated */
     width: 138px;
@@ -347,42 +338,6 @@
 .input-type-dropdown:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px rgba(62, 197, 75, 0.15);
-}
-
-/* Settings Button (gear icon) */
-.btn-settings {
-    display: inline-block;
-    text-align: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    padding: 2px;
-    flex-shrink: 0;
-    margin-left: auto;
-    outline: none;
-    border-radius: 4px;
-}
-
-.btn-settings:hover {
-    background: var(--bg-hover);
-}
-
-.btn-settings:focus {
-    outline: none;
-    border: none;
-}
-
-.btn-settings svg {
-    width: 20px;
-    height: 20px;
-    vertical-align: middle;
-    color: var(--text-secondary);
-}
-
-.btn-settings:hover svg {
-    color: var(--color-primary);
 }
 
 /* Settings Card */
@@ -419,10 +374,6 @@
 /* Disabled setting row (parent toggle is off) */
 .setting-row.disabled {
     opacity: 0.4;
-}
-
-.setting-row.disabled .btn-action {
-    cursor: not-allowed;
 }
 
 /* Vertical setting row (for Phím Chuyển with 2 rows) */
@@ -505,7 +456,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     appearance: none;
-    -webkit-appearance: none;
 }
 
 /* Small dropdown - same size as input-type-dropdown */
@@ -522,7 +472,6 @@
     outline: none;
     height: 26px;
     appearance: none;
-    -webkit-appearance: none;
 }
 
 /* Same width for the two startup dropdowns so the stacked rows line up (#286) */
@@ -655,15 +604,6 @@
     visibility: visible;
 }
 
-.tab-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border-light);
-}
-
 .tab-body {
     height: auto;
     box-sizing: border-box;
@@ -791,7 +731,6 @@
     position: absolute;
     left: 0;
     top: 50%;
-    transform: translateY(-50%);
     width: 100%;
     height: 8px;
     background: rgba(180, 180, 180, 0.4);
@@ -839,9 +778,8 @@
     text-align: right;
 }
 
-/* Help icons share their layout with the actionable keymap button. */
-.btn-info,
-.info-icon {
+/* The actionable keymap button is laid out like a help icon (shared/theme.css). */
+.btn-info {
     display: block;
     padding: 0;
     margin: 0;
@@ -856,26 +794,7 @@
     /* Without this the icon sits at the top of rows taller than itself
        (rows with a dropdown), while the label is centred. */
     vertical-align: middle;
-}
-
-.btn-info {
     cursor: pointer;
-}
-
-.info-icon {
-    cursor: help;
-    hit-margin: 4px;
-    /* Keep the tooltip owner as the mouse target. Sciter can hit an inline
-       SVG even when that SVG has pointer-events:none. */
-    foreground-image: icon(0 0 256 256; M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212Zm20-36a12,12,0,0,1-12,12,20,20,0,0,1-20-20V128a12,12,0,0,1,0-24,20,20,0,0,1,20,20v40A12,12,0,0,1,148,176ZM112,84a16,16,0,1,1,16,16A16,16,0,0,1,112,84Z);
-    foreground-repeat: no-repeat;
-    foreground-size: contain;
-    fill: var(--text-primary);
-    transition: fill 0.2s ease;
-}
-
-.info-icon:hover {
-    fill: var(--color-primary);
 }
 
 #btn-userdefined {

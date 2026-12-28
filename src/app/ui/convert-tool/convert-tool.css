@@ -18,7 +18,6 @@
     position: relative;
     width: 100%;
     height: 36px;
-    flex-shrink: 0;
     line-height: 36px;
     padding: 0 12px;
     text-align: left;
@@ -114,11 +113,6 @@
 .btn-close svg {
     width: 24px;
     height: 24px;
-    pointer-events: none;
-}
-
-.btn-close svg path {
-    pointer-events: none;
 }
 
 /* Content Section */
@@ -160,7 +154,6 @@
 .option-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     padding: 4px 0;
     gap: 8px;
 }
@@ -169,6 +162,15 @@
     font-size: 12px;
     color: var(--text-primary);
     flex: 1;
+}
+
+/* The help icon stands right behind the text, the free space comes after it. */
+.option-label.with-help {
+    flex: none;
+}
+
+.option-row > .info-icon {
+    margin: 0 * 0 -4px;
 }
 
 /* Disabled option row */
@@ -197,8 +199,6 @@
 /* Custom Radio Button - High DPI friendly (Sciter stock icons) */
 .radio-item input[type="radio"] {
     appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
     width: 18px;
     height: 18px;
     min-width: 18px;
@@ -242,24 +242,6 @@
     color: var(--text-secondary);
     display: block;
     margin-bottom: 6px;
-}
-
-.hotkey-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.hotkey-item {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.key-label {
-    font-size: 11px;
-    color: var(--text-secondary);
-    min-width: 28px;
 }
 
 /* Record-hotkey button — replaces the old 4-modifier-toggle + char-input
@@ -347,7 +329,6 @@
 .file-label {
     font-size: 11px;
     color: var(--text-secondary);
-    flex-shrink: 0;
     width: 55px;
 }
 
@@ -370,7 +351,7 @@
     background: var(--bg-card-solid);
     color: var(--text-primary);
     outline: none;
-    white-space: nowrap;
+    white-space: pre; /* nowrap hides the text of an input */
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -378,7 +359,6 @@
 .btn-browse {
     width: 32px;
     height: 28px;
-    flex-shrink: 0;
     border: none;
     background: var(--color-primary-light);
     border-radius: 4px;
@@ -429,7 +409,6 @@
     color: var(--text-primary);
     cursor: pointer;
     appearance: none;
-    -webkit-appearance: none;
 }
 
 .btn-swap {
@@ -444,7 +423,6 @@
     justify-content: center;
     color: var(--color-primary);
     margin-top: 14px;
-    flex-shrink: 0;
 }
 
 .btn-swap:hover {
@@ -452,13 +430,8 @@
     color: white;
 }
 
-.btn-swap svg {
-    pointer-events: none;
-}
-
 /* Footer */
 .footer-section {
-    flex-shrink: 0;
     padding-top: 8px;
     padding-bottom: 4px;
 }
@@ -487,7 +460,6 @@
 }
 
 .btn-convert svg {
-    pointer-events: none;
     width: 18px;
     height: 18px;
     vertical-align: middle;

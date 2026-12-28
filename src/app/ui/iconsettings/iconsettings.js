@@ -30,7 +30,7 @@ function initializeIconToggles() {
             return true;
         };
         toggle.onkeydown = function (evt) {
-            if (evt.keyCode === 13 || evt.keyCode === 32) {
+            if (evt.code === "Enter" || evt.code === "NumpadEnter" || evt.code === "Space") {
                 this.onclick();
                 evt.preventDefault();
                 return true;

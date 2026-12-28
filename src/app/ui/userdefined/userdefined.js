@@ -9,7 +9,7 @@
 var actionToKey = {};
 
 document.ready = function () {
-    initSubDialog(".keymap-list");
+    initSubDialog();
     initUserDefinedDialog();
 };
 
@@ -94,7 +94,7 @@ function onClear() {
     // Toast feedback
     var label = getActionLabel(action);
     if (typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa phím gán cho: " + label, "Cleared mapping for: " + label);
+        showToastI18n("Đã xoá phím gán cho: " + label, "Cleared mapping for: " + label);
     }
 }
 
