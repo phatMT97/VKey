@@ -118,11 +118,11 @@
 
 /* App List */
 .app-list {
-    display: block;
-    flex: 1;
+    /* Not flex: 1, which grows with the rows and pushes the card out of the window */
+    height: *;
     min-height: 40px;
-    max-height: 200px;
-    overflow: scroll-indicator;
+    overflow-x: hidden;
+    overflow-y: scroll-indicator;
     vertical-scrollbar: pink-scroll-indicator;
     padding-right: 10px;
 }
