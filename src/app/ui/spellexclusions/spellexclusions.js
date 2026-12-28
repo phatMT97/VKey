@@ -168,6 +168,9 @@ function switchTab(tabIndex) {
         if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: hđ"));
     }
 
+    var advancedCard = document.getElementById("advanced-card");
+    if (advancedCard) advancedCard.style.display = (tabIndex === 0) ? "block" : "none";
+
     document.getElementById("val-target-list").value = String(activeTab);
     updateDimmedState();
     renderCurrentList();

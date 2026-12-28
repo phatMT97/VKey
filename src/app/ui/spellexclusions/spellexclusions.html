@@ -33,8 +33,14 @@
 
         <!-- Main Content Section -->
         <div class="content-section">
-            <!-- Advanced Correction Toggle Card -->
-            <div class="settings-card advanced-toggle-card">
+            <!-- Segmented Tabs -->
+            <div class="segmented-tabs">
+                <button type="button" class="tab-btn active" id="tab-user-dict" data-i18n="lex.tab_user_dict">Từ điển cá nhân</button>
+                <button type="button" class="tab-btn" id="tab-spell-excl" data-i18n="lex.tab_spell_excl">Ngoại lệ viết tắt</button>
+            </div>
+
+            <!-- Advanced correction: belongs to the User Dictionary tab only -->
+            <div class="settings-card advanced-toggle-card" id="advanced-card">
                 <label class="trigger-checkbox-item">
                     <input type="checkbox" id="cfg-spell-suggest" checked>
                     <span class="checkbox-label font-bold" id="lbl-advanced-correction" data-i18n="lex.advanced_correction">Kiểm tra chính tả nâng cao</span>
@@ -44,12 +50,6 @@
                     <input type="checkbox" id="cfg-learn-refused" checked>
                     <span class="checkbox-label" data-i18n="lex.learn_refused">Tự ghi nhớ từ bạn xóa đi gõ lại</span>
                 </label>
-            </div>
-
-            <!-- Segmented Tabs -->
-            <div class="segmented-tabs">
-                <button type="button" class="tab-btn active" id="tab-user-dict" data-i18n="lex.tab_user_dict">Từ điển cá nhân</button>
-                <button type="button" class="tab-btn" id="tab-spell-excl" data-i18n="lex.tab_spell_excl">Ngoại lệ viết tắt</button>
             </div>
 
             <!-- Description Text -->
