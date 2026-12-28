@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -171,7 +172,17 @@ public:
         const std::wstring& configPath,
         bool spellSuggestEnabled,
         const std::vector<std::wstring>& spellExclusions,
-        const std::vector<std::wstring>& userDictionary);
+        const std::vector<std::wstring>& userDictionary,
+        std::optional<bool> learnRefusedWords = std::nullopt);
+
+    /// Add words to user_dictionary.txt, leaving config.toml alone: one file, so
+    /// one flushed write and a rename instead of a journaled transaction.
+    /// Words that are known already, invalid, or over the entry limit are left
+    /// out; when none remain, nothing is written.
+    static bool AddUserDictionaryWords(
+        const std::wstring& configPath,
+        const std::vector<std::wstring>& words,
+        size_t* outAdded = nullptr);
 };
 
 } // namespace NextKey

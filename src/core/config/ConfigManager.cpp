@@ -359,6 +359,7 @@ std::optional<TypingConfig> ConfigManager::LoadFromFile(const std::wstring& path
         if (auto features = table["features"].as_table()) {
             config.spellCheckEnabled = (*features)["spell_check"].value_or(true);
             config.spellSuggestEnabled = (*features)["spell_suggest"].value_or(false);
+            config.learnRefusedWords = (*features)["learn_refused_words"].value_or(true);
             config.beepOnSwitch = (*features)["beep_on_switch"].value_or(false);
             config.smartSwitch = (*features)["smart_switch"].value_or(false);
             config.excludeApps = (*features)["exclude_apps"].value_or(false);
@@ -458,6 +459,7 @@ bool ConfigManager::SaveToFile(const std::wstring& path, const TypingConfig& con
         toml::table features;
         features.insert_or_assign("spell_check", config.spellCheckEnabled);
         features.insert_or_assign("spell_suggest", config.spellSuggestEnabled);
+        features.insert_or_assign("learn_refused_words", config.learnRefusedWords);
         features.insert_or_assign("beep_on_switch", config.beepOnSwitch);
         features.insert_or_assign("smart_switch", config.smartSwitch);
         features.insert_or_assign("exclude_apps", config.excludeApps);

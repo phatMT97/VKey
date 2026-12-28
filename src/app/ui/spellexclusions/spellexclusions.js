@@ -51,6 +51,14 @@ function initLexiconDialog() {
         });
     }
 
+    var chkLearnRefused = document.getElementById("cfg-learn-refused");
+    if (chkLearnRefused) {
+        chkLearnRefused.addEventListener("change", function () {
+            document.getElementById("val-learn-refused").value = chkLearnRefused.checked ? "1" : "0";
+            triggerAction("toggle_learn");
+        });
+    }
+
     if (btnAdd) {
         btnAdd.addEventListener("click", function () {
             onAdd();
@@ -169,6 +177,12 @@ function updateDimmedState() {
     var editorCard = document.getElementById("editor-card");
     var listCard = document.getElementById("list-card-container");
     var isDimmed = (activeTab === 0 && !spellSuggestEnabled);
+    var learnRow = document.getElementById("learn-refused-row");
+
+    if (learnRow) {
+        if (spellSuggestEnabled) learnRow.classList.remove("dimmed-user-dict");
+        else learnRow.classList.add("dimmed-user-dict");
+    }
 
     if (editorCard) {
         if (isDimmed) editorCard.classList.add("dimmed-user-dict");
@@ -300,10 +314,13 @@ function triggerAction(action) {
 
 // ─── Exposed functions called by C++ ────────────────────────────────────────
 
-function setInitialData(spellSuggest, userWordsArr, exclArr) {
+function setInitialData(spellSuggest, userWordsArr, exclArr, learnRefused) {
     spellSuggestEnabled = Boolean(spellSuggest);
     var chk = document.getElementById("cfg-spell-suggest");
     if (chk) chk.checked = spellSuggestEnabled;
+    var chkLearn = document.getElementById("cfg-learn-refused");
+    if (chkLearn) chkLearn.checked = Boolean(learnRefused);
+    document.getElementById("val-learn-refused").value = learnRefused ? "1" : "0";
 
     userDictWords = Array.isArray(userWordsArr) ? userWordsArr : [];
     spellExclusions = Array.isArray(exclArr) ? exclArr : [];

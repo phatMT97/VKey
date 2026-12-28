@@ -814,6 +814,12 @@ LRESULT CALLBACK TrayIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                        : FALSE;
         }
 
+        if (msg == WM_ENDSESSION && wParam && g_trayInstance &&
+            hwnd == g_trayInstance->hwndMessage_ && g_trayInstance->sessionEndCallback_) {
+            g_trayInstance->sessionEndCallback_();
+            return 0;
+        }
+
         if (g_trayInstance && g_trayInstance->ProcessMessage(hwnd, msg, wParam, lParam)) {
             return TRUE;
         }

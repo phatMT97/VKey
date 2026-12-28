@@ -186,6 +186,7 @@ var STRINGS = {
         "lex.title": "Lexicon & Spell Exclusions",
         "lex.advanced_correction": "Advanced spell check",
         "lex.advanced_hint": "Keeps auto-correct from changing words in your User Dictionary.",
+        "lex.learn_refused": "Remember words I delete and type again",
         "lex.info": "Complete words (e.g. so\u00e0, alo, in4, names). Matched exactly when you finish a word (up to 1,024 words).",
         "lex.word_ph": "e.g.: so\u00e0",
         "lex.word_list": "Personal words",

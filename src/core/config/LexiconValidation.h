@@ -62,6 +62,13 @@ public:
         const std::vector<std::wstring>* existingEntries = nullptr,
         bool appendMode = false);
 
+    /// `edited` was made from `base`; `disk` may have gained words since then.
+    /// Returns `edited` with those words added, up to the entry limit.
+    [[nodiscard]] static std::vector<std::wstring> KeepWordsAddedElsewhere(
+        std::vector<std::wstring> edited,
+        const std::vector<std::wstring>& base,
+        const std::vector<std::wstring>& disk);
+
     /// Format User Dictionary words to canonical UTF-8 text file content.
     [[nodiscard]] static std::string FormatUserDictText(
         const std::vector<std::wstring>& entries);

@@ -128,6 +128,20 @@ TEST(LexiconValidationTest, FormattingRoundTrip) {
     EXPECT_EQ(parsed.entries, words);
 }
 
+TEST(LexiconValidationTest, KeepWordsAddedElsewhere) {
+    using Words = std::vector<std::wstring>;
+    // The window opened with {alo, in4}; "adam" was learnt meanwhile.
+    const Words base = {L"alo", L"in4"};
+    const Words disk = {L"adam", L"alo", L"in4"};
+    EXPECT_EQ(LexiconValidator::KeepWordsAddedElsewhere({L"alo"}, base, disk),
+              (Words{L"alo", L"adam"}));  // "in4" was deleted in the window
+    EXPECT_EQ(LexiconValidator::KeepWordsAddedElsewhere({L"adam", L"alo", L"in4"}, base, disk), disk);
+
+    Words full;
+    for (size_t i = 0; i < kMaxUserDictEntries; ++i) full.push_back(L"w" + std::to_wstring(i));
+    EXPECT_EQ(LexiconValidator::KeepWordsAddedElsewhere(full, {}, disk), full);
+}
+
 // Parity test: ';' is NOT a valid comment prefix in user_dictionary.txt.
 // C++ validation must reject it so the file never reaches the Rust FFI,
 // which would silently treat ';' lines as data entries and fail the dictionary.

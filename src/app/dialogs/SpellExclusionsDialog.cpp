@@ -37,6 +37,7 @@ LRESULT SpellExclusionsDialog::onCustomMessage(HWND hwnd, UINT msg, WPARAM wPara
         PostMessage(hwnd, WM_CLOSE, 0, 0);
         return 0;
     }
+    if (msg == WM_ACTIVATE && LOWORD(wParam) != WA_INACTIVE) showWordsLearntMeanwhile();
     return -1;
 }
 
@@ -60,10 +61,24 @@ bool SpellExclusionsDialog::loadData() {
     const TypingConfig config = loadedConfig.value_or(TypingConfig{});
     spellSuggestEnabled_ = config.spellSuggestEnabled;
     spellExclusions_ = config.spellExclusions;
+    learnRefusedWords_ = config.learnRefusedWords;
     userDictWords_ = std::move(loadedWords);
+    savedDictWords_ = userDictWords_;
     dataLoaded_ = true;
     modified_ = false;
     return true;
+}
+
+void SpellExclusionsDialog::showWordsLearntMeanwhile() {
+    if (!dataLoaded_) return;
+    std::vector<std::wstring> onDisk;
+    if (!LexiconReader::LoadUserDictionaryWordsLocked(ConfigManager::GetConfigPath(), onDisk) ||
+        onDisk == savedDictWords_) {
+        return;
+    }
+    userDictWords_ = std::move(onDisk);
+    savedDictWords_ = userDictWords_;
+    populateList(0);
 }
 
 void SpellExclusionsDialog::populateUI() {
@@ -77,7 +92,8 @@ void SpellExclusionsDialog::populateUI() {
         exclArr.append(sciter::value(e.c_str()));
     }
 
-    call_function("setInitialData", sciter::value(spellSuggestEnabled_), userWordsArr, exclArr);
+    call_function("setInitialData", sciter::value(spellSuggestEnabled_), userWordsArr, exclArr,
+                  sciter::value(learnRefusedWords_));
     if (!dataLoaded_) {
         call_function("showFieldError", sciter::value(S(StringId::LEXICON_LOAD_FAILED)));
     }
@@ -163,6 +179,15 @@ bool SpellExclusionsDialog::handle_event(HELEMENT he, BEHAVIOR_EVENT_PARAMS& par
                         sciter::value sv = sugEl.get_value();
                         if (sv.is_string()) {
                             spellSuggestEnabled_ = (sv.get<std::wstring>() == L"1");
+                            (void)saveAndApply(false);
+                        }
+                    }
+                } else if (action == L"toggle_learn") {
+                    element learnEl = root.find_first("#val-learn-refused");
+                    if (learnEl.is_valid()) {
+                        sciter::value lv = learnEl.get_value();
+                        if (lv.is_string()) {
+                            learnRefusedWords_ = (lv.get<std::wstring>() == L"1");
                             (void)saveAndApply(false);
                         }
                     }
@@ -378,8 +403,25 @@ bool SpellExclusionsDialog::saveAndApply(bool showToast) {
     }
     spellExclusions_ = std::move(canon.entries);
 
-    const bool ok = LexiconWriter::CommitLexiconUpdate(
-        configPath, spellSuggestEnabled_, spellExclusions_, userDictWords_);
+    bool ok = false;
+    {
+        // Held across read and write so no word can be learnt in between; let go
+        // before ApplyCommittedLexicon, which makes the main process take it.
+        LexiconSyncLock lock;
+        std::vector<std::wstring> onDisk;
+        if (lock.IsLocked() &&
+            LexiconReader::LoadUserDictionaryWordsLocked(configPath, onDisk)) {
+            auto words = LexiconValidator::KeepWordsAddedElsewhere(
+                userDictWords_, savedDictWords_, onDisk);
+            std::sort(words.begin(), words.end());
+            ok = LexiconWriter::CommitLexiconUpdate(
+                configPath, spellSuggestEnabled_, spellExclusions_, words, learnRefusedWords_);
+            if (ok) {
+                userDictWords_ = std::move(words);
+                savedDictWords_ = userDictWords_;
+            }
+        }
+    }
     if (!ok) {
         MessageBoxW(get_hwnd(), S(StringId::LEXICON_SAVE_FAILED), S(StringId::LEXICON_SAVE_FAILED_TITLE), MB_OK | MB_ICONERROR);
         return false;
