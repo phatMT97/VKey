@@ -166,10 +166,6 @@ function addTrigger(intent, label, vk, mods, doubleTap) {
     list.appendChild(chip);
 }
 
-function forceRefresh() {
-    // No-op for now — chips are static after populate.
-}
-
 // Resolve an Intent string to its label in both languages for toast messages.
 // The headings show one language at a time, so read the dictionary instead:
 // applyTranslations() has stored their Vietnamese text there (see i18n.js).

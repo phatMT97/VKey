@@ -285,16 +285,7 @@ function clearAppList() {
 }
 
 // Called by C++ after updating list to force Sciter to refresh visuals
-function forceRefresh() {
+function scrollToEnd() {
     var list = document.getElementById("app-list");
-    if (list) {
-        // Save original display, hide, force reflow, restore
-        var origDisplay = list.style.display || "";
-        list.style.display = "none";
-        void list.offsetHeight;  // Force reflow - void to ensure execution
-        list.style.display = origDisplay || "block";
-
-        // Also scroll to bottom to show new items
-        list.scrollTop = list.scrollHeight;
-    }
+    if (list) list.scrollTop = list.scrollHeight;
 }

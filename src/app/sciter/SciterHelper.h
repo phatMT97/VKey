@@ -1,7 +1,7 @@
 // VKey - Sciter Window Helper
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Utilities for Sciter window effects: DWM blur, acrylic, window dragging.
+// Utilities for Sciter window effects: DWM blur, acrylic.
 // Dark mode utilities are in system/DarkModeHelper.h
 
 #pragma once
@@ -48,22 +48,14 @@ namespace DwmConstants {
     constexpr int DWMWCP_ROUND = 2;
 }
 
-/// Default dimensions for title bar drag handling
-namespace TitleBarDefaults {
-    constexpr int HEIGHT = 40;
-    constexpr int BUTTONS_WIDTH = 80;
-}
-
 /// Win10 CSS frame geometry.
 /// `.container` on Win10 (see shared/theme.css) adds `margin: 12px` + `border: 1px`
 /// to define the window edge (Win11 uses DWMWCP_ROUND instead). Window-sizing
-/// code must compensate so the HWND covers the shadow+border; drag-zone code
-/// must shift to skip the margin. One definition here — don't re-hardcode.
+/// code must compensate so the HWND covers the shadow+border.
+/// One definition here — don't re-hardcode.
 namespace Win10Frame {
-    constexpr int CSS_MARGIN = 12;   // .container margin on each side
-    constexpr int CSS_BORDER = 1;    // .container 1px border
-    constexpr int FRAME_OFFSET = CSS_MARGIN + CSS_BORDER;   // margin + border (per side)
-    constexpr int FRAME_SIZE_ADD = 2 * CSS_MARGIN;          // width/height padding total
+    constexpr int CSS_MARGIN = 12;                   // .container margin on each side
+    constexpr int FRAME_SIZE_ADD = 2 * CSS_MARGIN;   // width/height padding total
 }
 
 namespace SciterHelper {
@@ -84,24 +76,6 @@ namespace SciterHelper {
      * @param mode BlurMode::Solid (no effect) or BlurMode::Blur (acrylic)
      */
     void enableWindowBlur(HWND hwnd, BlurMode mode) noexcept;
-
-    /**
-     * Handle WM_NCHITTEST for window dragging via title bar area.
-     *
-     * Call this from your SubclassProc when handling WM_NCHITTEST.
-     * Returns HTCAPTION if mouse is in drag zone, HTCLIENT otherwise.
-     *
-     * @param hwnd Window handle
-     * @param lParam LPARAM from WM_NCHITTEST (contains mouse position)
-     * @param titleHeight Height of the title bar drag zone (default 40px)
-     * @param buttonsWidth Width of buttons area to exclude from drag zone (default 80px)
-     * @return HTCAPTION for drag zone, HTCLIENT for content area
-     */
-    [[nodiscard]] LRESULT handleWindowDrag(
-        HWND hwnd,
-        LPARAM lParam,
-        int titleHeight = TitleBarDefaults::HEIGHT,
-        int buttonsWidth = TitleBarDefaults::BUTTONS_WIDTH) noexcept;
 
     /**
      * Force a Sciter popup/main window to appear on the taskbar with the app icon.

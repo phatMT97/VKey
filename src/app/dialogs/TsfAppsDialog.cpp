@@ -23,7 +23,7 @@ TsfAppsDialog::TsfAppsDialog(HWND parent)
     : WindowPickerDialog({
         L"this://app/tsfapps/tsfapps.html",
         L"VKey - TSF Apps",
-        360, 420, parent, false, 36, 40, true
+        360, 420, parent
     }) {
     appList_ = ConfigManager::LoadTsfApps(ConfigManager::GetConfigPath());
     populateList();
@@ -122,7 +122,7 @@ void TsfAppsDialog::populateList() {
     for (auto& app : appList_) {
         call_function("addAppToList", sciter::value(app.c_str()));
     }
-    call_function("forceRefresh");
+    call_function("scrollToEnd");
 }
 
 void TsfAppsDialog::addApp(const std::wstring& name) {
@@ -143,7 +143,7 @@ void TsfAppsDialog::addApp(const std::wstring& name) {
 
     appList_.push_back(lower);
     call_function("addAppToList", sciter::value(lower.c_str()));
-    call_function("forceRefresh");
+    call_function("scrollToEnd");
     persistAndSignal();
 }
 

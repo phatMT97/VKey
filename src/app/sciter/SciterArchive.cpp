@@ -5,12 +5,19 @@
 // a single binding function. Only include resources.cpp here to avoid
 // multiple definition linker errors.
 
+#include "SciterArchive.h"
 #include "sciter-x-api.h"
 #include "sciter-x-host-callback.h"
 
 #ifdef SCITER_USE_PACKFOLDER
 // Include packfolder-generated resources (Release only)
 #include "../resources.cpp"
+#else
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
 #endif
 
 namespace NextKey {
@@ -23,5 +30,21 @@ void BindSciterResources() {
     sciter::archive::instance().open(aux::elements_of(resources));
 #endif
 }
+
+#ifndef SCITER_USE_PACKFOLDER
+bool LoadPageFile(const SCN_LOAD_DATA& request) {
+    constexpr std::wstring_view prefix = L"this://app/";
+    const std::wstring_view uri = request.uri;
+    if (!uri.starts_with(prefix)) return true;
+
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::ifstream file(std::filesystem::path(exe).parent_path() / L"ui" / uri.substr(prefix.size()), std::ios::binary);
+    const std::string data{std::istreambuf_iterator<char>(file), {}};
+    if (data.empty()) return false;
+    SciterDataReady(request.hwnd, request.uri, reinterpret_cast<LPCBYTE>(data.data()), static_cast<UINT>(data.size()));
+    return true;
+}
+#endif
 
 }  // namespace NextKey

@@ -20,7 +20,7 @@
 
 <body>
     <div class="container" id="main-container">
-        <div class="title-bar">
+        <div class="title-bar" role="window-caption">
             <span class="title-text" data-i18n="hk.title">Phím tắt</span>
             <button class="btn-close" id="btn-close" title="Đóng" data-i18n-title="close">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
@@ -102,7 +102,7 @@
             <!-- Capture overlay (hidden by default).
                  Keydown is captured at document-level via `document.on()` —
                  see hotkeys.js. No focus target needed. -->
-            <div class="capture-overlay" id="capture-overlay" style="display:none">
+            <div class="capture-overlay" id="capture-overlay" role="window-caption" style="display:none">
                 <div class="capture-box">
                     <div class="capture-prompt" id="capture-prompt" data-i18n="hk.capture_prompt">Nhấn phím cần gắn…</div>
                     <div class="capture-preview" id="capture-preview">—</div>

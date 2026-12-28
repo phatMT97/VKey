@@ -23,7 +23,7 @@ MacroTableDialog::MacroTableDialog(HWND parent)
     : SciterSubDialog({
         L"this://app/macro/macro.html",
         L"VKey - Macro Table",
-        kBaseWidth, kBaseHeight, parent, false, 36, 40, true
+        kBaseWidth, kBaseHeight, parent
     }) {
     macros_ = ConfigManager::LoadMacros(ConfigManager::GetConfigPath());
     populateList();

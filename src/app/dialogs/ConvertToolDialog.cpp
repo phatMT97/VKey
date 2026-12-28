@@ -26,7 +26,7 @@ ConvertToolDialog::ConvertToolDialog(HWND parent)
         L"this://app/convert-tool/convert-tool.html",
         L"VKey - Convert Tool",
         kBaseWidth, kBaseHeight, parent,
-        ConfigManager::LoadConvertConfigOrDefault().pinned, 36, 70, true
+        ConfigManager::LoadConvertConfigOrDefault().pinned
     }) {
     // Load saved config (UI will be populated in DOCUMENT_COMPLETE)
     config_ = ConfigManager::LoadConvertConfigOrDefault();

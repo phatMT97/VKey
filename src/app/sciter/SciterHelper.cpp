@@ -7,7 +7,6 @@
 #include "core/UIConfig.h"
 #include "core/config/ConfigManager.h"
 #include <dwmapi.h>
-#include <windowsx.h>
 #include "sciter-x.h"
 
 #pragma comment(lib, "dwmapi.lib")
@@ -68,37 +67,6 @@ void enableWindowBlur(HWND hwnd, BlurMode mode) noexcept {
     int cornerPreference = DwmConstants::DWMWCP_ROUND;
     DwmSetWindowAttribute(hwnd, DwmConstants::DWMWA_WINDOW_CORNER_PREFERENCE,
                           &cornerPreference, sizeof(cornerPreference));
-}
-
-LRESULT handleWindowDrag(HWND hwnd, LPARAM lParam, int titleHeight, int buttonsWidth) noexcept {
-    POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-    ScreenToClient(hwnd, &pt);
-
-    RECT clientRect{};
-    GetClientRect(hwnd, &clientRect);
-
-    // Win10: .container margin + border pushes title bar down and buttons inward.
-    // Extend drag zone to compensate.
-    if (!DarkModeHelper::IsWindows11OrGreater()) {
-        titleHeight += Win10Frame::FRAME_OFFSET;
-        buttonsWidth += Win10Frame::FRAME_OFFSET;
-    }
-
-    // Scale coordinates based on window DPI to fix drag zone at > 100% scale
-    UINT dpi = GetDpiForWindow(hwnd);
-    if (dpi == 0) dpi = 96;
-
-    int scaledTitleHeight = MulDiv(titleHeight, dpi, 96);
-    int scaledButtonsWidth = MulDiv(buttonsWidth, dpi, 96);
-
-    // Drag zone: top area excluding buttons on the right
-    const int buttonsZone = clientRect.right - scaledButtonsWidth;
-
-    if (pt.y >= 0 && pt.y < scaledTitleHeight && pt.x >= 0 && pt.x < buttonsZone) {
-        return HTCAPTION;
-    }
-
-    return HTCLIENT;
 }
 
 void ForceTaskbarPresence(HWND hwnd, int iconId) noexcept {

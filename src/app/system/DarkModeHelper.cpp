@@ -54,8 +54,7 @@ bool IsTaskbarDark() noexcept {
 }
 
 bool IsWindows11OrGreater() noexcept {
-    // Cache result — OS version doesn't change at runtime, and this is called
-    // frequently (e.g., per WM_NCHITTEST in handleWindowDrag).
+    // Cached: the version of Windows does not change while we run.
     static const bool cached = [] {
         using RtlGetVersionPtr = LONG(WINAPI*)(OSVERSIONINFOW*);
 

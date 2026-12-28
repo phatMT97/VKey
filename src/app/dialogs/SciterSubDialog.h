@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // Base class for simple Sciter subdialogs that run as subprocesses.
-// Extracts all common boilerplate: resource loading, window setup,
-// SubclassProc, drag handling, ExitProcess(0) on close.
+// Extracts all common boilerplate: window setup, SubclassProc,
+// ExitProcess(0) on close.
 //
 // NOT suitable for SettingsDialog (SOM passports, custom messages, complex init).
 
@@ -19,12 +19,13 @@
 
 #include "SubDialogConfig.h"
 #include "sciter-x-window.hpp"
+#include "sciter/SciterArchive.h"
 #include <string>
 
 namespace NextKey {
 
 /// Base class for simple Sciter subdialogs running as subprocesses.
-/// Handles: resource loading, window chrome, drag, blur, ExitProcess on close.
+/// Handles: window chrome, blur, ExitProcess on close.
 class SciterSubDialog : public sciter::window {
 public:
     explicit SciterSubDialog(const SubDialogConfig& config);
@@ -33,8 +34,11 @@ public:
     /// Show the dialog (blocks until closed via message loop)
     void Show();
 
-    /// Override resource loading (Debug: file system, Release: packed archive)
-    LRESULT on_load_data(LPSCN_LOAD_DATA pnmld) override;
+#ifndef SCITER_USE_PACKFOLDER
+    LRESULT on_load_data(LPSCN_LOAD_DATA request) override {
+        return LoadPageFile(*request) ? LOAD_OK : LOAD_DISCARD;
+    }
+#endif
 
 protected:
     /// Called before ExitProcess(0) on WM_CLOSE. Override for save/cleanup.
@@ -57,7 +61,6 @@ private:
                                          DWORD_PTR dwRefData);
 
     SubDialogConfig config_;
-    std::wstring uiBasePath_;
     bool wasMinimized_ = false;
     int lastLoggedTopmost_ = -1;
 

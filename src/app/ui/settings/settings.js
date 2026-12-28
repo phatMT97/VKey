@@ -339,8 +339,6 @@ function switchTab(tabIndex) {
     if (activeTab) updateTabIndicator(activeTab);
 
     // Update tab panels using Sciter native state (no flicker)
-    // Window size is fixed to fit the tallest tab (see SettingsDialog::recalcWindowSize),
-    // so switching tabs no longer needs to notify C++ to resize (#226).
     const tabPanels = document.querySelectorAll(".tab-panel");
     tabPanels.forEach(function (panel) {
         const panelIndex = panel.id.replace("tab-panel-", "");

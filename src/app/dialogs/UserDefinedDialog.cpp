@@ -15,7 +15,7 @@ UserDefinedDialog::UserDefinedDialog(HWND parent)
     : SciterSubDialog({
         L"this://app/userdefined/userdefined.html",
         L"VKey - User Defined Input",
-        kBaseWidth, kBaseHeight, parent, false, 36, 40, true
+        kBaseWidth, kBaseHeight, parent
     }) {
     TypingConfig config = ConfigManager::LoadOrDefault();
     keyMap_ = config.customKeyMap;

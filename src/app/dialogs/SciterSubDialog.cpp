@@ -11,10 +11,8 @@
 #include "core/Strings.h"
 #include "core/Debug.h"
 #include "sciter-x-dom.hpp"
-#include "sciter-x-host-callback.h"
 #include <dwmapi.h>
 #include <commctrl.h>
-#include <vector>
 
 using namespace sciter::dom;
 
@@ -41,17 +39,6 @@ SciterSubDialog::SciterSubDialog(const SubDialogConfig& config)
     , config_(config) {
 
     s_instance = this;
-
-    // Set up UI base path for Debug mode
-#ifndef SCITER_USE_PACKFOLDER
-    wchar_t exeDir[MAX_PATH] = {};
-    if (GetModuleFileNameW(nullptr, exeDir, MAX_PATH) != 0) {
-        wchar_t* lastSlash = wcsrchr(exeDir, L'\\');
-        if (lastSlash) *lastSlash = L'\0';
-        uiBasePath_ = exeDir;
-        uiBasePath_ += L"\\ui\\";
-    }
-#endif
 
     // Enable transparency for blur effect
     SciterSetOption(get_hwnd(), SCITER_TRANSPARENT_WINDOW, 1);
@@ -92,7 +79,7 @@ SciterSubDialog::SciterSubDialog(const SubDialogConfig& config)
     // Set title
     SetWindowTextW(get_hwnd(), config_.windowTitle);
 
-    // Subclass for dragging and close
+    // Subclass for close, pin and theme changes
     SetWindowSubclass(get_hwnd(), SubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
     if (config_.parentHwnd && IsWindow(config_.parentHwnd)) {
         SetPropW(get_hwnd(), VKEY_SUBDIALOG_PARENT_PROP, config_.parentHwnd);
@@ -222,56 +209,6 @@ void SciterSubDialog::Show() {
     sciter::application::run();
 }
 
-LRESULT SciterSubDialog::on_load_data(LPSCN_LOAD_DATA pnmld) {
-    aux::wchars uri = aux::chars_of(pnmld->uri);
-    if (!uri.like(WSTR("this://app/*"))) {
-        return LOAD_OK;
-    }
-
-    const wchar_t* relativePath = pnmld->uri + 11;
-
-#ifdef SCITER_USE_PACKFOLDER
-    aux::bytes data = sciter::archive::instance().get(relativePath);
-    if (data.length) {
-        ::SciterDataReady(pnmld->hwnd, pnmld->uri, data.start, UINT(data.length));
-        return LOAD_OK;
-    }
-    return LOAD_DISCARD;
-#else
-    if (uiBasePath_.empty()) {
-        return LOAD_DISCARD;
-    }
-
-    std::wstring filePath = uiBasePath_ + relativePath;
-    for (wchar_t& c : filePath) {
-        if (c == L'/') c = L'\\';
-    }
-
-    HANDLE hFile = CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) {
-        return LOAD_DISCARD;
-    }
-
-    DWORD fileSize = GetFileSize(hFile, nullptr);
-    if (fileSize == INVALID_FILE_SIZE || fileSize == 0) {
-        CloseHandle(hFile);
-        return LOAD_DISCARD;
-    }
-
-    std::vector<BYTE> buffer(fileSize);
-    DWORD bytesRead = 0;
-    if (!ReadFile(hFile, buffer.data(), fileSize, &bytesRead, nullptr) || bytesRead != fileSize) {
-        CloseHandle(hFile);
-        return LOAD_DISCARD;
-    }
-    CloseHandle(hFile);
-
-    ::SciterDataReady(pnmld->hwnd, pnmld->uri, buffer.data(), fileSize);
-    return LOAD_OK;
-#endif
-}
-
 LRESULT CALLBACK SciterSubDialog::SubclassProc(
     HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
     UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
@@ -355,26 +292,12 @@ LRESULT CALLBACK SciterSubDialog::SubclassProc(
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 
-    // Window dragging via title bar
-    // HTLEFT (10) to HTBOTTOMRIGHT (17) are sizing borders
+    // These windows cannot be resized; they keep the sizing frame for its shadow. Its top
+    // edge lies on the title bar and has to drag the window like the rest of it.
     if (msg == WM_NCHITTEST) {
-        LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
-
-        // ALWAYS check drag zone FIRST to override OS invisible resize borders (e.g. HTTOP)
-        if (s_instance) {
-            LRESULT dragResult = SciterHelper::handleWindowDrag(hwnd, lParam,
-                s_instance->config_.titleBarHeight, s_instance->config_.buttonsWidth);
-            if (dragResult == HTCAPTION) {
-                return HTCAPTION;
-            }
-        }
-
-        // Prevent window from being resized by user
-        if (result >= HTLEFT && result <= HTBOTTOMRIGHT) {
-            return HTBORDER;
-        }
-
-        return result;
+        const LRESULT hit = DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (hit == HTTOP || hit == HTTOPLEFT) return HTCAPTION;
+        return hit >= HTLEFT && hit <= HTBOTTOMRIGHT ? HTBORDER : hit;
     }
 
     // Suppress the default Windows non-client border redraw when the window loses focus

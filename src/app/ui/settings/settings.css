@@ -1,6 +1,13 @@
 /* VKey Settings - Glassmorphism UI for Sciter */
 /* base.css + toggle.css loaded via <link> in HTML */
 
+/* Opening the advanced part changes the switch and then the container. In the default
+   flow Sciter 6.0.5.9 reports the old height of the container the second time that
+   happens, and C++ makes the window too low for it. */
+body {
+    flow: vertical;
+}
+
 /* Main Container with glass effect */
 .container {
     width: 350px;
@@ -587,8 +594,10 @@
     color: white;
 }
 
-/* Tab Content Area (below tabs) */
+/* Tab Content Area (below tabs). The panels lie on top of each other, so the
+   window is as high as the tallest one and does not jump between tabs (#226). */
 .tab-content {
+    flow: stack;
     padding: 0 8px 0 8px;
     margin-top: 8px;
     height: *;
@@ -597,7 +606,7 @@
 
 /* Tab Panels - instant switch (#226: fade/slide transition felt sluggish) */
 .tab-panel {
-    visibility: none;
+    visibility: hidden;   /* still takes its room, "none" would not */
 }
 
 .tab-panel:expanded {

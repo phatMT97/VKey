@@ -47,7 +47,7 @@ SubDialogConfig MakeIconSettingsConfig(HWND parent) {
         L"this://app/iconsettings/iconsettings.html",
         S(StringId::ICON_SETTINGS_WINDOW_TITLE),
         430, custom ? kCustomColorsHeight : kBaseHeight,
-        parent, false, 36, 40, true
+        parent
     };
 }
 

@@ -276,9 +276,7 @@ function clearInput() {
     if (sendSelect) sendSelect.value = "-1";
 }
 
-function forceRefresh(scrollToBottom) {
+function scrollToEnd() {
     var list = document.getElementById("app-list");
-    if (list && scrollToBottom) {
-        list.scrollTop = list.scrollHeight;
-    }
+    if (list) list.scrollTop = list.scrollHeight;
 }

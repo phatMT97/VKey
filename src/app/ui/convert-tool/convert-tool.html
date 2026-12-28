@@ -21,7 +21,7 @@
 <body>
     <div class="container" id="main-container">
         <!-- Title Bar -->
-        <div class="title-bar">
+        <div class="title-bar" role="window-caption">
             <span class="title-text" data-i18n="ct.title">Công cụ chuyển mã</span>
             <!-- Pin Button -->
             <button class="btn-pin" id="btn-pin" title="Ghim lên trên" data-i18n-title="s.pin">
@@ -259,7 +259,7 @@
 
         <!-- Capture overlay (hidden by default).
              Keydown is captured at document-level by shared/hotkey-capture.js. -->
-        <div class="capture-overlay" id="capture-overlay" style="display:none">
+        <div class="capture-overlay" id="capture-overlay" role="window-caption" style="display:none">
             <div class="capture-box">
                 <div class="capture-prompt" data-i18n="ct.capture_prompt">Nhấn phím tắt chuyển mã…</div>
                 <div class="capture-preview" id="capture-preview">—</div>

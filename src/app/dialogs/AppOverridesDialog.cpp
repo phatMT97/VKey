@@ -14,7 +14,7 @@ AppOverridesDialog::AppOverridesDialog(HWND parent)
     : WindowPickerDialog({
         L"this://app/appoverrides/appoverrides.html",
         L"VKey - App Overrides",
-        400, 460, parent, false, 36, 40, true
+        400, 460, parent
     }) {
     entries_ = ConfigManager::LoadAppOverrides(ConfigManager::GetConfigPath());
     populateList();
@@ -108,7 +108,6 @@ void AppOverridesDialog::populateList() {
             sciter::value(static_cast<int>(entry.encodingOverride)),
             sciter::value(static_cast<int>(entry.sendMethod)));
     }
-    call_function("forceRefresh");
 }
 
 void AppOverridesDialog::addEntry(const std::wstring& name, int8_t encoding, int8_t inputMethod, int8_t sendMethod) {
@@ -131,7 +130,7 @@ void AppOverridesDialog::addEntry(const std::wstring& name, int8_t encoding, int
         sciter::value(static_cast<int>(encoding)),
         sciter::value(static_cast<int>(sendMethod)));
     call_function("clearInput");
-    call_function("forceRefresh", sciter::value(true));
+    call_function("scrollToEnd");
     persistAndSignal();
 }
 
