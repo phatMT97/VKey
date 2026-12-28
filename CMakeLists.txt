@@ -628,6 +628,7 @@ add_executable(VKeyApp WIN32
     src/app/system/HookEngine.h
     src/app/system/HookEngine.cpp
     src/app/system/HookEngineCommitUndo.cpp
+    src/app/system/HookEngineRefusedWords.cpp
     src/app/system/HookEngineFocus.cpp
     src/app/system/HookLifecycle.h
     src/app/system/HookLifecycle.cpp
@@ -755,6 +756,7 @@ if(VKEY_LITE_MODE AND WIN32)
         src/app/system/HookEngine.h
         src/app/system/HookEngine.cpp
         src/app/system/HookEngineCommitUndo.cpp
+        src/app/system/HookEngineRefusedWords.cpp
         src/app/system/HookEngineFocus.cpp
         src/app/system/HookLifecycle.h
         src/app/system/HookLifecycle.cpp
@@ -1085,6 +1087,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/TypingConfigRCUTests.cpp
     tests/SpellExclusionCanonicalizerTest.cpp
     tests/LexiconTransactionTest.cpp
+    tests/RefusedWordWatcherTest.cpp
     tests/LexiconValidationTest.cpp
     tests/LexiconWireFormatTest.cpp
     tests/LexiconWireManagerTest.cpp

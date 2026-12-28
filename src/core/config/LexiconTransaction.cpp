@@ -796,13 +796,10 @@ bool LexiconReader::LoadUserDictionaryLocked(
 #endif
 }
 
-bool LexiconReader::LoadUserDictionaryWordsLocked(
+/// Caller holds LexiconSyncLock (not recursive on POSIX).
+static bool ReadUserDictionaryWords(
     const std::wstring& configPathStr,
     std::vector<std::wstring>& outWords) {
-    LexiconSyncLock lock(kLexiconMutexTimeoutMs);
-    if (!lock.IsLocked()) {
-        return false;
-    }
 
     const std::filesystem::path configPath(configPathStr);
     if (!LexiconRecovery::RecoverIfNeeded(configPath)) {
@@ -826,6 +823,13 @@ bool LexiconReader::LoadUserDictionaryWordsLocked(
     }
     outWords = std::move(res.entries);
     return true;
+}
+
+bool LexiconReader::LoadUserDictionaryWordsLocked(
+    const std::wstring& configPath,
+    std::vector<std::wstring>& outWords) {
+    LexiconSyncLock lock(kLexiconMutexTimeoutMs);
+    return lock.IsLocked() && ReadUserDictionaryWords(configPath, outWords);
 }
 
 // ─── LexiconWriter Implementation ───────────────────────────────────────────
@@ -1158,7 +1162,8 @@ bool LexiconWriter::CommitLexiconUpdate(
     const std::wstring& configPath,
     bool spellSuggestEnabled,
     const std::vector<std::wstring>& spellExclusions,
-    const std::vector<std::wstring>& userDictionary) {
+    const std::vector<std::wstring>& userDictionary,
+    std::optional<bool> learnRefusedWords) {
     LexiconSyncLock lock(kLexiconMutexTimeoutMs);
     if (!lock.IsLocked()) return false;
 
@@ -1208,6 +1213,9 @@ bool LexiconWriter::CommitLexiconUpdate(
         }
         features->insert_or_assign("spell_suggest", spellSuggestEnabled);
         features->insert_or_assign("spell_exclusions", std::move(exclusions));
+        if (learnRefusedWords) {
+            features->insert_or_assign("learn_refused_words", *learnRefusedWords);
+        }
 
         auto* internal = table["internal"].as_table();
         if (!internal) {
@@ -1245,6 +1253,53 @@ bool LexiconWriter::CommitLexiconUpdate(
         newGeneration,
         false,
         false);
+}
+
+bool LexiconWriter::AddUserDictionaryWords(
+    const std::wstring& configPath,
+    const std::vector<std::wstring>& words,
+    size_t* outAdded) {
+    if (outAdded) *outAdded = 0;
+    LexiconSyncLock lock(kLexiconMutexTimeoutMs);
+    if (!lock.IsLocked()) return false;
+
+    // An unreadable or invalid dictionary is the user's to repair, never overwritten.
+    std::vector<std::wstring> onDisk;
+    if (!ReadUserDictionaryWords(configPath, onDisk)) return false;
+
+    std::vector<std::wstring> additions;
+    for (const auto& word : words) {
+        std::wstring normalized;
+        if (LexiconValidator::ValidateUserDictWord(word, 0, &normalized).Succeeded()) {
+            additions.push_back(std::move(normalized));
+        }
+    }
+    const size_t before = onDisk.size();
+    const auto merged = LexiconValidator::KeepWordsAddedElsewhere(std::move(onDisk), {}, additions);
+    if (merged.size() == before) return true;
+
+    // Appended, not rewritten: the user may keep comments and an order of their
+    // own in this file.
+    const auto dictPath =
+        std::filesystem::path(configPath).parent_path() / "user_dictionary.txt";
+    const std::string added = LexiconValidator::FormatUserDictText(
+        {merged.begin() + static_cast<std::ptrdiff_t>(before), merged.end()});
+    std::string content = ReadFileBytes(dictPath);
+    if (content.empty()) {
+        content = added;
+    } else {
+        if (content.back() != '\n') content += '\n';
+        content += added.substr(LexiconValidator::FormatUserDictText({}).size());
+    }
+
+    const auto dictTmp = dictPath.parent_path() / "user_dictionary.txt.tmp";
+    if (!DurableWrite(dictTmp, content) || !DurableAtomicRename(dictTmp, dictPath)) {
+        std::error_code ec;
+        std::filesystem::remove(dictTmp, ec);
+        return false;
+    }
+    if (outAdded) *outAdded = merged.size() - before;
+    return true;
 }
 
 } // namespace NextKey

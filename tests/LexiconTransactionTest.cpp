@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "core/config/LexiconTransaction.h"
+#include "core/config/LexiconValidation.h"
 #include "core/ipc/LexiconWireManager.h"
 #include <gtest/gtest.h>
 
@@ -997,6 +998,67 @@ TEST_F(LexiconTransactionTest, RecoverIfNeeded_RollbackPendingWireFailureFailsSt
 
     LexiconWriter::SetTestGenerationPublisher(nullptr);
     LexiconWriter::SetTestWirePublisher(nullptr);
+}
+
+TEST_F(LexiconTransactionTest, AddUserDictionaryWordsKeepsCommentsAndConfig) {
+    const std::string config = "[internal]\nwire_generation = 12\n";
+    WriteFile(configPath_, config);
+    WriteFile(dictPath_, "# names\nzoe\n# slang\nkhưm");
+
+    size_t added = 0;
+    ASSERT_TRUE(LexiconWriter::AddUserDictionaryWords(
+        configPath_.wstring(), {L"Adam", L"zoe", L"tesst", L"adam", L"two words"}, &added));
+
+    EXPECT_EQ(added, 2u);
+    EXPECT_EQ(ReadFile(dictPath_), "# names\nzoe\n# slang\nkhưm\nadam\ntesst\n");
+    EXPECT_EQ(ReadFile(configPath_), config);
+    EXPECT_FALSE(std::filesystem::exists(testDir_ / "user_dictionary.txt.tmp"));
+}
+
+TEST_F(LexiconTransactionTest, AddUserDictionaryWordsCreatesTheFile) {
+    size_t added = 0;
+    ASSERT_TRUE(LexiconWriter::AddUserDictionaryWords(configPath_.wstring(), {L"adam"}, &added));
+    EXPECT_EQ(added, 1u);
+    std::vector<std::wstring> words;
+    ASSERT_TRUE(LexiconReader::LoadUserDictionaryWordsLocked(configPath_.wstring(), words));
+    EXPECT_EQ(words, std::vector<std::wstring>{L"adam"});
+}
+
+TEST_F(LexiconTransactionTest, AddUserDictionaryWordsWritesNothingForKnownWords) {
+    WriteFile(dictPath_, "adam\n");
+    const auto old = std::filesystem::last_write_time(dictPath_) - std::chrono::hours(1);
+    std::filesystem::last_write_time(dictPath_, old);
+
+    size_t added = 9;
+    ASSERT_TRUE(LexiconWriter::AddUserDictionaryWords(configPath_.wstring(), {L"Adam"}, &added));
+    EXPECT_EQ(added, 0u);
+    EXPECT_EQ(std::filesystem::last_write_time(dictPath_), old);
+}
+
+TEST_F(LexiconTransactionTest, AddUserDictionaryWordsLeavesAnInvalidFileAlone) {
+    const std::string broken = "adam\ntwo words\n";
+    WriteFile(dictPath_, broken);
+    EXPECT_FALSE(LexiconWriter::AddUserDictionaryWords(configPath_.wstring(), {L"tesst"}));
+    EXPECT_EQ(ReadFile(dictPath_), broken);
+}
+
+TEST_F(LexiconTransactionTest, AddUserDictionaryWordsStopsAtTheLimit) {
+    std::string full;
+    for (size_t i = 0; i + 1 < kMaxUserDictEntries; ++i) full += "w" + std::to_string(i) + "\n";
+    WriteFile(dictPath_, full);
+
+    size_t added = 0;
+    ASSERT_TRUE(LexiconWriter::AddUserDictionaryWords(configPath_.wstring(), {L"adam", L"tesst"}, &added));
+    EXPECT_EQ(added, 1u);
+    EXPECT_EQ(ReadFile(dictPath_), full + "adam\n");
+}
+
+TEST_F(LexiconTransactionTest, CommitLexiconUpdateWritesTheLearnSwitchOnlyWhenGiven) {
+    WriteFile(configPath_, "[features]\nlearn_refused_words = false\n");
+    ASSERT_TRUE(LexiconWriter::CommitLexiconUpdate(configPath_.wstring(), true, {}, {}));
+    EXPECT_NE(ReadFile(configPath_).find("learn_refused_words = false"), std::string::npos);
+    ASSERT_TRUE(LexiconWriter::CommitLexiconUpdate(configPath_.wstring(), true, {}, {}, true));
+    EXPECT_NE(ReadFile(configPath_).find("learn_refused_words = true"), std::string::npos);
 }
 
 } // namespace NextKey

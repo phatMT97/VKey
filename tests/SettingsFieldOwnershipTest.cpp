@@ -18,6 +18,7 @@ TEST(SettingsFieldOwnership, KeepsOwnEditsAndTakesTheRestFromDisk) {
     disk.customKeyMap['s'] = TypingAction::ToneAcute;
     disk.macroTriggerEnter = false;
     disk.escRestoreRawEnabled = true;
+    disk.learnRefusedWords = false;
 
     TakeFieldsEditedElsewhere(settings, disk);
 
@@ -27,6 +28,7 @@ TEST(SettingsFieldOwnership, KeepsOwnEditsAndTakesTheRestFromDisk) {
     EXPECT_EQ(settings.customKeyMap, disk.customKeyMap);
     EXPECT_FALSE(settings.macroTriggerEnter);
     EXPECT_TRUE(settings.escRestoreRawEnabled);
+    EXPECT_FALSE(settings.learnRefusedWords);
 }
 
 }  // namespace

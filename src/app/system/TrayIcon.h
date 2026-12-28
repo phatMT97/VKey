@@ -128,6 +128,9 @@ public:
     /// Set callback when hook config changes (WM_VKEY_HOOK_RELOAD) — subprocess → main eager sync
     void SetHookReloadCallback(std::function<void()> callback) noexcept { hookReloadCallback_ = std::move(callback); }
 
+    /// Set callback for WM_ENDSESSION (shutdown, restart, log-off)
+    void SetSessionEndCallback(std::function<void()> callback) noexcept { sessionEndCallback_ = std::move(callback); }
+
     /// Set callback for a committed lexicon transaction. The callback publishes
     /// the wire snapshot before notifying SharedState, preserving reader ordering.
     void SetLexiconCommittedCallback(std::function<bool()> callback) noexcept {
@@ -175,6 +178,7 @@ private:
     std::function<void(WPARAM)> iconConfigChangedCallback_;
     std::function<void()> hookReloadCallback_;
     std::function<bool()> lexiconCommittedCallback_;
+    std::function<void()> sessionEndCallback_;
     SharedStateManager* sharedState_ = nullptr;  // non-owning; for TSF-update flag checks
 
     // Icon style configuration

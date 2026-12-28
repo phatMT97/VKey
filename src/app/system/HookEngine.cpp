@@ -784,6 +784,16 @@ void HookEngine::ReloadFromToml() {
     if (config.spellSuggestEnabled) {
         auto loaded = RustInputEngine::LoadUserDictionary(ConfigManager::GetConfigPath());
         if (loaded.Succeeded()) {
+            bool unsaved = false;
+            {
+                std::lock_guard<std::mutex> lock(unsavedWordsMutex_);
+                unsaved = !unsavedWords_.empty();
+            }
+            if (unsaved) {
+                if (auto withUnsaved = BuildDictionaryWithUnsavedWords()) {
+                    loaded.snapshot = std::move(withUnsaved);
+                }
+            }
             pendingUserDictionary_.store(std::move(loaded.snapshot),
                                          std::memory_order_release);
             HOOK_LOG(L"  UserDictionary: reload ready path='%s'", loaded.path.c_str());
@@ -2123,6 +2133,7 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
             engine_->SetPrecedingBoundary(boundaryChar);
             if (IsCaretNavigationKey(vkCode)) {
                 engine_->ClearContext();
+                refusedWords_.Reset();
             }
         }
 
@@ -2216,6 +2227,7 @@ HookEngine::KeyOutcome HookEngine::DispatchKeyAction(DWORD vkCode, bool cachedSh
 
     if (IsCaretNavigationKey(vkCode) && engine_) {
         engine_->ClearContext();
+        refusedWords_.Reset();
     }
 
     // 10. BS with engine empty but synthetic events pending: re-inject to preserve ordering.
@@ -2684,6 +2696,8 @@ bool HookEngine::CommitComposition(CommitMode mode,
         committed = std::move(rendered);
     }
 
+    WatchCommitForRefusedWord(rawSnapshot, committed, mode);
+
     bool restored = false;
     // Auto-restore: if Commit() returned different text than what's on screen,
     // replace the displayed text (e.g., "gôgle" → "google").
@@ -2771,6 +2785,7 @@ void HookEngine::ResetComposition() {
     CancelCommitUndo();
     ClearMacroUndo();
     macroUndoGuard_.Clear();
+    refusedWords_.Reset();
     // Mouse click, Ctrl/Alt shortcut (step 5), exception handler — all funnel here.
     // Each is a "sentence-context broke" event, so drop any pending sentence arm.
     autoCapState_ = AutoCapState::Idle;

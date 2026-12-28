@@ -13,6 +13,7 @@ namespace NextKey {
 /// Add a field here when another window starts editing it.
 inline void TakeFieldsEditedElsewhere(TypingConfig& settings, const TypingConfig& disk) {
     settings.spellExclusions = disk.spellExclusions;
+    settings.learnRefusedWords = disk.learnRefusedWords;
     settings.customKeyMap = disk.customKeyMap;
     settings.macroTriggerSpace = disk.macroTriggerSpace;
     settings.macroTriggerEnter = disk.macroTriggerEnter;

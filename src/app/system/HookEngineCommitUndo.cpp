@@ -505,6 +505,9 @@ bool HookEngine::ReplayCommittedChars(bool preferVisibleText) {
     // Pop the most recently committed word from the stack
     CommitEntry entry = std::move(commitState_.StackTop());
     commitState_.PopStackTop();
+    if (refusedWords_.OnReopen(entry.text)) {
+        QueueRefusedWord(false, refusedWords_.Reopened());
+    }
 
     HOOK_LOG(L"  ReplayCommittedChars: replaying %zu keystrokes, restoring prev='%s' (stack=%zu remaining)",
              entry.history.size(), entry.text.c_str(), commitState_.StackSize());

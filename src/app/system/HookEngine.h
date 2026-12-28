@@ -33,6 +33,7 @@
 #include "core/EchoBuffer.h"
 #include "core/InputQueueDecision.h"
 #include "core/PhysicalInputQueue.h"
+#include "core/RefusedWordWatcher.h"
 #include <Windows.h>
 #include <array>
 #include <atomic>
@@ -252,6 +253,15 @@ public:
     /// mean to tag, and the worker wakes within a tick, so the window where
     /// this could tag the wrong app is not reachable in practice.
     void DrainGameModeToggleOnWorker();
+
+    /// Words the user refused to have corrected (HookEngineRefusedWords.cpp).
+    /// Worker: take what the hook queued and let it work from memory.
+    void DrainRefusedWordsOnWorker();
+    /// Worker tick: save the collected words once the typing has paused.
+    /// Both save calls return true when user_dictionary.txt gained words.
+    [[nodiscard]] bool SaveRefusedWordsAfterPause();
+    /// Save now: at exit, or from the main thread when Windows ends the session.
+    bool SaveRefusedWords();
 
     /// Adaptive-tick backoff (2026-05-27, plan docs/plans/2026-05-27-
     /// adaptive-tick-idle-backoff.md). Wired once at startup from main.cpp /
@@ -550,7 +560,18 @@ private:
     std::atomic<std::shared_ptr<const RustUserDictionarySnapshot>>
         pendingUserDictionary_;
     std::shared_ptr<const RustUserDictionarySnapshot> userDictionary_;
+    /// Words on disk plus the unsaved ones; null when the file cannot be read.
+    std::shared_ptr<const RustUserDictionarySnapshot> BuildDictionaryWithUnsavedWords();
 #endif
+
+    void WatchCommitForRefusedWord(std::wstring_view raw, std::wstring_view text, CommitMode mode);
+    void QueueRefusedWord(bool learn, const WordSlot& word);
+    void TakeQueuedRefusedWords(bool& changed);  // caller holds unsavedWordsMutex_
+    RefusedWordWatcher refusedWords_;            // hook thread
+    RefusedWordQueue refusedWordQueue_;          // hook thread → worker / main
+    std::mutex unsavedWordsMutex_;               // worker and main only, never the hook thread
+    std::vector<std::wstring> unsavedWords_;     // guarded by unsavedWordsMutex_
+    std::atomic<std::uint64_t> nextRefusedWordSaveMs_{0};
 
     // Unified hotkey registry (cancel-composition / skip-macro / toggle-enabled).
     // RCU pattern matching config_ above: writers (main thread) call

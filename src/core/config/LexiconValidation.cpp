@@ -396,6 +396,19 @@ LexiconImportResult LexiconValidator::ParseAndValidateSpellExclusionsText(
     return result;
 }
 
+std::vector<std::wstring> LexiconValidator::KeepWordsAddedElsewhere(
+    std::vector<std::wstring> edited,
+    const std::vector<std::wstring>& base,
+    const std::vector<std::wstring>& disk) {
+    std::unordered_set<std::wstring> known(base.begin(), base.end());
+    known.insert(edited.begin(), edited.end());
+    for (const auto& word : disk) {
+        if (edited.size() >= kMaxUserDictEntries) break;
+        if (known.insert(word).second) edited.push_back(word);
+    }
+    return edited;
+}
+
 std::string LexiconValidator::FormatUserDictText(
     const std::vector<std::wstring>& entries) {
     std::ostringstream ss;

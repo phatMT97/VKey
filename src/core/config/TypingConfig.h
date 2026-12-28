@@ -93,6 +93,7 @@ struct TypingConfig {
     CodeTable codeTable = CodeTable::Unicode;
     bool spellCheckEnabled = true;
     bool spellSuggestEnabled = false;  // Advanced: lexicon auto-correct on commit
+    bool learnRefusedWords = true;     // Advanced: a corrected word typed again joins the user dictionary
     bool beepOnSwitch = false;
     bool smartSwitch = false;
     bool excludeApps = false;  // Exclude apps feature toggle

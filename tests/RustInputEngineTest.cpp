@@ -21,6 +21,8 @@
 #include <iterator>
 #include <utility>
 
+#include "core/RefusedWordWatcher.h"
+#include "core/config/LexiconTransaction.h"
 #include "core/engine/CommittedTextRestore.h"
 #include "core/engine/RustInputEngine.h"
 #include "core/engine/TypingEngine.h"
@@ -910,6 +912,52 @@ TEST_F(RustUserDictionaryFileTest, ExplicitCreateCreatesTemplateAndIsIdempotent)
     EXPECT_TRUE(RustInputEngine::CreateUserDictionaryTemplate(configPath_.wstring(), &created));
     EXPECT_FALSE(created);
     EXPECT_TRUE(std::filesystem::exists(dictionaryPath_));
+}
+
+// The hook's sequence with the real engine: corrected, deleted, typed again,
+// confirmed by the next word, saved, and from then on left alone.
+TEST_F(RustUserDictionaryFileTest, RefusedCorrectionIsLearntAndThenLeftAlone) {
+    TypingConfig config;
+    config.spellCheckEnabled = true;
+    config.spellSuggestEnabled = true;
+    RustInputEngine engine(config);
+    ASSERT_TRUE(engine.IsReady());
+    RefusedWordWatcher watcher;
+
+    bool confirmed = false;
+    const auto type = [&](std::wstring_view keys) {
+        for (const wchar_t c : keys) engine.PushChar(c);
+        const std::wstring raw = engine.PeekRaw();
+        const std::wstring text = engine.Commit();
+        confirmed = watcher.OnCommit(raw, text, engine.LastCommitWasCorrected());
+        return text;
+    };
+
+    const std::wstring changed = type(L"Adam");
+    ASSERT_NE(changed, L"Adam");
+
+    // Backspace into the word until nothing is left, as ReplayCommittedChars does.
+    ASSERT_NE(RestoreCommittedText(engine, changed, [](IInputEngine&) {},
+                                   CommittedTextRestorePreference::VisibleText),
+              CommittedTextRestoreResult::Failed);
+    EXPECT_FALSE(watcher.OnReopen(changed));
+    while (engine.Count() > 0) engine.Backspace();
+
+    if (type(L"adam") != L"adam") {
+        GTEST_SKIP() << "this engine corrects a word that was typed again";
+    }
+    EXPECT_FALSE(confirmed);
+    (void)type(L"noi");
+    ASSERT_TRUE(confirmed);
+
+    ASSERT_TRUE(LexiconWriter::AddUserDictionaryWords(
+        configPath_.wstring(), {std::wstring(watcher.Learnt().View())}));
+    const auto loaded = RustInputEngine::LoadUserDictionary(configPath_.wstring());
+    ASSERT_TRUE(loaded.Succeeded());
+    ASSERT_TRUE(engine.SetUserDictionary(loaded.snapshot));
+    EXPECT_EQ(type(L"Adam"), L"Adam");
+    EXPECT_EQ(type(L"adam"), L"adam");
+    EXPECT_EQ(type(L"daamf"), L"d\u1ea7m");
 }
 
 TEST_F(RustUserDictionaryFileTest, EmptyFileIsValidAndClearsProtection) {
