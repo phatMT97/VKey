@@ -185,6 +185,8 @@ function updateDimmedState() {
     if (learnRow) {
         if (spellSuggestEnabled) learnRow.classList.remove("dimmed-user-dict");
         else learnRow.classList.add("dimmed-user-dict");
+        // The class only looks disabled: Sciter ignores pointer-events.
+        document.getElementById("cfg-learn-refused").state.disabled = !spellSuggestEnabled;
     }
 
     if (editorCard) {
