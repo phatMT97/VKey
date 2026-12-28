@@ -1,6 +1,6 @@
 # VKey v4.4.2 🚀
 
-Bản cập nhật nhỏ, giúp VKey chạy nhẹ hơn và gõ chính xác hơn.
+Bản cập nhật giúp VKey chạy nhẹ hơn và gõ chính xác hơn.
 
 ## 🛠️ Cải thiện và sửa lỗi
 
