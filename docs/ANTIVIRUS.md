@@ -35,8 +35,8 @@ nhầm. VKey **không** gửi phím của bạn đi đâu cả — toàn bộ x�
 công khai để kiểm chứng.
 
 Từ bản này, VKey đã giảm bớt tín hiệu gây nhầm (watchdog không còn bật lại vô hạn
-sau khi bị AV tắt; không ghi log nội dung phím ở bản Release; không ghi autorun
-lặp lại).
+sau khi bị AV tắt; không ghi autorun lặp lại). VKey chỉ ghi lại phím đã gõ khi bạn
+tự bật **Bật debug log**, và file log nằm trên máy của bạn.
 
 ## Kiểm chứng VKey là bản thật (khuyên dùng trước khi loại trừ)
 

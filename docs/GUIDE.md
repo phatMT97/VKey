@@ -131,7 +131,9 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
 - *📌 Lưu ý:* Do giới hạn kỹ thuật của hook engine, đôi lúc tính năng này có thể hoạt động chưa chính xác. Bạn có thể bật tính năng [🔗 TSF](#tsf-mode) để tăng cường khả năng nhận diện ngữ cảnh của câu.
 
 ### <span id="free-typing">✍️ 7. Gõ tự do</span>
-- Vô hiệu hóa toàn bộ cơ chế kiểm tra chính tả tiếng Việt và tiếng Anh. Giúp bạn thoải mái gõ code, viết tắt, hoặc nhập các ký tự đặc biệt mà không lo bị tự động sửa hay khôi phục từ 🆓.
+- *Mặc định: Tắt.* Cho phép đặt dấu lên cả những từ VKey cho là tiếng Anh, ví dụ gõ `yes` ra `yé`.
+- *📌 Hạn chế khi bật:* gõ tiếng Anh dễ bị sai, ví dụ `class` → `clas`. Khi gõ code hoặc tiếng Anh, hãy chuyển sang chế độ `E`.
+- Gõ tự do không tắt kiểm tra chính tả: khi nhấn `Space`, VKey vẫn có thể trả `yé` về `yes`, hoặc sửa thành từ khác nếu đang dùng mức Nâng cao.
 
 ### <span id="backspace-suggest">⬅️ 8. Không chèn ký tự mồi (ô Email, OTP)</span>
 - *Mặc định: Tắt.* Chỉ áp dụng cho chế độ Hook. Tên cũ của tùy chọn là **BS giữ chữ khi có gợi ý**.
