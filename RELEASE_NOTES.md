@@ -17,6 +17,7 @@ Bản cập nhật nhỏ, giúp VKey chạy nhẹ hơn và gõ chính xác hơn.
 - **Kiểm tra chính tả nâng cao** không còn đổi nhầm nhiều từ đã gõ đúng, như `ngắn ngủi`, `trồng trọt`, `ngại ngùng`, `le lói`. Gõ Telex `const`, `config` cũng được giữ nguyên.
 - Gõ sót một dấu được sửa đúng nhiều hơn, như `nươc` → `nước`, `viêc` → `việc`.
 - VKey nhìn cả từ đứng trước để chọn chữ: `chủ nhât` → `chủ nhật`, nhưng `duy nhât` → `duy nhất`.
+- **Tự ghi nhớ từ bạn muốn giữ nguyên:** VKey sửa `Adam` thành `Dâm`? Xóa đi, gõ lại `Adam` rồi viết tiếp, từ đó về sau VKey giữ nguyên từ này. Xem lại, xóa bớt từ đã nhớ hoặc tắt tính năng trong **Từ điển & Loại trừ chính tả**.
 
 ## Lưu ý khi nâng cấp
 
