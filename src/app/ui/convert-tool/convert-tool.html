@@ -49,9 +49,9 @@
         </div>
 
         <div class="content-section">
-            <!-- Section 1: Tùy chọn chung -->
+            <!-- Section 1: Tuỳ chọn chung -->
             <div class="settings-card">
-                <div class="card-title" data-i18n="ct.general">Tùy chọn chung</div>
+                <div class="card-title" data-i18n="ct.general">Tuỳ chọn chung</div>
                 <div class="options-grid">
                     <!-- Column 1 -->
                     <div class="option-column">
@@ -121,10 +121,11 @@
                             </div>
                             <input type="hidden" id="val-toggle-alert" value="0">
                         </div>
-                        <div class="option-row" id="row-sequential"
-                            title="Nhấn phím chuyển nhiều lần để cycle qua từng option. Chỉ khả dụng khi 'Tự động dán + bôi đen' bật."
-                            data-i18n-title="ct.sequential_tooltip">
-                            <span class="option-label" data-i18n="ct.sequential">Convert tuần tự</span>
+                        <div class="option-row" id="row-sequential">
+                            <span class="option-label with-help" data-i18n="ct.sequential">Convert tuần tự</span>
+                            <span class="info-icon"
+                                title="Mỗi lần nhấn phím chuyển mã nhanh sẽ đổi sang kiểu chuyển kế tiếp đang bật. Cần bật 'Tự động dán + bôi đen'."
+                                data-i18n-title="ct.sequential_tooltip"></span>
                             <div class="toggle-switch-small" id="toggle-sequential">
                                 <span class="toggle-label-i">I</span>
                                 <span class="toggle-label-o">O</span>
@@ -132,10 +133,11 @@
                             </div>
                             <input type="hidden" id="val-toggle-sequential" value="0">
                         </div>
-                        <div class="option-row" id="row-enable-log"
-                            title="Ghi log chi tiết cho công cụ chuyển mã để gỡ lỗi."
-                            data-i18n-title="ct.enable_log_tooltip">
-                            <span class="option-label" data-i18n="ct.enable_log">Bật log debug</span>
+                        <div class="option-row" id="row-enable-log">
+                            <span class="option-label with-help" data-i18n="ct.enable_log">Bật log debug</span>
+                            <span class="info-icon"
+                                title="Ghi log chi tiết cho công cụ chuyển mã để gỡ lỗi."
+                                data-i18n-title="ct.enable_log_tooltip"></span>
                             <div class="toggle-switch-small" id="toggle-enable-log">
                                 <span class="toggle-label-i">I</span>
                                 <span class="toggle-label-o">O</span>
@@ -199,7 +201,7 @@
                             <span class="record-hint" data-i18n="ct.hotkey_hint">Bấm để ghi</span>
                         </button>
                         <button class="btn-clear-hotkey" id="btn-clear-hotkey" disabled
-                                data-i18n="ct.hotkey_clear">Xóa</button>
+                                data-i18n="ct.hotkey_clear">Xoá</button>
                     </div>
                     <input type="hidden" id="val-hotkey-vk"   value="0">
                     <input type="hidden" id="val-hotkey-mods" value="0">
@@ -263,7 +265,7 @@
                 <div class="capture-preview" id="capture-preview">—</div>
                 <div class="button-row">
                     <button class="btn-action btn-primary" id="btn-capture-save" disabled data-i18n="save">Lưu</button>
-                    <button class="btn-action btn-secondary" id="btn-capture-cancel" data-i18n="cancel">Hủy</button>
+                    <button class="btn-action btn-secondary" id="btn-capture-cancel" data-i18n="cancel">Huỷ</button>
                 </div>
                 <div class="capture-hint" data-i18n="ct.capture_hint">Nhấn phím kèm Ctrl, Alt hoặc Win. Riêng F1-F24 dùng một mình cũng được.</div>
             </div>

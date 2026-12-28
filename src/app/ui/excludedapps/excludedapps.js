@@ -268,7 +268,7 @@ function setAppItemMode(name, mode) {
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
         var lockMode = (mode === 1 || mode === "1") ? "V" : "E";
-        showToastI18n("Đã khóa " + name + " ở chế độ: " + lockMode, name + " locked to: " + lockMode);
+        showToastI18n("Đã khoá " + name + " ở chế độ: " + lockMode, name + " locked to: " + lockMode);
     }
 }
 
@@ -286,7 +286,7 @@ function removeAppFromList(name) {
     }
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa ứng dụng: " + name, "Removed application: " + name);
+        showToastI18n("Đã xoá ứng dụng: " + name, "Removed application: " + name);
     }
 }
 

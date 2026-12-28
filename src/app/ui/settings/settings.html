@@ -173,7 +173,7 @@
                     <!-- 3. Kêu Beep -->
                     <div class="setting-row">
                         <span class="setting-label" data-i18n="s.beep">Kêu Beep</span>
-                        <span class="info-icon" title="Phát âm báo khi chuyển đổi ngôn ngữ"
+                        <span class="info-icon" title="Phát tiếng bíp khi chuyển giữa tiếng Việt (V) và tiếng Anh (E)."
                             data-i18n-title="s.beep_tooltip"></span>
                         <div class="spacer" style="width: *"></div>
                         <div class="toggle-switch-small" id="beep-sound">
@@ -192,7 +192,7 @@
                     <!-- 5. Lưu chế độ gõ theo app -->
                     <div class="setting-row">
                         <span class="setting-label" data-i18n="s.smart_switch">Lưu chế độ gõ theo app</span>
-                        <span class="info-icon" title="Tự động ghi nhớ chế độ gõ cho từng ứng dụng"
+                        <span class="info-icon" title="Nhớ V hay E của từng ứng dụng và tự chuyển lại khi quay về ứng dụng đó."
                             data-i18n-title="s.smart_switch_tooltip"></span>
                         <div class="spacer" style="width: *"></div>
                         <div class="toggle-switch-small" id="smart-switch">
@@ -207,7 +207,7 @@
                     <div class="setting-row">
                         <span class="setting-label" data-i18n="s.enable_exclude">Khoá E/V theo app</span>
                         <span class="info-icon"
-                            title="Khoá cứng chế độ gõ E hoặc V cho từng ứng dụng (vô hiệu hoá phím chuyển khi ở trong app)"
+                            title="Khoá cứng chế độ gõ E hoặc V cho từng ứng dụng (vô hiệu hoá phím chuyển khi ở trong ứng dụng đó)."
                             data-i18n-title="s.exclude_tooltip"></span>
                         <div class="spacer" style="width: *"></div>
                         <button class="btn-action" id="btn-excluded-apps" style="margin-right: 8px;"
@@ -225,7 +225,7 @@
                     <!-- 5c. CJK auto-switch -->
                     <div class="setting-row">
                         <span class="setting-label" data-i18n="s.cjk_auto_switch">Tự tắt khi bàn phím CJK</span>
-                        <span class="info-icon" title="Tự sang E khi đang dùng bàn phím Trung/Nhật/Hàn"
+                        <span class="info-icon" title="Tự sang E khi đang dùng bàn phím Trung/Nhật/Hàn."
                             data-i18n-title="s.cjk_auto_switch_tooltip"></span>
                         <div class="spacer" style="width: *"></div>
                         <div class="toggle-switch-small" id="cjk-auto-switch">
@@ -282,7 +282,7 @@
                             <div class="setting-row">
                                 <span class="setting-label" data-i18n="s.allow_english_bypass">Gõ tự do</span>
                                 <span class="info-icon"
-                                    title="Cho phép đặt dấu tiếng Việt trên các từ tiếng Anh hoặc ngoại lệ"
+                                    title="Đặt dấu được lên cả từ VKey cho là tiếng Anh. Khi bật, gõ tiếng Anh dễ bị sai (class → clas)."
                                     data-i18n-title="s.allow_english_bypass_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="allow-english-bypass">
@@ -307,7 +307,7 @@
                             <div class="setting-row group-last">
                                 <span class="setting-label" data-i18n="s.suggest_keep_chars">Không chèn ký tự mồi</span>
                                 <span class="info-icon"
-                                    title="Chỉ áp dụng cho chế độ Hook. Không chèn ký tự mồi (U+202F) khi đặt dấu hoặc tự khôi phục phím trên trình duyệt. Bật nếu bị mất ký tự trong ô Email, OTP hoặc số điện thoại. Hạn chế: khi bật, đặt dấu trên thanh địa chỉ đang hiện gợi ý có thể sai (naa → naâ)."
+                                    title="Chỉ dùng cho chế độ Hook. Bật nếu bị mất ký tự trong ô Email, OTP hoặc số điện thoại trên trình duyệt. Khi bật, gõ dấu trên thanh địa chỉ đang hiện gợi ý có thể sai (naa → naâ)."
                                     data-i18n-title="s.suggest_keep_chars_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="suggest-keep-chars">
@@ -321,6 +321,9 @@
                             <!-- 4. Spell check level: Off / Standard / Advanced (lexicon auto-correct) -->
                             <div class="setting-row">
                                 <span class="setting-label" data-i18n="s.spell_check">Kiểm tra chính tả</span>
+                                <span class="info-icon"
+                                    title="Cơ bản: không đặt dấu vào từ tiếng Anh hoặc sai chính tả. Nâng cao: như Cơ bản, thêm tự sửa từ gõ sai khi nhấn Space (ngfuyeen → nguyền)."
+                                    data-i18n-title="s.spell_check_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <select class="setting-dropdown" id="spell-check-level">
                                     <option value="0" data-i18n="s.spell_off">Tắt</option>
@@ -334,7 +337,7 @@
                                     phép "z w j f" làm phụ âm
                                     đầu</span>
                                 <span class="info-icon"
-                                    title="Mặc định đã cho phép. Chỉ cần bật khi kiểm tra chính tả được bật"
+                                    title="Gõ dấu được cho từ bắt đầu bằng z, w, j, f (zaajy → zậy). Khi tắt kiểm tra chính tả thì luôn gõ được."
                                     data-i18n-title="s.allow_zwjf_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="allow-zwjf">
@@ -361,7 +364,7 @@
                             <div class="setting-row child-setting-row group-last tooltip-up" id="row-spell-exclusions">
                                 <span class="setting-label" data-i18n="s.spell_exclusions">Loại trừ chính tả</span>
                                 <span class="info-icon"
-                                    title="Danh sách viết tắt bỏ qua kiểm tra chính tả (các từ đ mặc định đã có không cần thêm tránh xung đột). Khớp từ đầu, tối thiểu 2 ký tự."
+                                    title="Từ điển cá nhân: từ mà mức Nâng cao không được tự sửa (soà). Ngoại lệ viết tắt: chữ viết tắt không bị kiểm tra chính tả (đcđt, đkkd)."
                                     data-i18n-title="s.spell_exclusions_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <button class="btn-action" id="btn-spell-exclusions" data-i18n="s.list">Danh
@@ -371,7 +374,7 @@
                             <div class="setting-row tooltip-up" id="row-hotkeys">
                                 <span class="setting-label" data-i18n="s.hotkeys">Quản lý phím tắt</span>
                                 <span class="info-icon"
-                                    title="Quản lý phím gắn với các chức năng: hủy từ đang gõ, bỏ qua gõ tắt, tạm tắt bộ gõ, chế độ game."
+                                    title="Quản lý phím gắn với các chức năng: huỷ từ đang gõ, bỏ qua gõ tắt, tạm tắt bộ gõ, chế độ game."
                                     data-i18n-title="s.hotkeys_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <button class="btn-action" id="btn-hotkeys" data-i18n="s.hotkeys_open">Cài đặt…</button>
@@ -380,7 +383,7 @@
                             <div class="setting-row tooltip-up" id="row-tsf-apps">
                                 <span class="setting-label" data-i18n="s.enable_tsf">Dùng TSF cho ứng dụng</span>
                                 <span class="info-icon"
-                                    title="Sử dụng bộ gõ TSF thay vì Hook tiêu chuẩn cho các ứng dụng này"
+                                    title="Ứng dụng trong Danh sách sẽ gõ bằng TSF thay vì Hook. Thêm vào khi ứng dụng đó gõ bằng Hook bị lỗi."
                                     data-i18n-title="s.tsf_tooltip"></span>
                                 <button class="btn-action" id="btn-tsf-apps" style="margin-right: 8px;"
                                     data-i18n="s.list">Danh sách</button>
@@ -398,7 +401,7 @@
                                 <span class="setting-label" data-i18n="s.hide_preedit_underline">Tắt gạch chân
                                     preedit</span>
                                 <span class="info-icon"
-                                    title="Không đảm bảo hoạt động 100% trên mọi ứng dụng."
+                                    title="Ẩn gạch chân dưới chữ đang gõ trong ứng dụng dùng TSF. Một số ứng dụng vẫn hiện."
                                     data-i18n-title="s.hide_preedit_underline_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small disabled" id="hide-preedit-underline"
@@ -466,7 +469,7 @@
                             <div class="setting-row group-last">
                                 <span class="setting-label" data-i18n="s.macro_undo_backspace">Khôi phục từ gõ tắt khi nhấn Backspace</span>
                                 <span class="info-icon"
-                                    title="Sau khi bung, Backspace đầu tiên xoá dấu cách hoặc dấu câu vừa gõ; Backspace tiếp theo, ngay sau nội dung đã bung, khôi phục lại từ gõ tắt. Vẫn dùng được sau khi gõ thêm vài từ rồi xoá ngược về đó. Giữ Backspace thì không khôi phục, chỉ xoá như bình thường"
+                                    title="Sau khi bung: Backspace lần 1 xoá dấu cách hoặc dấu câu, lần 2 trả lại từ gõ tắt. Giữ Backspace thì chỉ xoá như thường."
                                     data-i18n-title="s.macro_undo_backspace_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="macro-undo-backspace">
@@ -480,7 +483,7 @@
                             <div class="setting-row">
                                 <span class="setting-label" data-i18n="s.quick_telex">Gõ nhanh phụ âm kép</span>
                                 <span class="info-icon"
-                                    title="Gõ phụ âm nhanh: cc=ch, gg=gi, kk=kh, nn=ng, qq=qu, pp=ph, tt=th, uu=ươ"
+                                    title="Gõ phụ âm nhanh: cc→ch, gg→gi, kk→kh, nn→ng, qq→qu, pp→ph, tt→th, uu→ươ"
                                     data-i18n-title="s.quick_telex_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="quick-telex">
@@ -493,7 +496,7 @@
                             <!-- 5. Quick start consonant -->
                             <div class="setting-row">
                                 <span class="setting-label" data-i18n="s.quick_start">Gõ tắt phụ âm đầu</span>
-                                <span class="info-icon" title="Gõ phụ âm đầu: f=ph, j=gi, w=qu"
+                                <span class="info-icon" title="Gõ phụ âm đầu: f→ph, j→gi, w→qu"
                                     data-i18n-title="s.quick_start_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="quick-start">
@@ -506,7 +509,7 @@
                             <!-- 6. Quick end consonant -->
                             <div class="setting-row group-last">
                                 <span class="setting-label" data-i18n="s.quick_end">Gõ tắt phụ âm cuối</span>
-                                <span class="info-icon" title="Gõ phụ âm cuối: g=ng, h=nh, k=ch"
+                                <span class="info-icon" title="Gõ phụ âm cuối: g→ng, h→nh, k→ch"
                                     data-i18n-title="s.quick_end_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="quick-end">
@@ -552,7 +555,7 @@
                             <div class="setting-row child-setting-row">
                                 <span class="setting-label" data-i18n="s.startup_delay">Trì hoãn khởi động</span>
                                 <span class="info-icon"
-                                    title="Trì hoãn một khoảng thời gian khi khởi động cùng Windows để tránh xung đột phím với các phần mềm khác. 0 giây = không trễ"
+                                    title="Trì hoãn một khoảng thời gian khi khởi động cùng Windows để tránh xung đột phím với các phần mềm khác. 0 giây = không trễ."
                                     data-i18n-title="s.startup_delay_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <select class="setting-dropdown-small" id="startup-delay">
@@ -604,7 +607,7 @@
                             <div class="setting-row">
                                 <span class="setting-label" data-i18n="s.english_ui">Giao diện tiếng Anh</span>
                                 <span class="info-icon"
-                                    title="Chuyển giao diện, thanh menu và thông báo sang tiếng Anh"
+                                    title="Chuyển giao diện, menu và thông báo sang tiếng Anh."
                                     data-i18n-title="s.english_ui_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="english-ui">
@@ -619,7 +622,7 @@
                                 <span class="setting-label" data-i18n="s.force_light_theme">Luôn dùng giao diện
                                     sáng</span>
                                 <span class="info-icon"
-                                    title="Bỏ qua chế độ tối của Windows, luôn hiển thị giao diện sáng"
+                                    title="Bỏ qua chế độ tối của Windows, luôn hiển thị giao diện sáng."
                                     data-i18n-title="s.force_light_theme_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="force-light-theme">
@@ -654,7 +657,7 @@
                             <div class="setting-row tooltip-up" id="row-enable-toast">
                                 <span class="setting-label" data-i18n="s.enable_toast">Hiển thị thông báo (toast)</span>
                                 <span class="info-icon"
-                                    title="Hiển thị thông báo nhỏ ở góc trên khi thay đổi cài đặt hoặc thêm/xóa dữ liệu."
+                                    title="Hiện thông báo nhỏ ở đầu cửa sổ VKey khi đổi cài đặt hoặc thêm/xoá dữ liệu."
                                     data-i18n-title="s.enable_toast_tooltip"></span>
                                 <div class="spacer" style="width: *"></div>
                                 <div class="toggle-switch-small" id="enable-toast">
@@ -668,7 +671,7 @@
                             <div class="setting-row tooltip-up" id="row-debug-log">
                                 <span class="setting-label" data-i18n="s.debug_log">Bật debug log</span>
                                 <span class="info-icon"
-                                    title="Ghi log chi tiết vào file để gửi kèm khi báo lỗi. File log nằm cạnh VKey.exe (VKey_*.log)."
+                                    title="Ghi log chi tiết để gửi kèm khi báo lỗi. Log có cả phím đã gõ: đừng nhập mật khẩu khi đang bật, và nhớ tắt khi xong."
                                     data-i18n-title="s.debug_log_tooltip"></span>
                                 <button class="btn-action" id="btn-open-log-folder" style="margin-right: 8px;"
                                     data-i18n="s.open_log_folder">Mở thư mục log</button>
@@ -689,7 +692,7 @@
                             <p class="app-name">VKey</p>
                             <p class="app-tagline" data-i18n="s.tagline">Bộ gõ Tiếng Việt giao diện hiện đại</p>
                             <p class="app-version clickable-version" id="version-copy-container"
-                                title="Click để sao chép thông tin phiên bản" data-i18n-title="s.click_to_copy"><span
+                                title="Bấm để sao chép thông tin phiên bản" data-i18n-title="s.click_to_copy"><span
                                     data-i18n="s.version_label">Phiên bản:</span> <span
                                     id="app-version-number">X.X.X</span> (Sciter Edition)
                                 <span class="copy-badge">
@@ -713,7 +716,7 @@
                             <div class="setting-row tooltip-up" id="row-check-update">
                                 <span class="setting-label" data-i18n="s.auto_update">Tự động kiểm tra cập nhật</span>
                                 <span class="info-icon"
-                                    title="Tự động kiểm tra phiên bản mới khi khởi động ứng dụng"
+                                    title="Tự động kiểm tra phiên bản mới khi mở VKey."
                                     data-i18n-title="s.update_tooltip"></span>
                                 <button class="btn-action" id="btn-check-update"><span class="btn-text"
                                         data-i18n="s.check_now">Kiểm tra

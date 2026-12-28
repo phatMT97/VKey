@@ -159,7 +159,7 @@ bool ExtensionInstaller::EnsureInstalledWithUi(ExtensionType type, HWND parentHw
         MessageBoxW(parentHwnd,
             (Localized(L"Tệp tải về không vượt qua kiểm tra an toàn:\n",
                        L"The downloaded file did not pass the security check:\n") + reason +
-             Localized(L"\n\nĐã hủy cài đặt để bảo vệ máy tính của bạn.",
+             Localized(L"\n\nĐã huỷ cài đặt để bảo vệ máy tính của bạn.",
                        L"\n\nThe installation was cancelled to protect your computer.")).c_str(),
             Localized(L"Xác thực thất bại", L"Verification failed"), MB_OK | MB_ICONERROR);
         return false;

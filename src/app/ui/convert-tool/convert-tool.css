@@ -171,6 +171,15 @@
     flex: 1;
 }
 
+/* The help icon stands right behind the text, the free space comes after it. */
+.option-label.with-help {
+    flex: none;
+}
+
+.option-row > .info-icon {
+    margin: 0 * 0 -4px;
+}
+
 /* Disabled option row */
 .option-row.disabled {
     opacity: 0.5;

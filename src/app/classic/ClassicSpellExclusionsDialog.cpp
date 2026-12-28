@@ -124,7 +124,7 @@ void ClassicSpellExclusionsDialog::CreateControls() {
     editEntry_ = CreateWindowExW(0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
         x, y, editW, editH, hwnd_, reinterpret_cast<HMENU>(IDC_SPELL_EDIT), hInstance_, nullptr);
-    SendMessageW(editEntry_, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(L"hđ"));
+    SendMessageW(editEntry_, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(L"đcđt"));
     theme_.ApplyModernEntryStyle(editEntry_);
 
     btnAdd_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_ADD),

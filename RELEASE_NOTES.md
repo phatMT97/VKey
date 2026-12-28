@@ -8,6 +8,7 @@ Bản cập nhật nhỏ, giúp VKey chạy nhẹ hơn và gõ chính xác hơn.
 - Sửa một số lỗi liên quan tới khởi động VKey.
 - Cải tiến hook giúp mượt mà hơn.
 - Icon nổi và thông báo của VKey hiện đúng cỡ trên màn hình 2K, 4K.
+- Phần giải thích của các mục trong Cài đặt được viết lại cho rõ và dễ hiểu hơn.
 - Cải thiện khả năng gõ kết hợp với tiếng Anh: gõ Telex các từ như `results`, `designs`, `tasks`, `writer` không còn mất chữ.
 - Kiểu VNI không còn làm mất số trong các mã như `A1B1`.
 - Đặt dấu đúng ở `moóc`, `goòng`, `voọc` kể cả khi gõ dấu giữa chừng.

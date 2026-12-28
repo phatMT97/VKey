@@ -212,7 +212,7 @@ function removeAppFromList(name) {
     }
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa ứng dụng: " + name, "Removed application: " + name);
+        showToastI18n("Đã xoá ứng dụng: " + name, "Removed application: " + name);
     }
 }
 

@@ -349,7 +349,7 @@ void SpellExclusionsDialog::reloadData() {
     if (modified_) {
         int choice = MessageBoxW(
             get_hwnd(),
-            L"Các thay đổi chưa lưu sẽ bị hủy bỏ. Bạn có chắc chắn muốn nạp lại từ đĩa?",
+            L"Các thay đổi chưa lưu sẽ bị huỷ bỏ. Bạn có chắc chắn muốn nạp lại từ đĩa?",
             L"Nạp lại",
             MB_YESNO | MB_ICONQUESTION
         );

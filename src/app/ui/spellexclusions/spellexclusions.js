@@ -155,9 +155,9 @@ function switchTab(tabIndex) {
     } else {
         if (tabUser) tabUser.classList.remove("active");
         if (tabExcl) tabExcl.classList.add("active");
-        if (infoEl) infoEl.textContent = localized("se.info", "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: hđ, đcđt). So khớp tiền tố từ đầu (tối đa 8 từ).");
+        if (infoEl) infoEl.textContent = localized("se.info", "Bỏ qua kiểm tra chính tả khi đang gõ phím (vd: đcđt, đkkd). So khớp tiền tố từ đầu (tối đa 8 từ).");
         if (titleEl) titleEl.textContent = localized("se.exclusion_list", "Danh sách ngoại lệ viết tắt");
-        if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: hđ"));
+        if (inputEl) inputEl.setAttribute("placeholder", localized("se.word_ph", "vd: đcđt"));
     }
 
     document.getElementById("val-target-list").value = String(activeTab);

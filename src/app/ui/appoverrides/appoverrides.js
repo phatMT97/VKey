@@ -258,7 +258,7 @@ function removeAppFromList(appName) {
     });
 
     if (isFullyLoaded && typeof showToastI18n === "function") {
-        showToastI18n("Đã xóa cấu hình của: " + appName, "Removed override for: " + appName);
+        showToastI18n("Đã xoá cấu hình của: " + appName, "Removed override for: " + appName);
     }
 }
 
