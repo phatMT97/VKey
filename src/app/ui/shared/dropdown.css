@@ -1,5 +1,5 @@
 /* Shared Dropdown Component CSS
-   Used by: appoverrides, excludedapps
+   Used by: appoverrides, excludedapps, tsfapps
    Import after theme.css: @import url("../shared/dropdown.css");
 */
 
@@ -60,15 +60,6 @@
 
 .dropdown-item.highlighted {
     background: var(--color-primary-light);
-}
-
-.dropdown-empty {
-    padding: 12px;
-    font-size: 12px;
-    color: var(--text-muted);
-    background: var(--bg-card-solid);
-    text-align: center;
-    font-style: italic;
 }
 
 /* ============================================

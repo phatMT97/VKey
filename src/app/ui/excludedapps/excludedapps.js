@@ -45,7 +45,6 @@ function initExcludedAppsDialog() {
     var btnAddCurrent = document.getElementById("btn-add-current");
     var btnDelete = document.getElementById("btn-delete");
     var btnClose = document.getElementById("btn-close");
-    var btnRefresh = document.getElementById("btn-refresh");
 
     if (btnAddManual) {
         btnAddManual.addEventListener("click", function () {
@@ -62,14 +61,6 @@ function initExcludedAppsDialog() {
     if (btnClose) {
         btnClose.addEventListener("click", function () {
             triggerAction("close");
-        });
-    }
-
-    // Refresh button: Force reload running apps
-    if (btnRefresh) {
-        btnRefresh.addEventListener("click", function () {
-            dropdownController.resetCache();
-            triggerAction("get-running-apps");
         });
     }
 

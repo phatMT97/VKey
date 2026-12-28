@@ -15,9 +15,7 @@ var STRINGS = {
         "pick_window": "\uD83C\uDFAF Pick window",
         "excluded_apps_title": "Lock mode per app (E / V)",
         "tsf_apps_title": "TSF Apps",
-        "no_apps_found": "No applications found",
         "no_matching": "No matching results",
-        "no_running_apps": "No running applications",
 
         // ── Settings dialog ──
         "s.pin": "Pin to top",

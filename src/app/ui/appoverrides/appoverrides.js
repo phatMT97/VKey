@@ -50,84 +50,16 @@ function getListLabel(labels, value) {
 }
 
 // ===== Running Apps Dropdown =====
+var dropdownController = null;
+
 function initRunningAppsDropdown() {
-    var input = document.getElementById("app-name");
-    var dropdown = document.getElementById("running-apps-dropdown");
-    var refreshBtn = document.getElementById("btn-refresh");
-
-    if (!input || !dropdown) return;
-
-    // Show dropdown on focus
-    input.addEventListener("focus", function () {
-        triggerAction("get-running-apps");
-        setTimeout(function () {
-            dropdown.classList.add("visible");
-        }, 100);
-    });
-
-    // Hide dropdown when clicking outside
-    document.addEventListener("click", function (e) {
-        if (!input.contains(e.target) && !dropdown.contains(e.target) && !refreshBtn.contains(e.target)) {
-            dropdown.classList.remove("visible");
-        }
-    });
-
-    // Filter on typing
-    input.addEventListener("input", function () {
-        filterDropdown(input.value.toLowerCase());
-    });
-
-    // Refresh button
-    if (refreshBtn) {
-        refreshBtn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            triggerAction("get-running-apps");
-            input.focus();
-        });
-    }
-}
-
-function filterDropdown(query) {
-    var dropdown = document.getElementById("running-apps-dropdown");
-    var items = dropdown.querySelectorAll(".dropdown-item");
-
-    items.forEach(function (item) {
-        var text = item.textContent.toLowerCase();
-        if (text.indexOf(query) >= 0) {
-            item.style.display = "block";
-        } else {
-            item.style.display = "none";
-        }
-    });
+    dropdownController = createRunningAppsDropdown({ triggerAction: triggerAction });
+    dropdownController.init();
 }
 
 // Called from C++ to populate dropdown
 function setRunningApps(apps) {
-    var dropdown = document.getElementById("running-apps-dropdown");
-    if (!dropdown) return;
-
-    dropdown.innerHTML = "";
-
-    if (!apps || apps.length === 0) {
-        var empty = document.createElement("div");
-        empty.className = "dropdown-empty";
-        empty.textContent = (typeof t === "function" && t("no_running_apps")) || "Không có ứng dụng nào đang chạy";
-        dropdown.appendChild(empty);
-        return;
-    }
-
-    apps.forEach(function (app) {
-        var item = document.createElement("div");
-        item.className = "dropdown-item";
-        item.textContent = app;
-        item.addEventListener("click", function () {
-            document.getElementById("app-name").value = app;
-            dropdown.classList.remove("visible");
-        });
-        dropdown.appendChild(item);
-    });
-
-    dropdown.classList.add("visible");
+    dropdownController.setApps(apps);
 }
 
 // ===== Buttons =====

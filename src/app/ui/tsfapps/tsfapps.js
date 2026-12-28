@@ -27,7 +27,6 @@ function initTsfAppsDialog() {
     var btnAddManual = document.getElementById("btn-add-manual");
     var btnAddCurrent = document.getElementById("btn-add-current");
     var btnClose = document.getElementById("btn-close");
-    var btnRefresh = document.getElementById("btn-refresh");
 
     if (btnAddManual) {
         btnAddManual.addEventListener("click", function () {
@@ -44,14 +43,6 @@ function initTsfAppsDialog() {
     if (btnClose) {
         btnClose.addEventListener("click", function () {
             triggerAction("close");
-        });
-    }
-
-    // Refresh button: Force reload running apps
-    if (btnRefresh) {
-        btnRefresh.addEventListener("click", function () {
-            dropdownController.resetCache();
-            triggerAction("get-running-apps");
         });
     }
 

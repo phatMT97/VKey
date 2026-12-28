@@ -1037,6 +1037,11 @@ if(VKEY_NODE_EXECUTABLE)
         COMMAND "${VKEY_NODE_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/EnterKeyTest.js"
     )
+    add_test(
+        NAME RunningAppsListJsTest
+        COMMAND "${VKEY_NODE_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui/RunningAppsListTest.js"
+    )
 endif()
 
 # Tests are excluded from ALL - build explicitly with --target VKeyTests

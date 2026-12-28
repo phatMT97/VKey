@@ -22,7 +22,7 @@ function getThemeBackgroundColor(isDark, opacity) {
 
 // ============================================
 // RUNNING APPS DROPDOWN - Shared dropdown component
-// Used by excludedapps.js and appoverrides.js
+// Used by excludedapps.js, tsfapps.js and appoverrides.js
 // ============================================
 
 /**
@@ -40,7 +40,6 @@ function createRunningAppsDropdown(options) {
 
     // State
     var runningApps = [];
-    var runningAppsLoaded = false;
     var highlightedIndex = -1;
     var skipNextFocus = false;
 
@@ -87,19 +86,10 @@ function createRunningAppsDropdown(options) {
             }
         }
 
-        // Show message if no apps
+        // The typed app is not running. The list lies over the button that adds it,
+        // so it closes instead of saying so.
         if (filtered.length === 0) {
-            if (runningAppsLoaded && runningApps.length === 0) {
-                var msg = (typeof t === "function" && t("no_apps_found")) || "Không tìm thấy ứng dụng nào";
-                dropdown.innerHTML = '<div class="dropdown-empty">' + msg + '</div>';
-            } else if (query !== "") {
-                var msg = (typeof t === "function" && t("no_matching")) || "Không có kết quả phù hợp";
-                dropdown.innerHTML = '<div class="dropdown-empty">' + msg + '</div>';
-            } else {
-                hide();
-                return;
-            }
-            show();
+            hide();
             return;
         }
 
@@ -184,17 +174,13 @@ function createRunningAppsDropdown(options) {
         var input = getInput();
 
         if (input) {
-            // Focus: Request running apps from C++ (only first time)
+            // Focus: C++ answers through setApps(), which opens the list
             input.addEventListener("focus", function () {
                 if (skipNextFocus) {
                     skipNextFocus = false;
                     return;
                 }
-                if (!runningAppsLoaded) {
-                    if (triggerAction) triggerAction("get-running-apps");
-                } else {
-                    filterAndShow(input.value);
-                }
+                triggerAction("get-running-apps");
             });
 
             // Input: Filter dropdown as user types
@@ -212,6 +198,15 @@ function createRunningAppsDropdown(options) {
             });
         }
 
+        var refresh = document.getElementById("btn-refresh");
+        if (refresh) {
+            refresh.addEventListener("click", function (e) {
+                e.stopPropagation();  // or it counts as a click outside the list
+                input.focus();
+                triggerAction("get-running-apps");
+            });
+        }
+
         // Document click: Close dropdown if clicking outside
         document.addEventListener("click", function (e) {
             var input = getInput();
@@ -225,10 +220,7 @@ function createRunningAppsDropdown(options) {
     // Public API
     return {
         init: init,
-        show: show,
-        hide: hide,
         filterAndShow: filterAndShow,
-        selectItem: selectItem,
 
         // Called by C++ to set the list of running apps
         setApps: function (apps) {
@@ -238,22 +230,10 @@ function createRunningAppsDropdown(options) {
                     runningApps.push(apps[i]);
                 }
             }
-            runningAppsLoaded = true;
             var input = getInput();
             if (input) {
                 filterAndShow(input.value);
             }
-        },
-
-        // Reset cache (for refresh button)
-        resetCache: function () {
-            runningAppsLoaded = false;
-            runningApps = [];
-        },
-
-        // Check if apps are loaded
-        isLoaded: function () {
-            return runningAppsLoaded;
         }
     };
 }
