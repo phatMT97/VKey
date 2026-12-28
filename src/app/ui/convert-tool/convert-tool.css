@@ -351,7 +351,7 @@
     background: var(--bg-card-solid);
     color: var(--text-primary);
     outline: none;
-    white-space: nowrap;
+    white-space: pre; /* nowrap hides the text of an input */
     overflow: hidden;
     text-overflow: ellipsis;
 }

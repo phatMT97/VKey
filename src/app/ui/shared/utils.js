@@ -286,6 +286,11 @@ function showToast(message) {
     var toast = document.createElement("div");
     toast.className = "vkey-toast";
     toast.textContent = message;
+    // It lies over the tabs and would take their clicks: Sciter ignores pointer-events.
+    // Not mouseenter: that also comes when it slides under a mouse at rest.
+    toast.onmousemove = function() {
+        toast.style.display = "none";
+    };
 
     // Append to body (so it's positioned relative to the window viewport)
     document.body.appendChild(toast);

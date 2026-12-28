@@ -130,6 +130,7 @@ function initializeToggles() {
             if (id === "english-ui") {
                 document.documentElement.setAttribute("lang", newState ? "en" : "vi");
                 applyTranslations();
+                refreshTabIndicator();
             }
 
             // Show-advanced toggle: update container class
@@ -143,10 +144,7 @@ function initializeToggles() {
                         // Tab indicator couldn't be positioned during init
                         // (section was display:none → offsetLeft/Width = 0).
                         // Position it now that the section is visible.
-                        requestAnimationFrame(function() {
-                            var activeTab = document.querySelector(".tab-item.active");
-                            if (activeTab) updateTabIndicator(activeTab);
-                        });
+                        refreshTabIndicator();
                     } else {
                         container.classList.remove("expanded");
                         Window.this.update();
@@ -287,10 +285,7 @@ function initializeAdvancedPanel() {
     });
 
     // Initialize indicator position once layout is parsed
-    requestAnimationFrame(function() {
-        var activeTab = document.querySelector(".tab-item.active");
-        if (activeTab) updateTabIndicator(activeTab);
-    });
+    refreshTabIndicator();
 }
 
 function updateTabIndicator(activeTab) {
@@ -304,6 +299,13 @@ function updateTabIndicator(activeTab) {
         indicator.style.left = left + "px";
         indicator.style.width = width + "px";
     }
+}
+
+// The active tab has its new place and width one frame later.
+function refreshTabIndicator() {
+    requestAnimationFrame(function() {
+        updateTabIndicator(document.querySelector(".tab-item.active"));
+    });
 }
 
 // Initialize tab panels with Sciter native state (first tab expanded)

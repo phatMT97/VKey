@@ -89,7 +89,7 @@ function initLexiconDialog() {
     // Input key handling
     if (entryInput) {
         entryInput.addEventListener("keydown", function (evt) {
-            if (evt.keyCode === 13) { // Enter
+            if (evt.code === "Enter" || evt.code === "NumpadEnter") {
                 if (selectedIndex >= 0) {
                     onEdit();
                 } else {
