@@ -56,7 +56,7 @@ Engine mới, kiến trúc mới, C++20, hiệu năng cao, giao diện Glassmorp
 
 <a name="privacy-policy"></a>
 ### Chính sách bảo mật
-* **Không ghi phím:** VKey không thu thập hay gửi phím bạn gõ đi đâu. Chỉ khi bạn tự bật **Bật debug log** thì phím mới được ghi vào file log, và file này nằm trên máy của bạn.
+* **Không ghi phím:** VKey không thu thập hay gửi phím bạn gõ đi đâu. Chỉ khi bạn tự bật **Bật debug log** thì phím mới được ghi vào file log, và file này nằm trên máy của bạn. Tính năng **Tự ghi nhớ từ** (bản Sciter, mức Nâng cao) chỉ lưu những từ bạn xóa đi gõ lại vào file từ điển trên máy của bạn; bạn xem, xóa hoặc tắt được trong **Từ điển & Loại trừ chính tả**.
 * **Không thu thập dữ liệu:** Không có dữ liệu cá nhân nào được gửi lên server.
 * **Hoạt động offline:** Toàn bộ việc gõ được xử lý trên máy bạn, không cần mạng.
 * **Kết nối mạng:** VKey chỉ kết nối tới GitHub: kiểm tra phiên bản mới sau khi khởi động (tắt được trong Cài đặt) và tải những gì bạn đồng ý tải. Các kết nối này không kèm phím gõ hay dữ liệu cá nhân, và GitHub xử lý chúng theo [chính sách quyền riêng tư của GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
@@ -280,7 +280,7 @@ VKey được thiết kế với kiến trúc gọn nhẹ, không phụ thuộc 
 New engine, new architecture, C++20, high performance, Glassmorphism UI. Engine phonology rules reference [Unikey](https://www.unikey.org/source.html) by Pham Kim Long.
 
 ### Privacy Policy
-* **No Keylogging:** VKey does not collect or transmit your keystrokes. They are written to a log file only while you have **Enable debug log** turned on, and that file stays on your PC.
+* **No Keylogging:** VKey does not collect or transmit your keystrokes. They are written to a log file only while you have **Enable debug log** turned on, and that file stays on your PC. **Remember words I delete and type again** (Sciter edition, Advanced level) saves only the words you delete and type again, in the dictionary file on your PC; review, remove or turn it off in **Lexicon & Spell Exclusions**.
 * **No Data Collection:** No personal data is sent to any server.
 * **Offline First:** All typing is processed on your machine and needs no network.
 * **Network Connections:** VKey connects only to GitHub: to check for a new version after startup (can be turned off in Settings) and to download what you agree to download. These connections carry no keystrokes or personal data, and GitHub handles them under the [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
