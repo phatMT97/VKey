@@ -40,18 +40,20 @@
 👉 Xem [hướng dẫn ESET chi tiết, cách tìm đường dẫn file và xử lý nếu vẫn lỗi](ANTIVIRUS.md#eset-browser).
 
 ### 🎮 Q. Tôi có thể vừa gõ tiếng Việt vừa chơi game mà không sợ bị dính phím không?
-**A.** Được, nhưng cần bật **Chế độ game** cho game đó trước.
+**A.** Được. Chat tiếng Việt trong game thường không cần chỉnh gì. Muốn game nhận đủ phím trong lúc VKey vẫn ở chế độ `V` thì bật **Chế độ game** cho game đó.
 
-Bình thường khi bạn gõ một phím tạo dấu (ví dụ `w` trong `tuw` → `tư`), VKey phải nuốt phím đó để thay bằng chữ có dấu — nên game không nhìn thấy cú nhấn `w` và nhân vật không di chuyển. Chế độ game gửi lại phím gốc cho game ngay trong cùng lượt, nên `W` `A` `S` `D` vẫn chạy bình thường trong khi bạn vẫn gõ được tiếng Việt.
+Bình thường, phím nào tạo ra dấu thì VKey giữ lại để thay bằng chữ có dấu, nên game không thấy phím đó. Lúc đang chơi, chuyện này xảy ra với phím thứ hai của một cặp tạo dấu, ví dụ `E` rồi `R` (thành `ẻ`), `D` hai lần (thành `đ`) hoặc `A` rồi `1` (thành `á` ở kiểu VNI), và với phím `W` nếu bạn dùng kiểu Telex. Chế độ game gửi lại phím gốc cho game ngay lúc đó, nên bạn di chuyển, đổi vũ khí và dùng chiêu bình thường mà vẫn gõ được tiếng Việt.
 
 Có hai cách bật, chọn cách nào cũng được vì cả hai ghi vào **cùng một danh sách**:
 
-1. **Nhấn phím tắt ngay trong game** (tiện nhất, không cần thoát ra): vào [⚡ Quản lý phím tắt](#hotkey-mgmt) gán một tổ hợp cho `Bật / tắt chế độ game cho app đang mở`. Sau đó cứ ở trong game nhấn tổ hợp đó — game hiện tại được thêm vào danh sách. Nhấn lần nữa để gỡ ra.
-2. **Chọn thủ công**: vào [📱 Cấu hình từng ứng dụng](#app-config), thêm file `.exe` của game và đặt mục "Cách gửi" thành `Chế độ game`.
+1. **Nhấn phím tắt ngay trong game** (tiện nhất, không cần thoát ra): vào [⚡ Quản lý phím tắt](#hotkey-mgmt) gán một tổ hợp cho `Bật / tắt chế độ game cho app đang mở`. Sau đó cứ ở trong game nhấn tổ hợp đó, VKey kêu một tiếng và thêm game vào danh sách. Nhấn lần nữa để gỡ ra, VKey kêu một tiếng khác (giống tiếng báo lỗi của Windows).
+2. **Chọn thủ công**: vào [📱 Cấu hình từng ứng dụng](#app-config), thêm file `.exe` của game và đặt mục "Kiểu gửi" thành `Chế độ game`.
 
 Bạn xem lại và xoá bất cứ lúc nào trong bảng Cấu hình từng ứng dụng.
 
-> ⚠️ Phím tắt này **không có tổ hợp mặc định** — game nào cũng đã dùng gần hết bàn phím, nên VKey để bạn tự chọn tổ hợp không đụng hàng.
+> ⚠️ Phím tắt này **không có tổ hợp mặc định** — game nào cũng đã dùng gần hết bàn phím, nên VKey để bạn tự chọn tổ hợp không đụng hàng. Nhấn phím tắt khi VKey đang ở chế độ `V`.
+>
+> ⚠️ Chế độ game không có tác dụng với game chạy trong trình duyệt và game có nhúng trang web (WebView2). Ở những chỗ đó, nhấn phím tắt chỉ nghe tiếng "tắt"; hãy chuyển VKey sang `E` khi chơi.
 >
 > ⚠️ Nếu game chạy bằng quyền Administrator (thường gặp ở game có anti-cheat), Windows chặn VKey đọc phím của game — cả phím tắt lẫn việc gõ tiếng Việt trong game đều không hoạt động. Trường hợp này cần chạy VKey bằng quyền Administrator.
 >
@@ -106,10 +108,21 @@ VKey cung cấp nhiều phương thức gõ linh hoạt để đáp ứng mọi 
 - 🔹 **Tự định nghĩa:** Cho phép bạn tùy ý gán các phím đặt dấu theo thói quen cá nhân 🛠️.
 
 ### <span id="app-config">📱 2. Cấu hình từng ứng dụng</span>
-- 🔸 Hỗ trợ thiết lập profile độc lập (kiểu gõ, bảng mã) cho từng ứng dụng cụ thể.
-- 🔸 Cung cấp tùy chọn chuyển sang **"Dùng Clipboard"** 📋 cho các ứng dụng không tương thích với cơ chế phím Hook. VKey sẽ tự động khôi phục và giữ nguyên nội dung Clipboard nếu đó là văn bản thuần túy (plain text). Tuy nhiên, các dữ liệu phức tạp khác như hình ảnh trong clipboard sẽ bị xóa sạch khi bạn thực hiện gõ/xóa.
-- 🔸 Mục **"Cách gửi"** còn có 🎮 **Chế độ game** — gửi lại phím gốc cho ứng dụng để `W` `A` `S` `D` vẫn hoạt động khi bạn gõ tiếng Việt trong game. Chỉ nên bật cho game: với ứng dụng thường nó gây nháy chữ mà không đem lại lợi ích gì. Xem thêm ở [câu hỏi về chơi game](#faq).
-- 🔸 Mỗi ứng dụng chỉ chọn được **một** giá trị "Cách gửi" — bật Chế độ game sẽ thay thế lựa chọn Clipboard / Firefox / Cloud-Remote / Thay thế trực tiếp trước đó của ứng dụng đó.
+- 🔸 Hỗ trợ thiết lập profile độc lập (kiểu gõ, bảng mã, kiểu gửi) cho từng ứng dụng cụ thể.
+- 🔸 **Kiểu gửi** là cách VKey đưa chữ vào ứng dụng. Cứ để **Mặc định**, chỉ đổi cho ứng dụng nào gõ bị lỗi:
+
+| Kiểu gửi | Chọn khi | Cần biết |
+|---|---|---|
+| **Mặc định** | Hầu hết ứng dụng, kể cả trình duyệt | VKey tự chọn cách hợp với từng ứng dụng |
+| 📋 **Clipboard (dán thay cho gõ)** | Chữ bị thiếu, bị lặp hoặc sai dấu mà các kiểu khác không giúp được | VKey dán chữ có dấu bằng `Ctrl+V`. Đoạn văn bản bạn đã copy được trả lại sau khi gõ, nhưng hình ảnh, file hoặc định dạng chữ đã copy sẽ mất |
+| **Firefox bị mất chữ** | Firefox thỉnh thoảng mất chữ cuối, ví dụ gõ `là` chỉ ra `l` | Hay gặp ở khung chat trên web, ví dụ Mattermost |
+| **Máy từ xa bị mất dấu (Cloud/Remote)** | VKey chạy trên máy của bạn, còn cửa sổ đang gõ là Remote Desktop, Citrix hoặc phần mềm điều khiển từ xa khác | Chữ có dấu hiện chậm hơn một chút |
+| **Phần mềm cũ bị lỗi chữ (EM_REPLACESEL)** | Phần mềm cũ gõ ra chữ bị lỗi, ví dụ MicroStation V8i | Nếu chọn xong mà gõ không ra chữ, hãy đổi lại **Mặc định** |
+| 🎮 **Chế độ game (giữ phím cho game)** | Game cần nhận đủ phím trong lúc VKey vẫn ở chế độ `V`, xem [câu hỏi về chơi game](#faq) | Chỉ bật cho game. Ứng dụng thường sẽ bị nháy chữ |
+| **App kiểu Discord, VS Code (WebView App)** | Ứng dụng làm bằng nền web bị mất chữ khi gõ | VKey đã tự nhận ra nhiều ứng dụng loại này (Discord, VS Code, Zalo, Slack, Notion...), chỉ cần chọn cho ứng dụng vẫn bị lỗi |
+
+- 🔸 Mỗi ứng dụng chỉ có **một** kiểu gửi: bật Chế độ game bằng phím tắt sẽ thay kiểu gửi đã chọn trước đó của ứng dụng.
+- 🔸 Kiểu gửi không áp dụng cho ứng dụng nằm trong danh sách [TSF](#tsf-mode).
 
 ### <span id="remember-mode">🔄 3. Lưu chế độ gõ theo app</span>
 - Tự động ghi nhớ trạng thái gõ tiếng Việt (`V`) hoặc tiếng Anh (`E`) cho từng ứng dụng. Khi bạn chuyển đổi qua lại giữa các ứng dụng, VKey sẽ tự động kích hoạt lại trạng thái gõ tương ứng của ứng dụng đó ✨.
@@ -179,7 +192,7 @@ Nếu VKey tự sửa sai một từ, hãy báo tại [GitHub Issues](https://gi
 ### <span id="hotkey-mgmt">⚡ 10. Quản lý phím tắt</span>
 - 🔸 **Khôi phục từ gốc chủ động:** Cho phép thiết lập phím tắt để ngay lập tức trả lại các ký tự gốc (raw keys) mà không cần nhấn phím cách (`Space`) hoặc đợi gõ hết từ. Ví dụ: gõ `asus` → hiển thị thành `aus` → nhấn `ESC` → lập tức khôi phục lại thành `asus`.
 - 🔸 **Hotkeys hệ thống:** Tự do tùy chỉnh các tổ hợp phím để bật/tắt nhanh bộ gõ tiếng Việt hoặc bỏ qua gõ tắt tạm thời.
-- 🔸 🎮 **Bật / tắt chế độ game cho app đang mở:** Nhấn ngay khi đang ở trong game để thêm game đó vào danh sách [Cấu hình từng ứng dụng](#app-config) với "Cách gửi" là Chế độ game; nhấn lần nữa để gỡ. Dành cho lúc đang chơi fullscreen, khỏi phải thoát ra vào Cài đặt. Mục này **không có tổ hợp mặc định** — bạn tự chọn tổ hợp không trùng với phím đã gán trong game.
+- 🔸 🎮 **Bật / tắt chế độ game cho app đang mở:** Nhấn ngay khi đang ở trong game để thêm game đó vào danh sách [Cấu hình từng ứng dụng](#app-config) với "Kiểu gửi" là Chế độ game; nhấn lần nữa để gỡ. VKey kêu một tiếng khi bật và một tiếng khác khi tắt. Dành cho lúc đang chơi fullscreen, khỏi phải thoát ra vào Cài đặt. Mục này **không có tổ hợp mặc định** — bạn tự chọn tổ hợp không trùng với phím đã gán trong game.
 
 ### <span id="tsf-mode">🔗 11. Sử dụng TSF (Text Services Framework)</span>
 VKey tích hợp sâu công nghệ TSF của Windows mang lại độ tương thích tối đa:
