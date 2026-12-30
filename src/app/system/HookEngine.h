@@ -246,6 +246,8 @@ public:
     /// hook (Rule 11.1's 1 ms budget); SaveAppOverrides writes TOML
     /// immediately rather than through the deferred 30 s save, which is what
     /// the caller wants — a game that exits seconds later must not lose it.
+    /// Always answers with a sound. An app where the mode has no effect
+    /// (browser, Electron, console, ...) is left off.
     ///
     /// The foreground app is re-derived here rather than captured at press
     /// time: passing a wstring across the hook boundary would need a lock the
@@ -523,6 +525,7 @@ private:
     [[nodiscard]] FocusClassifyRequest CaptureFocusClassifyRequest(
         HWND triggerHwnd) noexcept;
     void OnFocusChangedSyncOnWorker(const FocusClassifyRequest& request);
+    [[nodiscard]] FocusOwner::ConfigContext FocusConfigContext() const;
     void OnLayoutChanged(bool isCompatibleNow);
     void CheckLayoutChange();  // Query current layout and call OnLayoutChanged if it changed
     void FlushSmartSwitchOnStop();      // Force-flush smart-switch map to TOML on shutdown (bypass debounce).
@@ -892,6 +895,8 @@ private:
     std::atomic<bool> pendingGameModeToggle_{false};
     /// Hook-thread producer half of the game-mode toggle. Latch + signal only.
     void RequestGameModeToggle() noexcept;
+    /// Worker half. Returns whether the mode is on for the foreground app now.
+    [[nodiscard]] bool ToggleGameModeOnWorker();
 
     // Delayed focus-classification ordering:
     //   latestFocusRequestSerial_ — incremented at request publication on
@@ -950,6 +955,7 @@ private:
     bool bsPhysicallyDown_ = false;      // True while VK_BACK is held without intervening KeyUp
     bool isHeldBs_ = false;              // This VK_BACK down came with no KeyUp since the previous one (any interval)
     DWORD lastDownVk_ = 0;               // Last key-down VK code for autorepeat detection
+    DWORD heldGameModeVk_ = 0;           // Key of the game-mode hotkey while it is held: its auto-repeat is still the same press
     DWORD lastBackspaceTs_ = 0;          // Timestamp of previous VK_BACK down
     // Latched true the moment a *second* modifier joins an existing modifier
     // hold (e.g. Shift pressed while Ctrl is down), cleared when every modifier

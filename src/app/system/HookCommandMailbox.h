@@ -148,6 +148,15 @@ struct FocusClassification {
     bool skipAppTracking{false};
 };
 
+/// Whether "Chế độ game" ever re-sends a key in this window. The same
+/// conditions as in HookEngine::PassOrReplaceKey, known before the first key.
+[[nodiscard]] inline bool GameModeTakesEffect(const FocusClassification& cls) noexcept {
+    return cls.localGameReinject && !cls.isExcluded && !cls.isTsf
+        && !cls.localSkipEmpty && !cls.localEditMsg && !cls.localClipboard
+        && cls.localSuggestionDismissal == SuggestionDismissalPolicy::None
+        && cls.targetCodeTable == 0;  // CodeTable::Unicode
+}
+
 class HookCommandMailbox {
 public:
     /// Wake trampoline — invoked once per "empty → non-empty" transition.

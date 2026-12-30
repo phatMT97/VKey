@@ -50,6 +50,31 @@ protected:
     }
 };
 
+// The in-game hotkey refuses to turn "Chế độ game" on where it would do nothing.
+TEST(GameModeTakesEffectTest, OnlyInAPlainWindowTypedByTheHook) {
+    FocusClassification game;
+    game.localGameReinject = true;
+    game.targetCodeTable = 0;
+    EXPECT_TRUE(GameModeTakesEffect(game));
+
+    const auto with = [&game](auto change) {
+        FocusClassification cls = game;
+        change(cls);
+        return GameModeTakesEffect(cls);
+    };
+    EXPECT_FALSE(with([](auto& c) { c.localGameReinject = false; }));       // Excel, or another send method
+    EXPECT_FALSE(with([](auto& c) { c.localSkipEmpty = true; }));           // Electron, console, Zed
+    EXPECT_FALSE(with([](auto& c) { c.localEditMsg = true; }));             // Notepad
+    EXPECT_FALSE(with([](auto& c) { c.localClipboard = true; }));           // VB6
+    EXPECT_FALSE(with([](auto& c) {                                         // browser, WebView2, Outlook
+        c.localSuggestionDismissal = SuggestionDismissalPolicy::UnicodeBait;
+    }));
+    EXPECT_FALSE(with([](auto& c) { c.isTsf = true; }));
+    EXPECT_FALSE(with([](auto& c) { c.isExcluded = true; }));
+    EXPECT_FALSE(with([](auto& c) { c.targetCodeTable = 1; }));             // TCVN3
+    EXPECT_FALSE(with([](auto& c) { c.targetCodeTable = -1; }));            // no window
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Empty state + single-bit basics
 // ──────────────────────────────────────────────────────────────────────────
