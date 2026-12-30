@@ -697,8 +697,8 @@ RustInputEngine::RustInputEngine(const TypingConfig& config) {
         }
     }
     // Rule 11 (hook hot path): pre-size the buffers so the per-keystroke Refresh()
-    // assigns reuse capacity and never allocate (composition is bounded to
-    // kTextCap UTF-16 units).
+    // assigns reuse capacity and never allocate (the engine's composition is bounded
+    // to kTextCap UTF-16 units; only a literal tail can grow past it).
     peek_.reserve(kTextCap);
     raw_.reserve(kTextCap);
 }
@@ -713,6 +713,7 @@ void RustInputEngine::Refresh() {
     peek_.clear();
     raw_.clear();
     count_ = 0;
+    literalTail_ = 0;
     if (!handle_) {
         return;
     }
@@ -732,20 +733,37 @@ void RustInputEngine::Refresh() {
     raw_.assign(buf, buf + (rawNeeded > kTextCap ? kTextCap : rawNeeded));
 }
 
+// The engine silently ignores every key past its 64-key buffer, but the host has
+// already eaten that key. The word is no Vietnamese by then, so its letters stay
+// here as typed, and the engine keeps the part it knows until the word ends.
+void RustInputEngine::KeepIfIgnored(wchar_t c, size_t keysBefore) {
+    if (raw_.size() > keysBefore) return;
+    peek_ += c;
+    raw_ += c;
+    ++count_;
+    ++literalTail_;
+}
+
 void RustInputEngine::PushChar(wchar_t c) {
-    if (handle_) {
+    if (!handle_) return;
+    const size_t keysBefore = raw_.size();
+    if (literalTail_ == 0) {
         Api().push_char(static_cast<VKeyEngine*>(handle_), static_cast<uint32_t>(c));
+        Refresh();
     }
-    Refresh();
+    KeepIfIgnored(c, keysBefore);
 }
 
 void RustInputEngine::PushKey(wchar_t physicalChar, bool uppercase) {
 #if VKEY_ENGINE_ABI_VERSION >= 9u
-    if (handle_) {
+    if (!handle_) return;
+    const size_t keysBefore = raw_.size();
+    if (literalTail_ == 0) {
         Api().push_key(static_cast<VKeyEngine*>(handle_),
                        static_cast<uint32_t>(physicalChar), uppercase);
+        Refresh();
     }
-    Refresh();
+    KeepIfIgnored(physicalChar, keysBefore);
 #else
     (void)uppercase;
     PushChar(physicalChar);
@@ -753,6 +771,13 @@ void RustInputEngine::PushKey(wchar_t physicalChar, bool uppercase) {
 }
 
 void RustInputEngine::Backspace() {
+    if (literalTail_ > 0) {
+        peek_.pop_back();
+        raw_.pop_back();
+        --count_;
+        --literalTail_;
+        return;
+    }
     if (handle_) {
         Api().backspace(static_cast<VKeyEngine*>(handle_));
     }
@@ -769,9 +794,11 @@ std::wstring RustInputEngine::Commit() {
         }
         out.assign(buf, buf + n);
     }
+    if (literalTail_ > 0) out = peek_;
     peek_.clear();
     raw_.clear();
     count_ = 0;
+    literalTail_ = 0;
     return out;
 }
 
@@ -782,6 +809,7 @@ void RustInputEngine::Reset() {
     peek_.clear();
     raw_.clear();
     count_ = 0;
+    literalTail_ = 0;
 }
 
 void RustInputEngine::ClearContext() noexcept {
@@ -810,7 +838,8 @@ wchar_t RustInputEngine::PrecedingBoundary() const {
 }
 
 bool RustInputEngine::HasActiveQuickConsonant() const {
-    return handle_ && Api().has_active_quick_consonant(static_cast<VKeyEngine*>(handle_));
+    return handle_ && literalTail_ == 0 &&
+           Api().has_active_quick_consonant(static_cast<VKeyEngine*>(handle_));
 }
 
 bool RustInputEngine::IsEnglishWord() const {

@@ -680,6 +680,121 @@ TEST_F(RustInputEngineTest, SeedFromTextRejectsAdapterOverflowWithoutStaleState)
     EXPECT_EQ(engine.Count(), 0u);
 }
 
+// The engine ignores every key past its 64-key buffer, and the host has already
+// eaten that key: a 70-letter word lost its last six letters.
+TEST_F(RustInputEngineTest, LettersPastTheEngineBufferStayAsTyped) {
+    TypingConfig config;
+    config.inputMethod = InputMethod::Telex;
+    config.spellSuggestEnabled = true;
+    RustInputEngine engine(config);
+
+    std::wstring typed;
+    for (size_t i = 0; i < 300; ++i) {
+        const wchar_t key = L"bcghKLMNpt"[i % 10];
+        typed += key;
+        engine.PushChar(key);
+        ASSERT_EQ(engine.Peek(), typed);
+        ASSERT_EQ(engine.PeekRaw(), typed);
+        ASSERT_EQ(engine.PeekRawView(), typed);
+        ASSERT_EQ(engine.Count(), typed.size());
+    }
+    EXPECT_EQ(engine.Commit(), typed);
+    EXPECT_FALSE(engine.LastCommitWasCorrected());
+    EXPECT_TRUE(engine.Peek().empty());
+    EXPECT_TRUE(engine.PeekRaw().empty());
+    EXPECT_EQ(engine.Count(), 0u);
+
+    for (const wchar_t c : std::wstring_view(L"tieengs")) engine.PushChar(c);
+    EXPECT_EQ(engine.Peek(), L"tiếng");
+    EXPECT_EQ(engine.PeekRaw(), L"tieengs");
+}
+
+TEST_F(RustInputEngineTest, KeysPastTheEngineBufferMakeNoMarks) {
+    TypingConfig config;
+    config.inputMethod = InputMethod::Telex;
+    RustInputEngine engine(config);
+    const std::wstring full(64, L'b');
+    for (const wchar_t c : full) engine.PushChar(c);
+
+    for (const wchar_t c : std::wstring_view(L"aas")) engine.PushChar(c);
+    engine.PushKey(L'[', true);  // Caps Lock on: the bracket itself has no case
+    EXPECT_EQ(engine.Peek(), full + L"aas[");
+    EXPECT_EQ(engine.PeekRaw(), full + L"aas[");
+
+    engine.Reset();
+    EXPECT_TRUE(engine.Peek().empty());
+    engine.PushKey(L'[', true);
+    EXPECT_EQ(engine.Peek(), L"Ơ");
+}
+
+TEST_F(RustInputEngineTest, BackspaceComesBackIntoTheEngineBuffer) {
+    TypingConfig config;
+    config.inputMethod = InputMethod::Telex;
+    RustInputEngine engine(config);
+    std::wstring typed;
+    const auto type = [&](size_t letters) {
+        for (size_t i = 0; i < letters; ++i) {
+            typed += L"bcghKLMNpt"[typed.size() % 10];
+            engine.PushChar(typed.back());
+        }
+    };
+    type(70);
+    while (typed.size() > 60) {
+        typed.pop_back();
+        engine.Backspace();
+        ASSERT_EQ(engine.Peek(), typed);
+        ASSERT_EQ(engine.PeekRaw(), typed);
+        ASSERT_EQ(engine.Count(), typed.size());
+    }
+    type(10);
+    EXPECT_EQ(engine.Peek(), typed);
+
+    while (!typed.empty()) {
+        typed.pop_back();
+        engine.Backspace();
+        ASSERT_EQ(engine.Peek(), typed);
+    }
+    engine.PushChar(L'a');
+    engine.PushChar(L'a');
+    EXPECT_EQ(engine.Peek(), L"â");
+}
+
+// Backspace after Space goes back into the word by typing its keys again.
+TEST_F(RustInputEngineTest, WordPastTheEngineBufferCanBeReopened) {
+    TypingConfig config;
+    config.inputMethod = InputMethod::Telex;
+    RustInputEngine engine(config);
+    const std::wstring keys = std::wstring(68, L'b') + L"aa";
+    const auto replay = [&keys](IInputEngine& replayEngine) {
+        for (const wchar_t c : keys) replayEngine.PushChar(c);
+    };
+    replay(engine);
+    const std::wstring committed = engine.Commit();
+    ASSERT_EQ(committed, keys);
+
+    for (const auto preference : {CommittedTextRestorePreference::ReplayHistory,
+                                  CommittedTextRestorePreference::VisibleText}) {
+        EXPECT_EQ(RestoreCommittedText(engine, committed, replay, preference),
+                  CommittedTextRestoreResult::ReplayedHistory);
+        engine.Backspace();
+        EXPECT_EQ(engine.Peek(), keys.substr(0, 69));
+    }
+}
+
+TEST_F(RustInputEngineTest, QuickConsonantEndsWithTheEngineBuffer) {
+    TypingConfig config;
+    config.inputMethod = InputMethod::Telex;
+    config.quickConsonant = true;
+    config.spellCheckEnabled = false;
+    RustInputEngine engine(config);
+    for (int i = 0; i < 64; ++i) engine.PushChar(L'n');
+    ASSERT_TRUE(engine.HasActiveQuickConsonant());
+    engine.PushChar(L'n');
+    EXPECT_FALSE(engine.HasActiveQuickConsonant());
+    engine.Backspace();
+    EXPECT_TRUE(engine.HasActiveQuickConsonant());
+}
+
 TEST_F(RustInputEngineTest, QuickConsonantReported) {
     TypingConfig config;
     config.inputMethod = InputMethod::Telex;

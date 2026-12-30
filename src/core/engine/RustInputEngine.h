@@ -125,8 +125,10 @@ private:
     std::wstring peek_;
     std::wstring raw_;   // case-preserved physical keys, for PeekRaw/PeekRawView
     size_t count_ = 0;
+    size_t literalTail_ = 0;  // letters at the end of peek_ and raw_ that the engine does not hold
 
     void Refresh();
+    void KeepIfIgnored(wchar_t c, size_t keysBefore);
 };
 
 }  // namespace NextKey
