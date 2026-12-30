@@ -265,6 +265,10 @@ void TypingEngine::PushKeyImpl(wchar_t keyChar, bool uppercase) {
 
     // 3. Regular character (Tone, Modifier, QuickStart, QuickEnd all handled
     // via the rule registry above).
+    ProcessRegularChar(keyChar, lower, isUpper);
+}
+
+void TypingEngine::ProcessRegularChar(wchar_t keyChar, wchar_t lower, bool isUpper) {
     if (CompletePendingVowelMark(keyChar, lower, isUpper)) return;
     ProcessChar(keyChar, lower, isUpper);
     FinalizeRegularChar();
@@ -545,7 +549,7 @@ TypingEngine::HandleQuickStartConsonant(wchar_t keyChar, wchar_t lower, bool isU
     return Result::Pass;
 }
 
-bool TypingEngine::HandleQuickEndConsonant(wchar_t /*keyChar*/, wchar_t lower, bool /*isUpper*/) {
+bool TypingEngine::HandleQuickEndConsonant(wchar_t /*keyChar*/, wchar_t lower, bool isUpper) {
     // Pre-guards (config, vowel-tail, letter ∈ {g,h,k}) already done by
     // QuickEndConsonantRule::Apply — this body just performs the match.
     wchar_t first = 0, second = 0;
@@ -553,9 +557,9 @@ bool TypingEngine::HandleQuickEndConsonant(wchar_t /*keyChar*/, wchar_t lower, b
     else if (lower == L'h') { first = L'n'; second = L'h'; }
     else if (lower == L'k') { first = L'c'; second = L'h'; }
     if (first) {
-        ProcessChar(first);
-        ProcessChar(second);
-        UpdateSpellState();
+        // As two typed letters, because an end consonant completes ươ and moves the tone.
+        ProcessRegularChar(first, first, isUpper);
+        ProcessRegularChar(second, second, isUpper);
         return true;
     }
     return false;
@@ -1789,8 +1793,8 @@ bool TypingEngine::RevertProvisionalOoTone(wchar_t lower) {
     // (Telex "mó"+o, VNI "ó"+o) and must NOT be disturbed.
     if (!secondO.HasTone() || firstO.HasTone()) return false;
     // 'c' (→ ooc) and 'n' (→ oong) are the only valid continuations; keep the
-    // tone for those so voọc/soóc/goòng compose.
-    if (lower == L'c' || lower == L'n') return false;
+    // tone for those so voọc/soóc/goòng compose. A quick end 'g' is typed for "ng".
+    if (lower == L'c' || lower == L'n' || (lower == L'g' && config_.quickEndConsonant)) return false;
     // Otherwise revert: drop the tone and re-emit the consumed tone key as a
     // literal char, recovered from rawInput_ via its tracked index. All reads
     // off secondO happen before the push_back below — a realloc there would

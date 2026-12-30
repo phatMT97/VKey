@@ -182,6 +182,8 @@ private:
     [[nodiscard]] TypingAction ResolveKeyAction(wchar_t lower) const noexcept;
     void ProcessChar(wchar_t keyChar, wchar_t lower, bool isUpper);
     void ProcessChar(wchar_t keyChar) { ProcessChar(keyChar, towlower(keyChar), iswupper(keyChar)); }
+    // Step 3 of PushChar: a typed letter, or one letter of a quick end consonant.
+    void ProcessRegularChar(wchar_t keyChar, wchar_t lower, bool isUpper);
 
     // Escape restore: emits `escapeKey` as a literal in the slot the consumed
     // tone/modifier keystroke occupied, rather than appending it after everything
@@ -204,7 +206,8 @@ private:
     [[nodiscard]] wchar_t FindUserDefinedToneKey(Tone tone) const;
 
     // A tone applied to an `ooo→oo`-escaped literal "oo" is provisional: it only
-    // commits if the next key is a valid oo-coda start ('c'→ooc, 'n'→oong).
+    // commits if the next key is a valid oo-coda start ('c'→ooc, 'n'→oong, and
+    // 'g'→oong with quick end consonants).
     // Any other next key (notably a vowel) means the syllable can never close
     // validly, so the tone reverts to its literal keystroke. This is what makes
     // "vooojc"→voọc / "gooofng"→goòng work while "chooose"→choose (not choóe).
