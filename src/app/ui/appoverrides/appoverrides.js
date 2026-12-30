@@ -39,7 +39,7 @@ var sendMethodLabels = {
     1: "Clipboard",
     2: "Firefox",
     3: "Cloud/Remote",
-    4: { vi: "Thay thế trực tiếp", en: "Direct replace" },
+    4: { vi: "Phần mềm cũ", en: "Old apps" },
     5: { vi: "Chế độ game", en: "Game mode" },
     6: "WebView App"
 };

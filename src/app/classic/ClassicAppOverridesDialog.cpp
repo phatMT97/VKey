@@ -194,16 +194,17 @@ void ClassicAppOverridesDialog::CreateControls() {
         hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_SENDMETHOD), hInstance_, nullptr);
     SendMessageW(comboSendMethod_, CB_SETITEMHEIGHT, (WPARAM)-1, comboInnerH);
     ComboBox_AddString(comboSendMethod_, followDefault);
-    ComboBox_AddString(comboSendMethod_, L"Clipboard");
-    ComboBox_AddString(comboSendMethod_, Localized(L"Tương thích Firefox", L"Firefox compatible"));
     ComboBox_AddString(comboSendMethod_,
-        Localized(L"Tương thích Cloud/Remote", L"Cloud/Remote compatible"));
+        Localized(L"Clipboard (dán thay cho gõ)", L"Clipboard (pastes instead of typing)"));
+    ComboBox_AddString(comboSendMethod_, Localized(L"Firefox bị mất chữ", L"Firefox loses letters"));
     ComboBox_AddString(comboSendMethod_,
-        Localized(L"Thay thế trực tiếp (EM_REPLACESEL)", L"Direct replace (EM_REPLACESEL)"));
+        Localized(L"Máy từ xa bị mất dấu (Cloud/Remote)", L"Remote PC loses marks (Cloud/Remote)"));
+    ComboBox_AddString(comboSendMethod_,
+        Localized(L"Phần mềm cũ bị lỗi chữ (EM_REPLACESEL)", L"Old apps garble text (EM_REPLACESEL)"));
     ComboBox_AddString(comboSendMethod_,
         Localized(L"Chế độ game (giữ phím cho game)", L"Game mode (hold keys for games)"));
     ComboBox_AddString(comboSendMethod_,
-        Localized(L"Tương thích WebView App", L"WebView App compatible"));
+        Localized(L"App kiểu Discord, VS Code (WebView App)", L"Apps like Discord, VS Code (WebView App)"));
     ComboBox_SetCurSel(comboSendMethod_, 0);
 
     btnDelete_ = CreateWindowExW(0, L"BUTTON", S(StringId::BUTTON_DELETE),
@@ -240,7 +241,7 @@ static const wchar_t* SendMethodName(int8_t m) {
         case 1: return L"Clipboard";
         case 2: return L"Firefox";
         case 3: return L"Cloud/Remote";
-        case 4: return Localized(L"Thay thế trực tiếp", L"Direct replace");
+        case 4: return Localized(L"Phần mềm cũ", L"Old apps");
         case 5: return Localized(L"Chế độ game", L"Game mode");
         case 6: return L"WebView App";
         default: return S(StringId::OPTION_DEFAULT);

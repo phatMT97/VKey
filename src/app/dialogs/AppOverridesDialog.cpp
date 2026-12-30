@@ -14,7 +14,7 @@ AppOverridesDialog::AppOverridesDialog(HWND parent)
     : WindowPickerDialog({
         L"this://app/appoverrides/appoverrides.html",
         L"VKey - App Overrides",
-        400, 460, parent
+        444, 460, parent
     }) {
     entries_ = ConfigManager::LoadAppOverrides(ConfigManager::GetConfigPath());
     populateList();

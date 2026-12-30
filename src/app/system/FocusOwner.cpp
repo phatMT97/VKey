@@ -200,7 +200,7 @@ static void ClassifyWindow(HWND hwnd,
     //    Classified as a browser so the bait-char prefix applies. Gecko's content
     //    process can re-render React contenteditable mid-batch and drop the trailing
     //    VK_PACKET char (Mattermost-style chat race) — users hit by that enable the
-    //    per-app "Tương thích Firefox" send-method override (split dispatch).
+    //    per-app "Firefox bị mất chữ" send-method override (split dispatch).
     if (_wcsicmp(className, L"MozillaWindowClass") == 0) {
         outIsBrowser = true;
         return;

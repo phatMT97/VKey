@@ -60,8 +60,9 @@
     min-width: 176px;
 }
 
+/* Fills the row: the window is as wide as its longest item needs */
 #send-method {
-    min-width: 258px;
+    width: *;
 }
 
 .setting-select:focus {
@@ -94,7 +95,7 @@
 .list-col-name {
     flex: 1;
     min-width: 0;
-    max-width: 80px;
+    max-width: 100px;
 }
 
 .list-col-inputmethod {
@@ -108,7 +109,7 @@
 }
 
 .list-col-sendmethod {
-    width: 65px;
+    width: 85px;
     text-align: center;
 }
 
@@ -143,7 +144,7 @@
 .app-item-name {
     flex: 1;
     min-width: 0;
-    max-width: 80px;
+    max-width: 100px;
     font-size: 12px;
     font-weight: 500;
     color: var(--text-primary);
@@ -168,7 +169,7 @@
 }
 
 .app-item-sendmethod {
-    width: 65px;
+    width: 85px;
     font-size: 11px;
     text-align: center;
     color: var(--text-secondary);

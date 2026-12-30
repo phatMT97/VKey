@@ -280,12 +280,12 @@ var STRINGS = {
         "ao.list_sendmethod": "Send method",
         "ao.app_ph": "e.g.: myapp.exe",
         "ao.sm_default": "Default",
-        "ao.sm_clipboard": "Clipboard",
-        "ao.sm_firefox": "Firefox compatible",
-        "ao.sm_remote": "Cloud/Remote compatible",
-        "ao.sm_em_replace": "Direct replace (EM_REPLACESEL)",
+        "ao.sm_clipboard": "Clipboard (pastes instead of typing)",
+        "ao.sm_firefox": "Firefox loses letters",
+        "ao.sm_remote": "Remote PC loses marks (Cloud/Remote)",
+        "ao.sm_em_replace": "Old apps garble text (EM_REPLACESEL)",
         "ao.sm_game": "Game mode (hold keys for games)",
-        "ao.sm_webview": "WebView App compatible",
+        "ao.sm_webview": "Apps like Discord, VS Code (WebView App)",
 
         // ── User Defined Input dialog ──
         "ud.title": "User-defined Input Method",
