@@ -504,7 +504,7 @@ void OutputDispatcher::ReplaceUnicode(size_t backspaceCount,
     // The retry budget is 30 ms. An in-flight synchronous Replace may overrun
     // that budget, so the loop also checks monotonic wall time after each
     // failed attempt and never starts another retry after a slow failure.
-    // reinjectVk != 0 skips this branch entirely. HandleAlphaKey only sets it
+    // reinjectVk != 0 skips this branch entirely. PassOrReplaceKey only sets it
     // after reading IsSyncReplaceChannel() itself, but that predicate is
     // re-evaluated here and can flip in between (the cached child HWND is
     // destroyed → the focused-window test fails → it now returns true), so
@@ -609,7 +609,7 @@ void OutputDispatcher::ReplaceUnicode(size_t backspaceCount,
     // (no clipboard side-effect). Fallback: clipboard paste when target isn't
     // an Edit-compatible class.
     //
-    // reinjectVk != 0 semantics: HandleAlphaKey appended originalCh to
+    // reinjectVk != 0 semantics: PassOrReplaceKey appended originalCh to
     // previousComposition_ for game-compat tracking, but the physical key was
     // blocked and never reached the ANSI window. Subtract 1 BS to compensate.
     // Reinject VK itself is skipped — ANSI desktop apps (XYplorer, etc.) don't
@@ -653,7 +653,7 @@ void OutputDispatcher::ReplaceUnicode(size_t backspaceCount,
     // reinjectVk handling: forwarded into the injector so the VK keydown
     // rides the SAME SendInput batch as the backspaces that delete it. It
     // used to be a separate TrackedSendInput call here, which broke the
-    // atomicity HandleAlphaKey assumes when it pre-adds the raw char to
+    // atomicity PassOrReplaceKey assumes when it pre-adds the raw char to
     // previousComposition_ — see IOutputInjector::Replace for the desync
     // that leaks out when only one of the two batches lands.
     HOOK_LOG(L"  ReplaceComposition[send]: BS=%zu toSend='%.*s' skipEmpty=%d synthPending=%d reinjectVk=0x%02X",

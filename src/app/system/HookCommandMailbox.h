@@ -121,7 +121,7 @@ struct FocusClassification {
     // hook thread copies it into Output::WindowClassification::forcedSplitSleepMs.
     int localForcedSplitSleepMs{0};
     // Per-app "send method = Chế độ game" (sendMethod 5). Opts this app into
-    // the game-compat VK re-inject in HandleAlphaKey. Off by default: the
+    // the game-compat VK re-inject in PassOrReplaceKey. Off by default: the
     // re-inject makes bsCount assume a raw char that was dispatched
     // separately, and every host that drops or reorders it desyncs the
     // engine from the document permanently. Games are the only place the

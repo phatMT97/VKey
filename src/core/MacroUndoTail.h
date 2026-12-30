@@ -48,13 +48,12 @@ struct TailKeyEvent {
 
 /// Whether the engine took this key into the word being composed, i.e. what
 /// TailKeyEvent::composing must say. "Eaten" alone misses the Hook front end's
-/// no-transformation passthrough: a plain letter the engine merely appended
-/// reaches the document un-eaten, yet the commit later reports the whole word.
+/// no-transformation passthrough: a plain letter or digit the engine merely
+/// appended reaches the document un-eaten, yet the commit later reports the
+/// whole word.
 [[nodiscard]] constexpr bool IsComposedByEngine(
-    TailKeyEvent::Kind kind, bool eaten,
-    std::size_t engineCountBefore, std::size_t engineCountAfter) noexcept {
-    if (eaten) return engineCountAfter > 0;
-    return kind == TailKeyEvent::Kind::Letter && engineCountAfter > engineCountBefore;
+    bool eaten, std::size_t engineCountBefore, std::size_t engineCountAfter) noexcept {
+    return engineCountAfter > (eaten ? 0 : engineCountBefore);
 }
 
 class UndoTail {

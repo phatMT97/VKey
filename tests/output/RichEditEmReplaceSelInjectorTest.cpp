@@ -101,7 +101,7 @@ TEST_F(RichEditEmReplaceSelInjectorTest, BsCountZeroSkipsSetSel) {
 }
 
 TEST_F(RichEditEmReplaceSelInjectorTest, ReinjectVkIsNeverSilentlyDropped) {
-    // HandleAlphaKey adds the raw char to previousComposition_ before
+    // PassOrReplaceKey adds the raw char to previousComposition_ before
     // dispatching, so bsCount counts a character this channel may never have
     // delivered. Both exits have to account for it or one real character too
     // many gets deleted:

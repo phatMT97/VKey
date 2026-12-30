@@ -361,7 +361,7 @@ TEST_F(Win32SendInputInjectorTest, PartialSendTriggersRollbackCallback) {
 }
 
 // ── Game-compat re-inject atomicity ──────────────────────────────────
-// HandleAlphaKey pre-adds the raw char to previousComposition_ before
+// PassOrReplaceKey pre-adds the raw char to previousComposition_ before
 // calling here, so bsCount already assumes the re-injected char is on
 // screen. Splitting the VK and the backspaces across two SendInput calls
 // lets a host land one and drop the other, leaving the app with the raw

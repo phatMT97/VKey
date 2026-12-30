@@ -186,18 +186,17 @@ TEST(MacroUndoTailTest, SwallowedKeysClear) {
     }
 }
 
-TEST(MacroUndoTailTest, PassedThroughLetterTheEngineAppendedIsComposing) {
-    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 0, 1));
-    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 3, 4));
-    EXPECT_TRUE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/true, 1, 2));
+TEST(MacroUndoTailTest, PassedThroughKeyTheEngineAppendedIsComposing) {
+    EXPECT_TRUE(Macro::IsComposedByEngine(/*eaten=*/false, 0, 1));
+    EXPECT_TRUE(Macro::IsComposedByEngine(/*eaten=*/false, 3, 4));
+    EXPECT_TRUE(Macro::IsComposedByEngine(/*eaten=*/true, 1, 2));
 }
 
 TEST(MacroUndoTailTest, KeyTheEngineDidNotTakeIsNotComposing) {
-    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 0, 0));
-    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Letter, /*eaten=*/false, 2, 2));
-    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Space, /*eaten=*/false, 3, 0));
-    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Other, /*eaten=*/false, 1, 2));
-    EXPECT_FALSE(Macro::IsComposedByEngine(Kind::Backspace, /*eaten=*/true, 1, 0));
+    EXPECT_FALSE(Macro::IsComposedByEngine(/*eaten=*/false, 0, 0));
+    EXPECT_FALSE(Macro::IsComposedByEngine(/*eaten=*/false, 2, 2));
+    EXPECT_FALSE(Macro::IsComposedByEngine(/*eaten=*/false, 3, 0));  // Space commits the word
+    EXPECT_FALSE(Macro::IsComposedByEngine(/*eaten=*/true, 1, 0));   // Backspace deletes the last letter
 }
 
 // Hook, default channel: "ngon" is four passed-through letters, then Space
@@ -207,7 +206,7 @@ TEST(MacroUndoTailTest, WordOfPassedThroughLettersReturnsToAnchor) {
     for (std::size_t typed = 0; typed < 4; ++typed) {
         t.tail.OnKey({.kind = Kind::Letter,
                       .delivered = true,
-                      .composing = Macro::IsComposedByEngine(Kind::Letter, false, typed, typed + 1),
+                      .composing = Macro::IsComposedByEngine(false, typed, typed + 1),
                       .composedBefore = typed > 0});
     }
     ASSERT_TRUE(t.tail.Active());
@@ -218,13 +217,31 @@ TEST(MacroUndoTailTest, WordOfPassedThroughLettersReturnsToAnchor) {
     ExpectOnlyTriggerLeft(t);
 }
 
+// VNI "h2": the digit makes no mark, so it passes through like the letter.
+TEST(MacroUndoTailTest, WordWithAPassedThroughDigitReturnsToAnchor) {
+    Typist t;
+    std::size_t typed = 0;
+    for (const Kind kind : {Kind::Letter, Kind::Other}) {
+        t.tail.OnKey({.kind = kind,
+                      .delivered = true,
+                      .composing = Macro::IsComposedByEngine(false, typed, typed + 1),
+                      .composedBefore = typed > 0});
+        ++typed;
+    }
+    ASSERT_TRUE(t.tail.Active());
+    t.tail.Append(Unit::Word, 2);
+    t.tail.OnKey({.kind = Kind::Space, .delivered = true, .composedBefore = true});
+    t.PlainBackspace(3);
+    ExpectOnlyTriggerLeft(t);
+}
+
 // One passed-through letter, deleted again by the engine: nothing was added,
 // so the tail holds what it held before the letter.
 TEST(MacroUndoTailTest, SinglePassedThroughLetterDeletedByEngineLeavesTheTailAsItWas) {
     Typist t;
     t.tail.OnKey({.kind = Kind::Letter,
                   .delivered = true,
-                  .composing = Macro::IsComposedByEngine(Kind::Letter, false, 0, 1)});
+                  .composing = Macro::IsComposedByEngine(false, 0, 1)});
     t.tail.OnKey({.kind = Kind::Backspace, .composedBefore = true});
     ExpectOnlyTriggerLeft(t);
 }

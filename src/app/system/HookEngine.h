@@ -403,7 +403,11 @@ private:
 
     // Input engine interaction
     [[nodiscard]] bool HandleAlphaKey(DWORD vkCode, bool shift, bool capsLock);
-    [[nodiscard]] bool HandleVniDigitKey(DWORD vkCode); // VNI/UserDefined digit 0-9: push to engine, replace composition
+    [[nodiscard]] bool HandleVniDigitKey(DWORD vkCode); // VNI/UserDefined digit 0-9
+    /// Last step of both: the engine has taken the key, `composition` is the text it wants now.
+    /// False = the key types exactly that by itself, let it through. A game needs its 1-2-3 as much as W-A-S-D.
+    [[nodiscard]] bool PassOrReplaceKey(DWORD vkCode, wchar_t originalCh, bool autoCapped,
+                                        const std::wstring& composition);
     void HandleBackspace();
     enum class CommitMode {
         Normal,     // Auto-restore + lexicon correction

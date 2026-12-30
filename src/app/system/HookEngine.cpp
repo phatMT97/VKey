@@ -1488,7 +1488,7 @@ void HookEngine::EndMacroUndoKey(DWORD vkCode, std::size_t engineCountBefore,
         .chord = ctrl || alt || win,
         .autorepeat = isHeldBs_,
         .delivered = !eaten || macroUndoKeyDelivered_,
-        .composing = Macro::IsComposedByEngine(kind, eaten, engineCountBefore, engineCountAfter),
+        .composing = Macro::IsComposedByEngine(eaten, engineCountBefore, engineCountAfter),
         .composedBefore = engineCountBefore > 0,
         .revived = macroUndoKeyRevived_,
     });
@@ -2518,6 +2518,11 @@ bool HookEngine::HandleAlphaKey(DWORD vkCode, bool shift, bool capsLock) {
              ch, composition.c_str(), composition.size(), engine_->Count(),
              previousComposition_.c_str(), previousComposition_.size());
 
+    return PassOrReplaceKey(vkCode, originalCh, autoCapped, composition);
+}
+
+bool HookEngine::PassOrReplaceKey(DWORD vkCode, wchar_t originalCh, bool autoCapped,
+                                  const std::wstring& composition) {
     // No-transformation passthrough: if the engine just appended the typed character
     // unchanged (no tone, no modifier, no vowel merge), let the original keystroke
     // pass through. Preserves browser hotkeys (F=fullscreen, M=mute on YouTube, etc.)
@@ -2570,7 +2575,7 @@ bool HookEngine::HandleAlphaKey(DWORD vkCode, bool shift, bool capsLock) {
         composition.size() == previousComposition_.size() + 1 &&
         composition.back() == originalCh &&
         composition.compare(0, previousComposition_.size(), previousComposition_) == 0) {
-        HOOK_LOG(L"  HandleAlphaKey: passthrough '%c' (no transformation)", originalCh);
+        HOOK_LOG(L"  passthrough '%c' (no transformation)", originalCh);
         previousComposition_ = composition;
         return false;
     }
@@ -2609,12 +2614,12 @@ bool HookEngine::HandleAlphaKey(DWORD vkCode, bool shift, bool capsLock) {
     // The remaining guards still apply on top: they are auto-detected host
     // traits, so marking e.g. a browser-based game as send-method 5 must not
     // resurrect the bait/suggest race.
-    bool isSimpleAppend = (composition.size() == previousComposition_.size() + 1 &&
-                           composition.back() == originalCh &&
-                           composition.compare(0, previousComposition_.size(), previousComposition_) == 0);
+    //
+    // A key that only adds its own character ends up here too, when earlier events
+    // are still on their way. Sent as text, the game would miss that press.
     DWORD reinjectVk = 0;
     if (dispatcher_.WantsGameReinject() &&
-        !isSimpleAppend && !autoCapped && currentCodeTable_.load(std::memory_order_acquire) == CodeTable::Unicode &&
+        !autoCapped && currentCodeTable_.load(std::memory_order_acquire) == CodeTable::Unicode &&
         !baitChar && !skipEmpty && !editMsgPath) {
         reinjectVk = vkCode;
         previousComposition_ += originalCh;
@@ -2631,8 +2636,7 @@ bool HookEngine::HandleVniDigitKey(DWORD vkCode) {
     { PERF_SCOPE(::NextKey::Perf::Stage::EnginePush);
       engine_->PushChar(ch); composition = engine_->Peek(); }
     HOOK_LOG(L"  VNI digit '%c' → Peek()='%s'", ch, composition.c_str());
-    DispatchCoordinator(vkCode, 0, composition);
-    return true;
+    return PassOrReplaceKey(vkCode, ch, /*autoCapped=*/false, composition);
 }
 
 void HookEngine::HandleBackspace() {

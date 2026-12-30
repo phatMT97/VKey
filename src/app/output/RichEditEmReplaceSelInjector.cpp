@@ -76,7 +76,7 @@ HWND ResolveFocusedHwnd() noexcept {
 bool RichEditEmReplaceSelInjector::Replace(std::size_t backspaceCount,
                                            std::wstring_view text,
                                            unsigned short reinjectVk) noexcept {
-    // reinjectVk is reachable despite HandleAlphaKey's editMsgPath gate:
+    // reinjectVk is reachable despite PassOrReplaceKey's editMsgPath gate:
     // that gate reads OutputDispatcher::IsSyncReplaceChannel(), which for a
     // non-forced instance also requires the *currently focused child class*
     // to be edit-compatible. When it isn't, editMsgPath is false, reinjectVk
@@ -105,7 +105,7 @@ bool RichEditEmReplaceSelInjector::Replace(std::size_t backspaceCount,
     }
 
     // EM_REPLACESEL edits the document directly — there is no key stream to
-    // re-inject into, so the raw char HandleAlphaKey already added to
+    // re-inject into, so the raw char PassOrReplaceKey already added to
     // previousComposition_ never reaches this control. Drop the backspace
     // that was counted for it, or we delete one real character too many.
     // Same compensation OutputDispatcher applies on its clipboard branch.

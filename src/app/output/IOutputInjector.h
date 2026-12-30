@@ -32,7 +32,7 @@ public:
     // reinjectVk != 0 prepends one game-compat VK key-down (no key-up —
     // the physical up flows through later) to the SAME batch as the
     // backspaces and chars. It MUST NOT be a separate SendInput call:
-    // HandleAlphaKey has already added the raw char to
+    // PassOrReplaceKey has already added the raw char to
     // previousComposition_, so bsCount assumes the re-injected char is on
     // screen. If the two halves are dispatched separately and the second
     // is dropped or reordered by the host, the app keeps the raw char
