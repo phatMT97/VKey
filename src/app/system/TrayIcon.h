@@ -8,6 +8,7 @@
 #include "core/ipc/SharedStateManager.h"
 #include "core/config/TypingConfig.h"
 #include "core/SystemConfig.h"
+#include "core/TrayLetterDecision.h"
 #include <Windows.h>
 #include <shellapi.h>
 #include <atomic>
@@ -98,8 +99,8 @@ public:
     void SetVietnameseMode(bool enabled) noexcept;
 
     /// Update icon to reflect whether the focused app is a TSF app.
-    /// When active, the tray shows a bold "T" tinted by the current V/E color
-    /// (red=Vietnamese, blue=English) regardless of the chosen icon style.
+    /// When active, the tray shows a "T" whose accent tells V from E,
+    /// regardless of the chosen icon style.
     void SetTsfActive(bool active) noexcept;
 
     /// Publish app context from the focus worker. The latest immutable
@@ -158,12 +159,13 @@ public:
 
 private:
     void ShowContextMenu();
-    void RefreshIcon() noexcept;  // Reload icon based on current style/mode
+    /// Draw the icon for the current style, mode and taskbar.
+    /// @return true if it is another one than before
+    bool RefreshIcon() noexcept;
     void SetAppContext(const TrayStatusContext& context) noexcept;
     void UpdateTooltip() noexcept;  // Rebuild the 1-line app/engine/method/rule status
     void NotifyIconChanged() noexcept;
     void ReAddIcon() noexcept;    // Re-register tray icon (after explorer restart or NIM_MODIFY failure)
-    [[nodiscard]] HICON CreateColorizedIcon(int baseIconId, COLORREF color) noexcept;
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     HWND hwndMessage_ = nullptr;
@@ -186,7 +188,10 @@ private:
     uint32_t customColorV_ = 0;          // Custom V color (COLORREF, 0=default)
     uint32_t customColorE_ = 0;          // Custom E color (COLORREF, 0=default)
     bool showTsfIndicator_ = false;      // Show colored "T" in TSF apps (issue #209, opt-in)
-    HICON customIcon_ = nullptr;          // Cached custom-colorized icon (needs DestroyIcon)
+
+    HICON icon_ = nullptr;               // What the tray shows (needs DestroyIcon)
+    TrayLetter iconLetter_;              // …drawn from this letter
+    int iconSize_ = 0;                   // …with this many pixels
 
     // Cached hotkey text for Quick Convert menu item (updated on config change)
     std::wstring cachedConvertHotkeyText_;

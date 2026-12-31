@@ -6,17 +6,18 @@
 #include "UpdateChecker.h"
 #include "ToastPopup.h"
 #include "DarkModeHelper.h"
+#include "ScaleHelper.h"
 #include "StartupHelper.h"
 #include "PendingDllApply.h"
 #include "TsfRegistration.h"
 #include "core/config/ConfigManager.h"
 #include "core/hotkey/HotkeyLabel.h"
+#include "core/LetterIcon.h"
 #include "core/Strings.h"
 #include "core/CrashLog.h"
 #include "core/Debug.h"
 #include <strsafe.h>
 #include <algorithm>
-#include <vector>
 #include <CommCtrl.h>
 #include <uxtheme.h>
 #include <exception>
@@ -36,10 +37,6 @@ TrayIcon::TrayIcon() {
 
 TrayIcon::~TrayIcon() {
     Destroy();
-    if (customIcon_) {
-        DestroyIcon(customIcon_);
-        customIcon_ = nullptr;
-    }
     g_trayInstance = nullptr;
 }
 
@@ -127,6 +124,10 @@ void TrayIcon::Destroy() noexcept {
         Shell_NotifyIconW(NIM_DELETE, &nid_);
     }
     ZeroMemory(&nid_, sizeof(nid_));
+    if (icon_) {
+        DestroyIcon(icon_);
+        icon_ = nullptr;
+    }
     pendingAppContextTarget_.store(nullptr, std::memory_order_release);
     if (hwndMessage_) {
         KillTimer(hwndMessage_, TIMER_ID_TRAY_CLICK);
@@ -240,163 +241,32 @@ void TrayIcon::ReAddIcon() noexcept {
     Shell_NotifyIconW(NIM_ADD, &nid_);
 }
 
-void TrayIcon::RefreshIcon() noexcept {
-    HINSTANCE hInstance = GetModuleHandleW(nullptr);
+bool TrayIcon::RefreshIcon() noexcept {
+    const TrayLetter wanted = DecideTrayLetter({
+        .style = static_cast<IconStyle>(iconStyle_),
+        .vietnamese = vietnameseMode_,
+        // Opt-in (issue #209), and never in an app that VKey types into with the hook (#109).
+        .showsTsf = showTsfIndicator_ && tsfActive_,
+        .darkTaskbar = IsTaskbarDark(),
+        .colorV = customColorV_,
+        .colorE = customColorE_,
+    });
+    // The system metric keeps the scale of the last sign-in, the taskbar has the current one.
+    constexpr int SMALL_ICON = 16;
+    const int size = ScaleHelper::scaleForWindow(FindWindowW(L"Shell_TrayWnd", nullptr), SMALL_ICON);
+    if (icon_ && wanted == iconLetter_ && size == iconSize_) return false;
 
-    // Free previous custom icon if any
-    if (customIcon_) {
-        DestroyIcon(customIcon_);
-        customIcon_ = nullptr;
+    const HICON icon = CreateLetterIcon(wanted.letter, size, wanted.colors);
+    if (!icon) {
+        if (!nid_.hIcon) nid_.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP));
+        return false;
     }
-
-    // TSF indicator: show a bold "T" tinted by the current V/E color (red=Vietnamese,
-    // blue=English) — regardless of the chosen icon style. Reuses the Custom-style
-    // colorize path (replaces opaque RGB, preserves alpha).
-    // Opt-in (issue #209): testers preferred plain V/E, so this is gated behind
-    // showTsfIndicator_ and OFF by default — fall through to the V/E icon below.
-    // #109: ALSO gated on tsfActive_ — the "T" means "this app is handled by the
-    // TSF engine". Without the tsfActive_ gate the T stuck on screen even after
-    // TSF was disabled (Shzr0 report: T persisted through logout/restart instead
-    // of reverting to the plain V/E icon). When not in a TSF app, fall through to
-    // the normal V/E icon below.
-    if (tsfActive_ && showTsfIndicator_) {
-        const COLORREF color = static_cast<COLORREF>(
-            vietnameseMode_
-                ? (customColorV_ != 0 ? customColorV_ : DEFAULT_ICON_COLOR_V)
-                : (customColorE_ != 0 ? customColorE_ : DEFAULT_ICON_COLOR_E));
-        HICON tsfIcon = CreateColorizedIcon(IDI_VIET_TSF, color);
-        if (tsfIcon) {
-            customIcon_ = tsfIcon;  // Track for cleanup (freed at top on next refresh)
-            nid_.hIcon = tsfIcon;
-            return;
-        }
-        // Colorize failed — fall through to the normal V/E icon below.
-    }
-
-    HICON newIcon = nullptr;
-
-    switch (static_cast<IconStyle>(iconStyle_)) {
-        case IconStyle::Dark:
-            newIcon = LoadIconW(hInstance,
-                MAKEINTRESOURCEW(vietnameseMode_ ? IDI_VIET_ON_WHITE : IDI_VIET_OFF_WHITE));
-            break;
-
-        case IconStyle::Light:
-            newIcon = LoadIconW(hInstance,
-                MAKEINTRESOURCEW(vietnameseMode_ ? IDI_VIET_ON_BLACK : IDI_VIET_OFF_BLACK));
-            break;
-
-        case IconStyle::Custom: {
-            const int baseIcon = vietnameseMode_ ? IDI_VIET_ON : IDI_VIET_OFF;
-            const COLORREF color = static_cast<COLORREF>(
-                vietnameseMode_
-                    ? (customColorV_ != 0 ? customColorV_ : DEFAULT_ICON_COLOR_V)
-                    : (customColorE_ != 0 ? customColorE_ : DEFAULT_ICON_COLOR_E));
-            newIcon = CreateColorizedIcon(baseIcon, color);
-            if (newIcon) {
-                customIcon_ = newIcon;  // Track for cleanup
-            }
-            break;
-        }
-
-        case IconStyle::Auto: {
-            const bool taskbarDark = DarkModeHelper::IsTaskbarDark();
-            const int iconId = taskbarDark
-                ? (vietnameseMode_ ? IDI_VIET_ON_WHITE : IDI_VIET_OFF_WHITE)
-                : (vietnameseMode_ ? IDI_VIET_ON_BLACK : IDI_VIET_OFF_BLACK);
-            newIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(iconId));
-            break;
-        }
-
-        case IconStyle::Color:
-        default:
-            newIcon = LoadIconW(hInstance,
-                MAKEINTRESOURCEW(vietnameseMode_ ? IDI_VIET_ON : IDI_VIET_OFF));
-            break;
-    }
-
-    if (newIcon) {
-        nid_.hIcon = newIcon;
-    } else {
-        // Fallback
-        nid_.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_VIET_ON));
-    }
-}
-
-HICON TrayIcon::CreateColorizedIcon(int baseIconId, COLORREF newColor) noexcept {
-    HINSTANCE hInstance = GetModuleHandleW(nullptr);
-
-    // DPI-aware icon loading
-    int iconCx = GetSystemMetrics(SM_CXSMICON);
-    int iconCy = GetSystemMetrics(SM_CYSMICON);
-
-    HICON hBaseIcon = static_cast<HICON>(
-        LoadImageW(hInstance, MAKEINTRESOURCEW(baseIconId), IMAGE_ICON, iconCx, iconCy, 0));
-    if (!hBaseIcon) return nullptr;
-
-    // Get icon bitmap data
-    ICONINFO iconInfo = {};
-    if (!GetIconInfo(hBaseIcon, &iconInfo)) {
-        DestroyIcon(hBaseIcon);
-        return nullptr;
-    }
-
-    HDC hdc = GetDC(nullptr);
-    if (!hdc) {
-        if (iconInfo.hbmColor) DeleteObject(iconInfo.hbmColor);
-        if (iconInfo.hbmMask) DeleteObject(iconInfo.hbmMask);
-        DestroyIcon(hBaseIcon);
-        return nullptr;
-    }
-
-    // Get bitmap dimensions
-    BITMAP bm = {};
-    GetObject(iconInfo.hbmColor, sizeof(bm), &bm);
-    int width = bm.bmWidth;
-    int height = bm.bmHeight;
-
-    // Extract pixels as 32-bit BGRA
-    BITMAPINFO bmi = {};
-    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth = width;
-    bmi.bmiHeader.biHeight = -height;  // Top-down
-    bmi.bmiHeader.biPlanes = 1;
-    bmi.bmiHeader.biBitCount = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-
-    std::vector<BYTE> pixels(width * height * 4);
-
-    GetDIBits(hdc, iconInfo.hbmColor, 0, height, pixels.data(), &bmi, DIB_RGB_COLORS);
-
-    // Colorize: replace RGB while preserving alpha
-    BYTE newR = GetRValue(newColor);
-    BYTE newG = GetGValue(newColor);
-    BYTE newB = GetBValue(newColor);
-
-    for (int i = 0; i < width * height; i++) {
-        BYTE* pixel = pixels.data() + i * 4;
-        BYTE alpha = pixel[3];
-        if (alpha > 0) {
-            pixel[0] = newB;  // DIB is BGRA
-            pixel[1] = newG;
-            pixel[2] = newR;
-            // alpha unchanged
-        }
-    }
-
-    // Write modified pixels back
-    SetDIBits(hdc, iconInfo.hbmColor, 0, height, pixels.data(), &bmi, DIB_RGB_COLORS);
-    ReleaseDC(nullptr, hdc);
-
-    // Create new icon from modified bitmaps
-    HICON hNewIcon = CreateIconIndirect(&iconInfo);
-
-    // Cleanup GDI objects
-    if (iconInfo.hbmColor) DeleteObject(iconInfo.hbmColor);
-    if (iconInfo.hbmMask) DeleteObject(iconInfo.hbmMask);
-    DestroyIcon(hBaseIcon);
-
-    return hNewIcon;
+    if (icon_) DestroyIcon(icon_);  // Explorer has a copy of its own
+    icon_ = icon;
+    iconLetter_ = wanted;
+    iconSize_ = size;
+    nid_.hIcon = icon;
+    return true;
 }
 
 void TrayIcon::RefreshConvertHotkeyCache() {
@@ -782,26 +652,26 @@ LRESULT CALLBACK TrayIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
     // An escaping C++ exception becomes STATUS_FATAL_USER_CALLBACK_EXCEPTION
     // (0xC000041D) and terminates the process — issue #103.
     try {
-        // Real-time theme switch for context menus + Auto tray icon (issue #104)
+        // Real-time theme switch for context menus
         if (msg == WM_SETTINGCHANGE && lParam) {
             if (wcscmp(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet") == 0) {
                 bool dark = !ConfigManager::LoadSystemConfigOrDefault().forceLightTheme &&
                             DarkModeHelper::IsWindowsDarkMode();
                 DarkModeHelper::SetWindowDarkMode(hwnd, dark);
-
-                if (g_trayInstance &&
-                    static_cast<IconStyle>(g_trayInstance->iconStyle_) == IconStyle::Auto) {
-                    g_trayInstance->RefreshIcon();
-                    if (g_trayInstance->nid_.hIcon) {
-                        Shell_NotifyIconW(NIM_MODIFY, &g_trayInstance->nid_);
-                    }
-                }
             }
+        }
+
+        // The icon follows the colors (issue #104) and the scale of the taskbar.
+        if ((msg == WM_SETTINGCHANGE || msg == WM_THEMECHANGED || msg == WM_DISPLAYCHANGE ||
+             msg == WM_DPICHANGED) && g_trayInstance && hwnd == g_trayInstance->hwndMessage_ &&
+            g_trayInstance->RefreshIcon()) {
+            g_trayInstance->NotifyIconChanged();
         }
 
         // Handle TaskbarCreated: explorer.exe restarted, re-add our tray icon
         if (g_trayInstance && g_trayInstance->wmTaskbarCreated_ != 0 &&
             msg == g_trayInstance->wmTaskbarCreated_) {
+            g_trayInstance->RefreshIcon();  // at logon there was no taskbar to ask for its scale
             g_trayInstance->ReAddIcon();
             return 0;
         }

@@ -119,7 +119,7 @@ var STRINGS = {
         "s.floating_icon_tooltip": "Shows a small V/E icon floating on the screen. May reduce FPS in fullscreen games.",
         "s.reset_position": "Reset position",
         "s.tsf_indicator": "Show \"T\" icon for TSF apps",
-        "s.tsf_indicator_tooltip": "When an app uses TSF, shows a \"T\" icon (red = V, blue = E) instead of the usual V/E icon. Turn off to always see V/E.",
+        "s.tsf_indicator_tooltip": "When an app uses TSF, shows a \"T\" icon (orange bar = V, blue bar = E) instead of the usual V/E icon. Turn off to always see V/E.",
         "is.title": "Icons & UI color",
         "is.description": "Customize the tray, TSF, and floating indicators and the UI color.",
         "is.tray_section": "Tray icon",

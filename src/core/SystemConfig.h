@@ -10,7 +10,7 @@ namespace NextKey {
 
 /// Icon style for tray/language bar
 enum class IconStyle : uint8_t {
-    Color = 0,   // Default colored icons (V=pink, E=blue)
+    Color = 0,   // Colors of the logo: white or black after the taskbar, and coral
     Dark = 1,    // White icons (for dark taskbar)
     Light = 2,   // Black icons (for light taskbar)
     Custom = 3,  // User-selected custom colors

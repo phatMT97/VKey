@@ -38,21 +38,6 @@ bool IsWindowsDarkMode() noexcept {
     return false;  // safe fallback: light
 }
 
-bool IsTaskbarDark() noexcept {
-    // SystemUsesLightTheme was added in Win10 1903. On older builds the value
-    // is absent — fall back to the app theme so behavior stays sensible.
-    // RRF_RT_REG_DWORD rejects a tampered/corrupt value of another type.
-    DWORD value = 0;
-    DWORD size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size)
-            == ERROR_SUCCESS) {
-        return value == 0;
-    }
-    return IsWindowsDarkMode();
-}
-
 bool IsWindows11OrGreater() noexcept {
     // Cached: the version of Windows does not change while we run.
     static const bool cached = [] {

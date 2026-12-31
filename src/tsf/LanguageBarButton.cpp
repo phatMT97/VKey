@@ -7,8 +7,9 @@
 #include "Globals.h"
 #include "Define.h"
 #include "ComUtils.h"
-#include "resource.h"
+#include "core/LetterIcon.h"
 #include "core/Strings.h"
+#include "core/TrayLetterDecision.h"
 #include "core/ipc/SharedState.h"
 #include <strsafe.h>
 #include <shellapi.h>
@@ -246,17 +247,10 @@ IFACEMETHODIMP LanguageBarButton::OnMenuSelect(UINT wID) {
 
 IFACEMETHODIMP LanguageBarButton::GetIcon(HICON* phIcon) {
     if (phIcon == nullptr) return E_INVALIDARG;
-    if (!g_hInstance) return E_FAIL;
 
     bool vietnamese = controller_ && controller_->IsVietnameseMode();
-    int iconId = vietnamese ? IDI_VIET_ON : IDI_VIET_OFF;
-
-    // DPI-aware icon loading
-    int iconx = GetSystemMetrics(SM_CXSMICON);
-    int icony = GetSystemMetrics(SM_CYSMICON);
-
-    *phIcon = static_cast<HICON>(
-        LoadImageW(g_hInstance, MAKEINTRESOURCEW(iconId), IMAGE_ICON, iconx, icony, 0));
+    *phIcon = CreateLetterIcon(vietnamese ? IconLetter::V : IconLetter::E,
+                               GetSystemMetrics(SM_CXSMICON), LogoLetterColors(IsTaskbarDark()));
 
     return *phIcon ? S_OK : E_FAIL;
 }

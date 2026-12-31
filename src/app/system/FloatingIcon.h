@@ -10,7 +10,7 @@
 namespace NextKey {
 
 /// Lightweight floating overlay showing V/E input mode.
-/// Pure GDI — no Sciter, no GDI+.
+/// Direct pixel math — no Sciter, no GDI+.
 /// Draggable via HTCAPTION, per-pixel alpha via UpdateLayeredWindow.
 class FloatingIcon {
 public:
@@ -46,7 +46,7 @@ public:
 private:
     /// Move to the preferred position, sized for the scale of the monitor there
     void Place() noexcept;
-    /// Draw both letters for this edge length in pixels (no-op if unchanged)
+    /// Draw both letters for this edge length in pixels and the theme of Windows (no-op if unchanged)
     void SetSize(int size) noexcept;
     void ApplyBitmap() noexcept;
     void ComputeDefaultPosition() noexcept;
@@ -63,6 +63,7 @@ private:
     bool visible_ = false;
     bool isDragging_ = false;
     int size_ = ICON_SIZE;  // edge length in pixels on the current monitor
+    bool dark_ = false;     // the bitmaps are drawn for the dark theme
     int posX_ = INT32_MIN;
     int posY_ = INT32_MIN;
 

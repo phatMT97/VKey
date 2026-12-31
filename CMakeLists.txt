@@ -397,6 +397,9 @@ set(NEXTKEY_CORE_SOURCES
     src/core/CrashLog.h
     src/core/CrashLog.cpp
     src/core/FocusApplyDecision.h
+    src/core/LetterShapes.h
+    src/core/LetterShapes.cpp
+    src/core/TrayLetterDecision.h
     src/core/Strings.h
     src/core/Strings.cpp
     src/core/MacroCase.h
@@ -459,6 +462,8 @@ if(WIN32)
         src/core/SmartSwitchManager.cpp
         src/core/SmartSwitchManager.h
         src/core/SmartSwitchState.h
+        src/core/LetterIcon.cpp
+        src/core/LetterIcon.h
         src/core/config/ConfigEvent.cpp
         src/core/config/ConfigEvent.h
         src/core/config/ConfigManager.cpp
@@ -1117,6 +1122,8 @@ set(NEXTKEY_TEST_SOURCES
     tests/PerfHistogramTest.cpp
     tests/HookCommandMailboxTest.cpp
     tests/FocusApplyDecisionTest.cpp
+    tests/LetterShapesTest.cpp
+    tests/TrayLetterDecisionTest.cpp
     tests/FocusTargetDecisionTest.cpp
     tests/BrowserContextStateTest.cpp
     tests/NativeMessagingTest.cpp
@@ -1176,6 +1183,7 @@ if(WIN32)
         tests/HeartbeatPublisherTest.cpp
         tests/core/config/ConfigSnapshotBuilderTest.cpp
         tests/OverlayScaleTest.cpp
+        tests/LetterIconTest.cpp
         src/app/system/DarkModeHelper.cpp
         src/app/system/FloatingIcon.cpp
         src/app/system/ToastPopup.cpp

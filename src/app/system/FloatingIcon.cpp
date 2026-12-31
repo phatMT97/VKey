@@ -1,139 +1,89 @@
 // VKey - Floating V/E Icon Overlay Implementation
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Pure GDI + direct pixel math — no GDI+ dependency.
+// Direct pixel math — no GDI+ dependency.
 // Draggable via WM_NCHITTEST → HTCAPTION.
 
 #include "FloatingIcon.h"
+#include "DarkModeHelper.h"
 #include "ScaleHelper.h"
 #include "core/Debug.h"
 #include "core/CrashLog.h"
+#include "core/TrayLetterDecision.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cwchar>
 #include <exception>
+#include <vector>
 #include <windowsx.h>  // GET_X_LPARAM, GET_Y_LPARAM
 
 namespace NextKey {
 
 static FloatingIcon* g_floatingInstance = nullptr;
 
-// Colors (RGB components)
-static constexpr uint8_t V_R = 0xE5, V_G = 0x39, V_B = 0x35;  // Red
-static constexpr uint8_t E_R = 0x1E, E_G = 0x88, E_B = 0xE5;  // Blue
+/// The disc under the letter, 0xRRGGBB.
+struct DiscColors {
+    uint32_t ground;
+    uint32_t rim;
+};
+static constexpr DiscColors DARK_DISC{0x1F222B, 0x41434B};
+static constexpr DiscColors LIGHT_DISC{0xE9EBEF, 0xFAFAFB};
 
-static inline uint8_t Clamp255(float v) noexcept {
-    return static_cast<uint8_t>(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
+/// How much of a pixel lies inside an outline that is `distance` away from its center.
+static float CoveredBy(float distance) noexcept {
+    return std::clamp(0.5f - distance, 0.0f, 1.0f);
 }
 
-/// Render a single icon bitmap (V or E) into a 32-bit premultiplied-ARGB DIB.
-static HBITMAP RenderIconBitmap(uint8_t bgR, uint8_t bgG, uint8_t bgB,
-                                const wchar_t* letter, int S) {
-    HDC hdcScreen = GetDC(nullptr);
-    HDC hdcMem = CreateCompatibleDC(hdcScreen);
+static float Channel(uint32_t color, int shift) noexcept {
+    return static_cast<float>((color >> shift) & 0xFFu);
+}
+
+/// Draw a letter on its disc into a 32-bit premultiplied-ARGB DIB.
+static HBITMAP RenderIconBitmap(IconLetter letter, int size, bool dark) noexcept try {
+    int letterSize = size * 2 / 3;
+    letterSize += (size - letterSize) % 2;  // as much on its left as on its right
+    const int inset = (size - letterSize) / 2;
+    const std::vector<uint32_t> ink = PaintLetter(letter, letterSize, LogoLetterColors(dark));
 
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth = S;
-    bmi.bmiHeader.biHeight = -S;
+    bmi.bmiHeader.biWidth = size;
+    bmi.bmiHeader.biHeight = -size;
     bmi.bmiHeader.biPlanes = 1;
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
+    uint32_t* pixels = nullptr;
+    const HBITMAP bitmap = CreateDIBSection(nullptr, &bmi, DIB_RGB_COLORS,
+                                            reinterpret_cast<void**>(&pixels), nullptr, 0);
+    if (!bitmap) return nullptr;
 
-    uint32_t* px = nullptr;
-    HBITMAP hBmp = CreateDIBSection(hdcMem, &bmi, DIB_RGB_COLORS,
-                                    reinterpret_cast<void**>(&px), nullptr, 0);
-    if (!hBmp) {
-        DeleteDC(hdcMem);
-        ReleaseDC(nullptr, hdcScreen);
-        return nullptr;
-    }
+    const DiscColors disc = dark ? DARK_DISC : LIGHT_DISC;
+    const float radius = size * 0.5f;
+    const float rimWidth = static_cast<float>(size) / FloatingIcon::ICON_SIZE;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float distance = std::hypot(x + 0.5f - radius, y + 0.5f - radius);
+            const float opacity = CoveredBy(distance - radius);
+            const float inside = CoveredBy(distance - radius + rimWidth);
+            const int column = x - inset;
+            const int row = y - inset;
+            const bool isOnLetter = column >= 0 && column < letterSize && row >= 0 && row < letterSize;
+            const uint32_t letterPixel = isOnLetter ? ink[row * letterSize + column] : 0;
+            const float covered = Channel(letterPixel, 24) / 255.0f;
 
-    // ── Anti-aliased circle via distance field ──────────────────
-    const float cx = S * 0.5f;
-    const float cy = S * 0.5f;
-    const float outerR = S * 0.5f - 0.5f;
-    const float innerR = outerR - static_cast<float>(S) / FloatingIcon::ICON_SIZE;
-
-    for (int y = 0; y < S; y++) {
-        for (int x = 0; x < S; x++) {
-            float dx = x + 0.5f - cx;
-            float dy = y + 0.5f - cy;
-            float d = std::sqrt(dx * dx + dy * dy);
-
-            float main = 0.0f;
-            if (d <= innerR - 0.5f)
-                main = 1.0f;
-            else if (d < innerR + 0.5f)
-                main = innerR + 0.5f - d;
-
-            float shadow = 0.0f;
-            if (d > innerR - 0.5f && d <= outerR + 0.5f) {
-                float ring = 1.0f;
-                if (d > outerR - 0.5f)
-                    ring = outerR + 0.5f - d;
-                shadow = ring * 0.4f * (1.0f - main);
+            uint32_t pixel = static_cast<uint32_t>(std::lround(opacity * 255.0f)) << 24;
+            for (const int shift : {0, 8, 16}) {
+                const float under = std::lerp(Channel(disc.rim, shift), Channel(disc.ground, shift), inside);
+                const float color = std::lerp(under, Channel(letterPixel, shift), covered);
+                pixel |= static_cast<uint32_t>(std::lround(color * opacity)) << shift;
             }
-
-            float a = main + shadow * (1.0f - main);
-            px[y * S + x] = (Clamp255(a * 255.0f) << 24) |
-                             (Clamp255(bgR * main) << 16) |
-                             (Clamp255(bgG * main) << 8) |
-                              Clamp255(bgB * main);
+            pixels[y * size + x] = pixel;
         }
     }
-
-    // ── Letter via GDI DrawText (white on black → R = coverage) ─
-    uint32_t* textPx = nullptr;
-    HBITMAP hText = CreateDIBSection(hdcMem, &bmi, DIB_RGB_COLORS,
-                                     reinterpret_cast<void**>(&textPx), nullptr, 0);
-    if (hText) {
-        HDC hdcText = CreateCompatibleDC(hdcScreen);
-        HGDIOBJ oldText = SelectObject(hdcText, hText);
-
-        RECT rc = {0, 0, S, S};
-        FillRect(hdcText, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-
-        // Use "Segoe UI" — available on Win7+. "Segoe UI Variable Text" is Win11-only
-        // and CreateFontW silently substitutes (never returns NULL), so fallback was dead code.
-        HFONT hFont = CreateFontW(
-            S / 2, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-            ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-
-        HGDIOBJ oldFont = SelectObject(hdcText, hFont);
-        SetTextColor(hdcText, RGB(255, 255, 255));
-        SetBkMode(hdcText, TRANSPARENT);
-        DrawTextW(hdcText, letter, 1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        GdiFlush();
-
-        for (int i = 0; i < S * S; i++) {
-            uint8_t textAlpha = (textPx[i] >> 16) & 0xFF;
-            if (textAlpha == 0) continue;
-
-            float ta = textAlpha / 255.0f;
-            uint8_t ba = (px[i] >> 24);
-            uint8_t br = (px[i] >> 16) & 0xFF;
-            uint8_t bg = (px[i] >> 8) & 0xFF;
-            uint8_t bb =  px[i] & 0xFF;
-
-            float ita = 1.0f - ta;
-            float outA = ta + (ba / 255.0f) * ita;
-            px[i] = (Clamp255(outA * 255.0f) << 24) |
-                     (Clamp255(255.0f * ta + br * ita) << 16) |
-                     (Clamp255(255.0f * ta + bg * ita) << 8) |
-                      Clamp255(255.0f * ta + bb * ita);
-        }
-
-        SelectObject(hdcText, oldFont);
-        DeleteObject(hFont);
-        SelectObject(hdcText, oldText);
-        DeleteDC(hdcText);
-        DeleteObject(hText);
-    }
-
-    DeleteDC(hdcMem);
-    ReleaseDC(nullptr, hdcScreen);
-    return hBmp;
+    return bitmap;
+} catch (...) {
+    return nullptr;
 }
 
 FloatingIcon::~FloatingIcon() {
@@ -201,12 +151,14 @@ void FloatingIcon::Place() noexcept {
 }
 
 void FloatingIcon::SetSize(int size) noexcept {
-    if (size == size_ && bmpV_) return;
+    const bool dark = DarkModeHelper::IsWindowsDarkMode();
+    if (size == size_ && dark == dark_ && bmpV_) return;
     size_ = size;
+    dark_ = dark;
     if (bmpV_) DeleteObject(bmpV_);
     if (bmpE_) DeleteObject(bmpE_);
-    bmpV_ = RenderIconBitmap(V_R, V_G, V_B, L"V", size_);
-    bmpE_ = RenderIconBitmap(E_R, E_G, E_B, L"E", size_);
+    bmpV_ = RenderIconBitmap(IconLetter::V, size_, dark_);
+    bmpE_ = RenderIconBitmap(IconLetter::E, size_, dark_);
 }
 
 void FloatingIcon::SetVietnameseMode(bool enabled) noexcept {
@@ -337,7 +289,9 @@ LRESULT CALLBACK FloatingIcon::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     case WM_SETTINGCHANGE:
         // Taskbar autohide/reveal and similar work-area-only changes come
         // through here (not WM_DISPLAYCHANGE) with wParam == SPI_SETWORKAREA.
-        if (wParam != SPI_SETWORKAREA)
+        // The other theme of Windows needs the other disc.
+        if (wParam != SPI_SETWORKAREA &&
+            !(lParam && std::wcscmp(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet") == 0))
             return DefWindowProcW(hwnd, msg, wParam, lParam);
         [[fallthrough]];
     case WM_DISPLAYCHANGE:
