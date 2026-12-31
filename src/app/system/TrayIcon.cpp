@@ -6,6 +6,7 @@
 #include "UpdateChecker.h"
 #include "ToastPopup.h"
 #include "DarkModeHelper.h"
+#include "MemoryRest.h"
 #include "ScaleHelper.h"
 #include "StartupHelper.h"
 #include "PendingDllApply.h"
@@ -30,6 +31,7 @@ namespace NextKey {
 
 static TrayIcon* g_trayInstance = nullptr;
 static constexpr UINT_PTR TIMER_ID_TRAY_CLICK = 1001;
+static constexpr UINT_PTR TIMER_ID_MEMORY_REST = 1002;
 
 TrayIcon::TrayIcon() {
     g_trayInstance = this;
@@ -416,6 +418,10 @@ void TrayIcon::ShowContextMenu() {
         pt.x, pt.y, 0, hwndMessage_, nullptr);
     DestroyMenu(hMenu);
 
+    // The menu loads themes and fonts that nothing else here uses. The worker may
+    // be parked while only the mouse is used, so this does not wait for its tick.
+    SetTimer(hwndMessage_, TIMER_ID_MEMORY_REST, kRestAfterMenuMs, nullptr);
+
     // Restore the source window as foreground before dispatching — otherwise
     // GetForegroundWindow() inside the callback returns our tray message window.
     if (prevFg) SetForegroundWindow(prevFg);
@@ -436,6 +442,12 @@ bool TrayIcon::ProcessMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 menuCallback_(TrayMenuId::ToggleMode);
             }
         }
+        return true;
+    }
+
+    if (msg == WM_TIMER && wParam == TIMER_ID_MEMORY_REST && hwnd == hwndMessage_) {
+        KillTimer(hwndMessage_, TIMER_ID_MEMORY_REST);
+        GiveMemoryBack();
         return true;
     }
 

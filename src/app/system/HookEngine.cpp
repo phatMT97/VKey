@@ -760,6 +760,7 @@ void HookEngine::RecreateEngine(const TypingConfig& config) {
 void HookEngine::ReloadFromToml() {
     PERF_SCOPE(::NextKey::Perf::Stage::ConfigReload);
     NEXTKEY_LOG(L"HookEngine: full TOML reload");
+    hasReloadedConfig_.store(true, std::memory_order_relaxed);
 
     // Read TOML for fields not in SharedState (beep, smartSwitch, excludeApps, hotkey)
     auto config = ConfigManager::LoadOrDefault();
@@ -3116,6 +3117,16 @@ void HookEngine::OnTickPoll() noexcept {
                             st.configGeneration);
                 ReloadFromToml();
             }
+        }
+
+        // Before the checks below: a locked PC has no foreground window, and they
+        // leave this function then.
+        const std::uint64_t tickMs = GetTickCount64();
+        if (hasReloadedConfig_.exchange(false, std::memory_order_relaxed)) {
+            restClock_.NoteWork(tickMs);
+        }
+        if (restClock_.IsDue(tickMs, lastActivityTickMs_.load(std::memory_order_relaxed))) {
+            GiveMemoryBack();
         }
 
         // Always post a tick — hook thread runs CheckLayoutChange in the

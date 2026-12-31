@@ -23,6 +23,7 @@
 #include "app/system/OutputDispatcher.h"
 #include "app/system/CommitState.h"
 #include "app/system/AdaptiveTick.h"
+#include "app/system/MemoryRest.h"
 #include "output/Internal.h"
 #include "core/pipeline/IBackwardEditExecutor.h"
 #include "core/pipeline/ICommitUndoExecutor.h"
@@ -921,6 +922,8 @@ private:
     std::atomic<std::uint64_t> lastActivityTickMs_{0};
     std::atomic<std::uint32_t> currentTickIntervalMs_{NextKey::kTickActiveMs};
     TickRetuneFn tickRetuneFn_;
+    RestClock restClock_;  // worker thread only
+    std::atomic<bool> hasReloadedConfig_{false};  // set by whoever reloads, for restClock_
 
     void DrainHookCommands();                                 // hook thread only
     // Focus routing and application (HookEngineFocus.cpp)

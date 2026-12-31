@@ -1111,6 +1111,7 @@ set(NEXTKEY_TEST_SOURCES
     tests/MainThreadWorkerTests.cpp
     tests/AdaptiveTickTest.cpp
     tests/AdaptiveTickBenchmark.cpp
+    tests/MemoryRestTest.cpp
     tests/AutoCapDecisionTest.cpp
     tests/SuggestionDismissalDecisionTest.cpp
     tests/TsfEditDecisionTest.cpp
