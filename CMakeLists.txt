@@ -72,6 +72,9 @@ if(MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64")
 endif()
 
 if(MSVC)
+    # A freshly installed Windows has no Visual C++ package, and without
+    # MSVCP140.dll and VCRUNTIME140.dll VKey would not even start there.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_options(/MP /W4 /WX /permissive- /utf-8)
     add_definitions(-DUNICODE -D_UNICODE)
     if(VKEY_WIN_ARCH STREQUAL "arm64")
@@ -1027,7 +1030,7 @@ endif()
 # Extract googletest-1.14.0 folder contents to extern/googletest/
 
 set(GOOGLETEST_VERSION "1.14.0" CACHE STRING "Google Test version")
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(gtest_force_shared_crt OFF CACHE BOOL "" FORCE)
 add_subdirectory(extern/googletest EXCLUDE_FROM_ALL)
 
 enable_testing()
