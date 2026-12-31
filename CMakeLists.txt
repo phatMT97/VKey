@@ -586,6 +586,16 @@ if(WIN32)
     add_custom_target(VKeyExtensionHashes DEPENDS "${_extension_hash_header}")
 endif()
 
+# Every loaded DLL costs the program that sits in the background all day 20 to 70 KB of its own.
+# These come with the first window, file dialog or download. Nothing that runs for a key may be named
+# here: its first call would load a file inside the keyboard hook.
+function(vkey_load_late target)
+    target_link_libraries(${target} PRIVATE delayimp)
+    foreach(library IN LISTS ARGN)
+        target_link_options(${target} PRIVATE "/DELAYLOAD:${library}.dll")
+    endforeach()
+endfunction()
+
 # Core App (EXE) - Win32 GUI application with Sciter UI
 if(NOT VKEY_FOUNDATION_BUILD AND NOT VKEY_LITE_MODE)
 add_executable(VKeyApp WIN32
@@ -733,6 +743,7 @@ target_include_directories(VKeyApp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generate
 set_target_properties(VKeyApp PROPERTIES OUTPUT_NAME "VKey")
 if(MSVC)
     target_link_options(VKeyApp PRIVATE /SUBSYSTEM:WINDOWS,${VKEY_SUBSYSTEM_VERSION})
+    vkey_load_late(VKeyApp comctl32 comdlg32 dwmapi oleaut32 urlmon winhttp)
 endif()
 endif()
 
@@ -884,6 +895,7 @@ if(VKEY_LITE_MODE AND WIN32)
     set_target_properties(VKeyLite PROPERTIES OUTPUT_NAME "VKeyClassic")
     if(MSVC)
         target_link_options(VKeyLite PRIVATE /SUBSYSTEM:WINDOWS,${VKEY_SUBSYSTEM_VERSION})
+        vkey_load_late(VKeyLite comdlg32 dwmapi oleaut32 urlmon)
     endif()
 endif()
 
